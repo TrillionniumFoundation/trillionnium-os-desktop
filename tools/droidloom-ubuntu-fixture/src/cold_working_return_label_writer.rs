@@ -9,6 +9,8 @@ use super::super::{
 };
 use super::{
     BATCH_LIMIT, DurableAttempt, RecordBatch, Records,
+    current_return::WorkingCurrentReturnObservation,
+    leaf_directory_return::WorkingLeafDirectoryObservation,
     returned_proof::WorkingReturnedLabelRestoration,
     runtime::{self, EvolutionKind, ExactEvolution, RuntimeRestoreAttempt},
     working_writer::{Plan, Target},
@@ -23,6 +25,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fs::File,
     path::{Path, PathBuf},
@@ -57,6 +60,8 @@ pub(crate) struct WorkingReturnedLabelTransaction {
     current: BTreeMap<PathBuf, Snapshot>,
     active: Vec<RuntimeRestoreAttempt>,
     rows: BTreeMap<u32, Row>,
+    current_observation: Rc<RefCell<WorkingCurrentReturnObservation>>,
+    leaf: Option<WorkingLeafDirectoryObservation>,
 }
 
 /// Created only after every pre-existing target has its original label and
@@ -167,6 +172,7 @@ impl WorkingReturnedLabelTransaction {
     pub(crate) fn reopen(
         data: &WorkingReturnData,
         window: &WorkingReturnQuiescence,
+        current_observation: Rc<RefCell<WorkingCurrentReturnObservation>>,
     ) -> Result<Self> {
         data.revalidate()?;
         let sources = data.sources().clone();
@@ -190,7 +196,7 @@ impl WorkingReturnedLabelTransaction {
             extra.len() == 11,
             "fresh returned data lost its exact held separate targets",
         )?;
-        let value = Self {
+        let mut value = Self {
             sources,
             plan,
             seal,
@@ -200,7 +206,24 @@ impl WorkingReturnedLabelTransaction {
             current: BTreeMap::new(),
             active: Vec::new(),
             rows: BTreeMap::new(),
+            current_observation,
+            leaf: None,
         };
+        value.current_observation.borrow().require_data(data)?;
+        let leaf = {
+            let current = value.current_observation.borrow();
+            WorkingLeafDirectoryObservation::capture(
+                data,
+                window,
+                &current,
+                &value.plan,
+                &value.seal,
+                &value.scope,
+                &value.inventory,
+                |target, file, actual| value.old_leaf_member(target, file, actual, data),
+            )?
+        };
+        value.leaf = Some(leaf);
         value.fence(data, window)?;
         value.seal.full_readback()?;
         Ok(value)
@@ -213,7 +236,13 @@ impl WorkingReturnedLabelTransaction {
         window.require_sources(&self.sources)?;
         data.revalidate_custody()?;
         self.seal.revalidate()?;
-        self.scope.revalidate()
+        self.scope.revalidate()?;
+        self.current_observation.borrow().revalidate_custody()?;
+        if let Some(leaf) = &self.leaf {
+            leaf.require_data(data)?;
+            leaf.revalidate_custody(&self.scope)?;
+        }
+        Ok(())
     }
     fn actual(&self, target: &Target) -> Result<(File, Snapshot)> {
         let open = |path: &Path| -> Result<File> {
@@ -266,12 +295,59 @@ impl WorkingReturnedLabelTransaction {
             "a booted candidate cannot reconstruct missing pre-boot label applications",
         )
     }
+    /// Verifies every old leaf member against its original normal label
+    /// application or an actual prior inverse. This grants no directory delta:
+    /// that separate comparison is constructed only after the complete roster
+    /// and deterministic normal source bytes have been observed.
+    fn old_leaf_member(
+        &self,
+        target: &Target,
+        file: &File,
+        current: &Snapshot,
+        data: &WorkingReturnData,
+    ) -> Result<()> {
+        let path = record_directory(&self.plan, target.ordinal);
+        if !exists(&path)? || !Records::open(&path)?.exists("PREIMAGE.json")? {
+            self.preparation_only(data)?;
+            if exists(&path)? {
+                Records::open(&path)?.verify_unpublished_preimage()?;
+            }
+            return ensure(
+                *current == target.before,
+                "unapplied original leaf member changed without a normal preimage",
+            );
+        }
+        let original = self.original(target, file.try_clone()?)?;
+        if original.records.exists("APPLIED.json")? {
+            let (_, applied) = RuntimeRestoreAttempt::applied(&original)?;
+            if *current == applied {
+                return Ok(());
+            }
+            if current.attributes.get(LABEL) == target.before.attributes.get(LABEL)
+                && self.history(target, file, current, data)?.is_some()
+            {
+                return Ok(());
+            }
+            return Err("original leaf member changed beyond its completed label lineage".into());
+        }
+        self.preparation_only(data)?;
+        let (actual, _) = original.classify(original.restored_intent()?)?;
+        ensure(
+            actual == *current,
+            "unacknowledged original leaf label lost its actual held preimage",
+        )
+    }
     fn evolution(
         &self,
         target: &Target,
         current: &Snapshot,
         data: &WorkingReturnData,
-    ) -> Option<ExactEvolution> {
+    ) -> Result<Option<ExactEvolution>> {
+        if let Some(leaf) = &self.leaf {
+            if let Some(actual) = leaf.evolution(target, current)? {
+                return Ok(Some(actual));
+            }
+        }
         let path = &target.paths[0];
         let (kind, evidence) = if [
             "/var/lib/droidloom/users/1000/data/data.img",
@@ -290,13 +366,13 @@ impl WorkingReturnedLabelTransaction {
                 data.retirement().report_pin(),
             )
         } else {
-            return None;
+            return Ok(None);
         };
-        Some(ExactEvolution {
+        Ok(Some(ExactEvolution {
             kind,
             actual: current.clone(),
             evidence: evidence.clone(),
-        })
+        }))
     }
     fn history(
         &self,
@@ -358,7 +434,7 @@ impl WorkingReturnedLabelTransaction {
             if previous.handle != current.handle || previous.attributes != current.attributes {
                 continue;
             }
-            if self.evolution(target, current, data).is_some() {
+            if self.evolution(target, current, data)?.is_some() {
                 ensure(
                     (
                         previous.identity.dev,
@@ -408,6 +484,12 @@ impl WorkingReturnedLabelTransaction {
         data.retirement().accept_label_restoration_custody(proof)?;
         data.accept_label_restoration(proof)?;
         self.scope.accept_returned_working_label(proof)?;
+        self.current_observation
+            .borrow_mut()
+            .accept_label_restoration_custody(proof)?;
+        if let Some(leaf) = &mut self.leaf {
+            leaf.accept_label(proof)?;
+        }
         let (_, actual) = self.actual(target)?;
         for path in &target.paths {
             self.current.insert(path.clone(), actual.clone());
@@ -564,7 +646,7 @@ impl WorkingReturnedLabelTransaction {
             let pin = record_pin(&now, "CURRENT-PREIMAGE.json")?;
             RuntimeRestoreAttempt::reopen(original, now, &pin)?
         } else {
-            let evolution = self.evolution(target, &current, data);
+            let evolution = self.evolution(target, &current, data)?;
             if evolution.is_none() {
                 let (_, applied) = RuntimeRestoreAttempt::applied(&original)?;
                 for p in &target.paths {
@@ -610,7 +692,7 @@ impl WorkingReturnedLabelTransaction {
                 return Ok(false);
             }
             let original = self.original(target, file)?;
-            let evolution = self.evolution(target, &current, data);
+            let evolution = self.evolution(target, &current, data)?;
             if evolution.is_none() {
                 let (_, applied) = RuntimeRestoreAttempt::applied(&original)?;
                 for path in &target.paths {
@@ -685,6 +767,10 @@ impl WorkingReturnedLabelTransaction {
         let mut sensitive = self.sources.owner().label_sensitive_paths();
         sensitive.extend(data.retirement().label_sensitive_paths());
         sensitive.extend(data.label_sensitive_paths());
+        sensitive.extend(self.current_observation.borrow().label_sensitive_paths());
+        if let Some(leaf) = &self.leaf {
+            sensitive.extend(leaf.label_sensitive_paths());
+        }
         sensitive.insert(PathBuf::from("/"));
         let is_sensitive = |t: &Target| t.paths.iter().any(|p| sensitive.contains(p));
         let mut index = 0;
@@ -747,6 +833,9 @@ impl WorkingReturnedLabelTransaction {
         }
         self.scope
             .verify_returned_working_inventory(&self.inventory, &self.current, data)?;
+        if let Some(leaf) = &self.leaf {
+            leaf.verify_complete(&self.scope)?;
+        }
         data.revalidate()?;
         self.fence(data, window)
     }
@@ -764,6 +853,8 @@ impl WorkingReturnedLabelTransaction {
             "normal_sources":self.plan.normal_sources,"source_plan":self.seal.pin,
             "actual_data_retirement":data.report(),"actual_boot_retirement":data.retirement().report_pin(),
             "actual_freezer":window.intent_pin(),"targets":self.rows.values().collect::<Vec<_>>(),
+            "current_publication_classification":self.current_observation.borrow().classification(),
+            "leaf_publication_observation":self.leaf.as_ref().map(|leaf|leaf.report()),
             "complete_target_count":self.rows.len(),"original_backing_labels_written":false,
             "normal_return_observed":data.retirement().normal_return_observed(),"production_ready":false});
         let directory = Records::open(&self.plan.work)?;

@@ -382,6 +382,7 @@ pub(crate) mod tests {
                 presenter: crate::normal_host_release::NormalHostProgramPin {
                     path: crate::normal_host_release::PRESENTER.into(), bytes: 2048, sha256: "e".repeat(64),
                 },
+                audio_output: None,
             },
             persistent_data: MainPersistentCustody {
                 host_uid: 1000,

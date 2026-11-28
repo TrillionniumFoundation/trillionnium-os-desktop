@@ -79,6 +79,112 @@ fn socket() -> io::Result<File> {
     cv(fd)?;
     Ok(unsafe { File::from_raw_fd(fd) })
 }
+fn query_connect_remaining(end: Instant) -> io::Result<Duration> {
+    let remaining = end.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "query factory connection exceeded its original deadline",
+        ));
+    }
+    Ok(remaining)
+}
+fn query_socket_until(
+    name: &libc::sockaddr_un,
+    length: libc::socklen_t,
+    end: Instant,
+) -> io::Result<File> {
+    query_connect_remaining(end)?;
+    let raw = unsafe {
+        libc::socket(
+            libc::AF_UNIX,
+            libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+            0,
+        )
+    };
+    cv(raw)?;
+    let channel = unsafe { File::from_raw_fd(raw) };
+    query_connect_remaining(end)?;
+    let rc = unsafe {
+        libc::connect(
+            channel.as_raw_fd(),
+            (name as *const libc::sockaddr_un).cast(),
+            length,
+        )
+    };
+    if rc < 0 {
+        let error = io::Error::last_os_error();
+        // Selected Linux unix_stream_connect() returns EAGAIN before it
+        // binds a peer or queues a connection when this backlog is full.
+        // It is not EINPROGRESS: writable + SO_ERROR=0 on that unconnected
+        // socket must never be accepted as a completed connection. Fail
+        // closed without a second connect or a new deadline.
+        if error.raw_os_error() != Some(libc::EINPROGRESS) {
+            return Err(error);
+        }
+        loop {
+            let remaining = query_connect_remaining(end)?;
+            let mut pending = libc::pollfd {
+                fd: channel.as_raw_fd(),
+                events: libc::POLLOUT,
+                revents: 0,
+            };
+            let rc = unsafe {
+                libc::poll(
+                    &mut pending,
+                    1,
+                    remaining.as_millis().max(1).min(i32::MAX as u128) as i32,
+                )
+            };
+            if rc < 0 {
+                let error = io::Error::last_os_error();
+                if error.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(error);
+            }
+            query_connect_remaining(end)?;
+            if rc == 0 {
+                continue;
+            }
+            if pending.revents & libc::POLLNVAL != 0 {
+                return Err(invalid(
+                    "query factory connection descriptor was invalidated",
+                ));
+            }
+            let mut error = 0_i32;
+            let mut size = std::mem::size_of_val(&error) as libc::socklen_t;
+            cv(unsafe {
+                libc::getsockopt(
+                    channel.as_raw_fd(),
+                    libc::SOL_SOCKET,
+                    libc::SO_ERROR,
+                    (&mut error as *mut i32).cast(),
+                    &mut size,
+                )
+            })?;
+            if size as usize != std::mem::size_of_val(&error) {
+                return Err(invalid(
+                    "query factory pending connection status size differs",
+                ));
+            }
+            if error != 0 {
+                return Err(io::Error::from_raw_os_error(error));
+            }
+            if pending.revents & (libc::POLLERR | libc::POLLHUP) != 0
+                || pending.revents & libc::POLLOUT == 0
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::ConnectionAborted,
+                    "query factory retired before its connection completed",
+                ));
+            }
+            break;
+        }
+    }
+    query_connect_remaining(end)?;
+    Ok(channel)
+}
 fn send(socket: &File, tag: &[u8; 8], descriptors: &[&File]) -> io::Result<()> {
     send_bytes(socket, tag, descriptors)
 }
@@ -412,6 +518,13 @@ pub(crate) struct QueryEndpoint {
 }
 impl QueryEndpoint {
     pub(crate) fn connect() -> io::Result<Self> {
+        Self::connect_inner(None)
+    }
+    pub(crate) fn connect_until(end: Instant) -> io::Result<Self> {
+        query_connect_remaining(end)?;
+        Self::connect_inner(Some(end))
+    }
+    fn connect_inner(end: Option<Instant>) -> io::Result<Self> {
         let node = std::fs::symlink_metadata(SOCKET)?;
         if !node.file_type().is_socket()
             || node.uid() != 0
@@ -433,16 +546,24 @@ impl QueryEndpoint {
                 return Err(invalid("query factory client is not the original broker"));
             }
         }
-        let channel = socket()?;
         let (name, length) = address();
-        cv(unsafe {
-            libc::connect(
-                channel.as_raw_fd(),
-                (&name as *const libc::sockaddr_un).cast(),
-                length,
-            )
-        })?;
+        let channel = if let Some(end) = end {
+            query_socket_until(&name, length, end)?
+        } else {
+            let channel = socket()?;
+            cv(unsafe {
+                libc::connect(
+                    channel.as_raw_fd(),
+                    (&name as *const libc::sockaddr_un).cast(),
+                    length,
+                )
+            })?;
+            channel
+        };
         let peer = boot_identity::Observation::acquire(&channel)?;
+        if let Some(end) = end {
+            query_connect_remaining(end)?;
+        }
         Ok(Self { channel, peer })
     }
     pub(crate) fn channel(&self) -> &File {
@@ -916,6 +1037,241 @@ pub fn run_instance_factory(shutdown: &AtomicBool) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn query_test_address() -> (libc::sockaddr_un, libc::socklen_t) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let value = format!(
+            "droidloom-query-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let mut name: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+        name.sun_family = libc::AF_UNIX as libc::sa_family_t;
+        assert!(value.len() + 1 < name.sun_path.len());
+        for (slot, byte) in name.sun_path[1..].iter_mut().zip(value.bytes()) {
+            *slot = byte as libc::c_char;
+        }
+        let length =
+            (std::mem::size_of::<libc::sa_family_t>() + 1 + value.len()) as libc::socklen_t;
+        (name, length)
+    }
+    fn query_test_listener(name: &libc::sockaddr_un, length: libc::socklen_t) -> File {
+        let raw = unsafe {
+            libc::socket(
+                libc::AF_UNIX,
+                libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+                0,
+            )
+        };
+        cv(raw).unwrap();
+        let file = unsafe { File::from_raw_fd(raw) };
+        cv(unsafe { libc::bind(raw, (name as *const libc::sockaddr_un).cast(), length) }).unwrap();
+        cv(unsafe { libc::listen(raw, 0) }).unwrap();
+        file
+    }
+    fn query_test_accept(listener: &File) -> io::Result<File> {
+        let raw = unsafe {
+            libc::accept4(
+                listener.as_raw_fd(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+            )
+        };
+        cv(raw)?;
+        Ok(unsafe { File::from_raw_fd(raw) })
+    }
+    fn query_test_peer(channel: &File) -> (libc::ucred, File) {
+        let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
+        let mut size = std::mem::size_of_val(&cred) as libc::socklen_t;
+        cv(unsafe {
+            libc::getsockopt(
+                channel.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_PEERCRED,
+                (&mut cred as *mut libc::ucred).cast(),
+                &mut size,
+            )
+        })
+        .unwrap();
+        assert_eq!(size as usize, std::mem::size_of_val(&cred));
+        let mut raw = -1_i32;
+        let mut size = std::mem::size_of_val(&raw) as libc::socklen_t;
+        cv(unsafe {
+            libc::getsockopt(
+                channel.as_raw_fd(),
+                libc::SOL_SOCKET,
+                77,
+                (&mut raw as *mut i32).cast(),
+                &mut size,
+            )
+        })
+        .unwrap();
+        assert_eq!(size as usize, std::mem::size_of_val(&raw));
+        assert!(raw >= 0);
+        (cred, unsafe { File::from_raw_fd(raw) })
+    }
+
+    #[test]
+    fn query_endpoint_connects_with_nonblocking_original_peer_description() {
+        let (name, length) = query_test_address();
+        let listener = query_test_listener(&name, length);
+        let connected =
+            query_socket_until(&name, length, Instant::now() + Duration::from_secs(2)).unwrap();
+        let _accepted = query_test_accept(&listener).unwrap();
+        assert_ne!(
+            unsafe { libc::fcntl(connected.as_raw_fd(), libc::F_GETFL) } & libc::O_NONBLOCK,
+            0
+        );
+        assert_ne!(
+            unsafe { libc::fcntl(connected.as_raw_fd(), libc::F_GETFD) } & libc::FD_CLOEXEC,
+            0
+        );
+        let (cred, peer) = query_test_peer(&connected);
+        assert_eq!(cred.pid, unsafe { libc::getpid() });
+        assert_eq!(cred.uid, unsafe { libc::getuid() });
+        assert_eq!(cred.gid, unsafe { libc::getgid() });
+        assert_eq!(identity(&peer).unwrap(), identity(&self_pidfd()).unwrap());
+        assert!(!ended(&peer).unwrap());
+    }
+
+    #[test]
+    fn query_endpoint_full_backlog_is_not_a_pending_or_successful_connection() {
+        let (name, length) = query_test_address();
+        let listener = query_test_listener(&name, length);
+        let _queued =
+            query_socket_until(&name, length, Instant::now() + Duration::from_secs(2)).unwrap();
+        let begin = Instant::now();
+        let error = query_socket_until(&name, length, begin + Duration::from_secs(2)).unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(libc::EAGAIN));
+        assert!(begin.elapsed() < Duration::from_secs(1));
+        let _accepted = query_test_accept(&listener).unwrap();
+        assert_eq!(
+            query_test_accept(&listener).unwrap_err().raw_os_error(),
+            Some(libc::EAGAIN),
+            "the failed connect must not leave a second pending connection"
+        );
+    }
+
+    #[test]
+    fn query_endpoint_expired_deadline_cannot_queue_a_connection() {
+        let (name, length) = query_test_address();
+        let listener = query_test_listener(&name, length);
+        assert_eq!(
+            query_socket_until(&name, length, Instant::now())
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::TimedOut
+        );
+        assert_eq!(
+            query_test_accept(&listener).unwrap_err().raw_os_error(),
+            Some(libc::EAGAIN)
+        );
+    }
+
+    struct QueryTestChild {
+        pid: i32,
+        pidfd: File,
+        reaped: bool,
+    }
+    impl Drop for QueryTestChild {
+        fn drop(&mut self) {
+            if !self.reaped {
+                unsafe {
+                    libc::syscall(
+                        libc::SYS_pidfd_send_signal,
+                        self.pidfd.as_raw_fd(),
+                        libc::SIGKILL,
+                        std::ptr::null::<libc::siginfo_t>(),
+                        0,
+                    );
+                }
+                loop {
+                    let rc = unsafe { libc::waitpid(self.pid, std::ptr::null_mut(), 0) };
+                    if rc >= 0 || io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn query_endpoint_tracks_actual_peer_retirement_and_refuses_its_dead_listener() {
+        let (name, length) = query_test_address();
+        let (mut ready_read, ready_write) = boot_pipe();
+        let (control_read, mut control_write) = boot_pipe();
+        let pid = unsafe { libc::fork() };
+        cv(pid).unwrap();
+        if pid == 0 {
+            // No allocation or Rust unwinding after fork in this test child.
+            // The private listener is born here, so SO_PEERPIDFD must identify
+            // this actual child rather than the process running the tests.
+            unsafe {
+                libc::close(ready_read.as_raw_fd());
+                libc::close(control_write.as_raw_fd());
+                let raw = libc::socket(
+                    libc::AF_UNIX,
+                    libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+                    0,
+                );
+                if raw < 0
+                    || libc::bind(raw, (&name as *const libc::sockaddr_un).cast(), length) != 0
+                    || libc::listen(raw, 0) != 0
+                    || libc::write(ready_write.as_raw_fd(), b"R".as_ptr().cast(), 1) != 1
+                {
+                    libc::_exit(81);
+                }
+                let mut control = libc::pollfd {
+                    fd: control_read.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                let mut byte = 0_u8;
+                let ok = libc::poll(&mut control, 1, 5000) == 1
+                    && libc::read(control.fd, (&mut byte as *mut u8).cast(), 1) == 1
+                    && byte == b'X';
+                libc::close(raw);
+                libc::_exit(if ok { 0 } else { 82 });
+            }
+        }
+        let raw = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+        assert!(raw >= 0, "{}", io::Error::last_os_error());
+        let mut child = QueryTestChild {
+            pid,
+            pidfd: unsafe { File::from_raw_fd(raw as i32) },
+            reaped: false,
+        };
+        drop(ready_write);
+        drop(control_read);
+        assert!(wait(&ready_read, libc::POLLIN, Duration::from_secs(2)).unwrap());
+        let mut byte = [0_u8; 1];
+        ready_read.read_exact(&mut byte).unwrap();
+        assert_eq!(&byte, b"R");
+        let connected =
+            query_socket_until(&name, length, Instant::now() + Duration::from_secs(2)).unwrap();
+        let (cred, peer) = query_test_peer(&connected);
+        assert_eq!(cred.pid, pid);
+        assert_eq!(identity(&peer).unwrap(), identity(&child.pidfd).unwrap());
+        assert!(!ended(&peer).unwrap());
+        control_write.write_all(b"X").unwrap();
+        assert!(wait(&peer, libc::POLLIN, Duration::from_secs(3)).unwrap());
+        let mut status = 0_i32;
+        assert_eq!(
+            unsafe { libc::waitpid(pid, &mut status, libc::WNOHANG) },
+            pid
+        );
+        child.reaped = true;
+        assert!(libc::WIFEXITED(status));
+        assert_eq!(libc::WEXITSTATUS(status), 0);
+        assert!(ended(&peer).unwrap());
+        assert!(ended(&child.pidfd).unwrap());
+        assert_eq!(
+            query_socket_until(&name, length, Instant::now() + Duration::from_secs(2))
+                .unwrap_err()
+                .raw_os_error(),
+            Some(libc::ECONNREFUSED)
+        );
+    }
 
     fn boot_pipe() -> (File, File) {
         let mut fds = [-1; 2];

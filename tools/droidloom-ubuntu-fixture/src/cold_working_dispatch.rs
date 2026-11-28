@@ -55,6 +55,7 @@ trait Actions {
     fn restore_boot_files(&mut self) -> Result<()>;
     fn restore_pair(&mut self) -> Result<()>;
     fn restore_runtime(&mut self) -> Result<()>;
+    fn restore_current(&mut self) -> Result<()>;
     fn verify_restored(&mut self) -> Result<()>;
     fn restore_packages(&mut self) -> Result<()>;
     fn verify_complete(&mut self) -> Result<()>;
@@ -83,6 +84,7 @@ fn reverse(actions: &mut impl Actions) -> Result<()> {
     // pathname would create a mixed generation. Data must be restored first.
     actions.restore_pair()?;
     actions.restore_runtime()?;
+    actions.restore_current()?;
     actions.verify_restored()?;
     actions.restore_packages()?;
     actions.verify_complete()
@@ -121,6 +123,7 @@ struct LiveDispatch {
     exchanged: bool,
     boot_published: bool,
     boot_restored: Option<files::FilePin>,
+    current_restored: Option<files::FilePin>,
 }
 
 impl LiveDispatch {
@@ -130,7 +133,13 @@ impl LiveDispatch {
         grub.require_sources(&source)?;
         let work = source.work().to_owned();
         let candidate = source.candidate().to_owned();
-        let packages = WorkingPackages::prepare(&source)?;
+        let packages = match WorkingPackages::prepare(&source) {
+            Ok(value) => value,
+            Err(error) => {
+                let inverse = source.restore_current_cold();
+                return Err(format!("normal package preparation failed: {error}; actual CURRENT inverse: {inverse:?}").into());
+            }
+        };
         Ok(Self {
             runtime: Some(Runtime::Prepared { source, cell }),
             packages,
@@ -148,6 +157,7 @@ impl LiveDispatch {
             exchanged: false,
             boot_published: false,
             boot_restored: None,
+            current_restored: None,
         })
     }
 
@@ -202,6 +212,7 @@ impl LiveDispatch {
             "working_boot_files_restoration":self.boot_restored,
             "pair_restored":true,
             "runtime_restoration":restored,
+            "current_fixed_objects_restoration":self.current_restored,
             "normal_package_restoration":self.packages.evidence()?,
             "grub_preimage_unchanged":true,
             "forward_succeeded":forward_error.is_none(),
@@ -523,6 +534,14 @@ impl Actions for LiveDispatch {
         }
     }
 
+    fn restore_current(&mut self) -> Result<()> {
+        self.verify_restored()?;
+        if self.current_restored.is_none() {
+            self.current_restored = Some(self.source()?.restore_current_cold()?);
+        }
+        self.verify_restored()
+    }
+
     fn verify_restored(&mut self) -> Result<()> {
         match self
             .runtime
@@ -542,6 +561,10 @@ impl Actions for LiveDispatch {
         // Finish the runtime reverse against its exact post-install checkpoint
         // first, then transfer the same cold owner without a fallible gap.
         self.verify_restored()?;
+        ensure(
+            self.current_restored.is_some(),
+            "normal package inverse requires actual fixed CURRENT inverse",
+        )?;
         let state = self
             .runtime
             .take()
@@ -854,6 +877,7 @@ mod tests {
         RestoreBootOnce,
         RestorePairOnce,
         RestoreRuntimeOnce,
+        RestoreCurrentOnce,
         RestorePackagesOnce,
     }
 
@@ -880,6 +904,7 @@ mod tests {
         advances: usize,
         restore_pair_failed: bool,
         restore_runtime_failed: bool,
+        restore_current_failed: bool,
     }
     impl Files {
         fn new(fault: Fault) -> Result<Self> {
@@ -890,6 +915,10 @@ mod tests {
             fs::write(root.path().join("original-data"), b"original data")?;
             fs::write(root.path().join("working-data"), b"working data")?;
             fs::write(root.path().join("selected.json"), b"original selection")?;
+            fs::write(
+                root.path().join("current-metadata"),
+                b"prepared current metadata",
+            )?;
             fs::write(
                 root.path().join("pending-selection"),
                 b"candidate selection",
@@ -915,6 +944,7 @@ mod tests {
                 advances: 0,
                 restore_pair_failed: false,
                 restore_runtime_failed: false,
+                restore_current_failed: false,
             })
         }
         fn path(&self, name: &str) -> PathBuf {
@@ -1184,11 +1214,30 @@ mod tests {
             }
             Ok(())
         }
+        fn restore_current(&mut self) -> Result<()> {
+            self.original()?;
+            ensure(
+                !self.labels_applied && !self.runtime_published && self.pair_phase == 0,
+                "CURRENT inverse preceded actual label, pair or runtime inverse",
+            )?;
+            if fs::read(self.path("current-metadata"))? != b"original current metadata" {
+                fs::write(self.path("current-metadata"), b"original current metadata")?;
+            }
+            if self.fault == Fault::RestoreCurrentOnce && !self.restore_current_failed {
+                self.restore_current_failed = true;
+                return Err("injected error after actual CURRENT inverse".into());
+            }
+            Ok(())
+        }
         fn verify_restored(&mut self) -> Result<()> {
             self.original()
         }
         fn restore_packages(&mut self) -> Result<()> {
             self.original()?;
+            ensure(
+                fs::read(self.path("current-metadata"))? == b"original current metadata",
+                "normal packages restored before fixed CURRENT metadata",
+            )?;
             if self.fault == Fault::RestorePackagesOnce && !self.restore_packages_failed {
                 self.restore_packages_failed = true;
                 return Err("injected normal package rollback failure".into());
@@ -1208,6 +1257,37 @@ mod tests {
                 "normal packages not restored",
             )
         }
+    }
+
+    #[test]
+    fn working_dispatch_retains_packages_until_current_inverse_is_verified() -> Result<()> {
+        let mut files = Files::new(Fault::RestoreCurrentOnce)?;
+        forward(&mut files)?;
+        assert!(reverse(&mut files).is_err());
+        files.original()?;
+        assert!(files.packages_installed);
+        assert_eq!(
+            fs::read(files.path("current-metadata"))?,
+            b"original current metadata"
+        );
+        let counts = (
+            files.installs,
+            files.publishes,
+            files.advances,
+            files.boot_publishes,
+        );
+        reverse(&mut files)?;
+        files.verify_complete()?;
+        assert_eq!(
+            (
+                files.installs,
+                files.publishes,
+                files.advances,
+                files.boot_publishes
+            ),
+            counts
+        );
+        Ok(())
     }
 
     #[test]

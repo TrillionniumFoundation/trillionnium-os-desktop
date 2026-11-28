@@ -20,6 +20,7 @@ const REAP_LIMIT: Duration = Duration::from_secs(2);
 const PIDFD_GET_INFO: libc::c_ulong = 0xc040ff0b;
 const NSFS: libc::c_long = 0x6e736673;
 const CAP_SYS_NICE: u32 = 23;
+const CAP_BLOCK_SUSPEND: u32 = 36;
 
 // commoncap READ_FSCREDS requires the target's permitted set to be a subset.
 // The selected Composer RC requests only SYS_NICE. The selected InputBridge
@@ -32,6 +33,22 @@ fn reader_capabilities(android_scope: bool, uid: u32) -> [u32; 6] {
         0
     };
     [keep, keep, 0, 0, 0, 0]
+}
+
+// Fixed selected normal Audio RC: audioserver (1041), group audio (1005),
+// SYS_NICE and BLOCK_SUSPEND only. AID source system/core@545d2487e38192a2ce25040897ced877cf6b4f53,
+// android_filesystem_config.h SHA256 f67aad90bc5a274b097cc2724a48739f790869fc424a957e85fb32a42fbd4019.
+// This keeps the target permitted-set subset required by commoncap READ_FSCREDS;
+// it never retains SYS_PTRACE or a namespace/filesystem override.
+fn audio_reader_capabilities() -> [u32; 6] {
+    [
+        1 << CAP_SYS_NICE,
+        1 << CAP_SYS_NICE,
+        0,
+        1 << (CAP_BLOCK_SUSPEND - 32),
+        1 << (CAP_BLOCK_SUSPEND - 32),
+        0,
+    ]
 }
 
 #[repr(C)]
@@ -301,6 +318,24 @@ impl Observer {
             false,
         )
     }
+    pub(super) fn sample_audio(
+        &mut self,
+        directory: &File,
+        peer: &OwnedFd,
+        userns: &File,
+    ) -> io::Result<Observation> {
+        self.sample_fixed(
+            directory,
+            peer,
+            Some(userns),
+            1041,
+            1005,
+            false,
+            c"attr/selinux/current",
+            false,
+            true,
+        )
+    }
     #[allow(clippy::too_many_arguments)]
     fn sample_mode(
         &mut self,
@@ -313,7 +348,42 @@ impl Observer {
         context_path: &std::ffi::CStr,
         query: bool,
     ) -> io::Result<Observation> {
+        self.sample_fixed(
+            directory,
+            peer,
+            userns,
+            uid,
+            gid,
+            input,
+            context_path,
+            query,
+            false,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn sample_fixed(
+        &mut self,
+        directory: &File,
+        peer: &OwnedFd,
+        userns: Option<&File>,
+        uid: u32,
+        gid: u32,
+        input: bool,
+        context_path: &std::ffi::CStr,
+        query: bool,
+        audio: bool,
+    ) -> io::Result<Observation> {
         self.clean()?;
+        check(
+            !audio
+                || (userns.is_some()
+                    && uid == 1041
+                    && gid == 1005
+                    && !input
+                    && !query
+                    && context_path == c"attr/selinux/current"),
+            "invalid fixed audio observer scope",
+        )?;
         check(
             !query || !input,
             "query reader cannot request frontend environment",
@@ -395,7 +465,11 @@ impl Observer {
         )?;
         // All buffers, pointers and the entire child operation are fixed before
         // clone. The child has private VM/files/FS/credentials and no Rust work.
-        let expected_capabilities = reader_capabilities(userns.is_some(), uid);
+        let expected_capabilities = if audio {
+            audio_reader_capabilities()
+        } else {
+            reader_capabilities(userns.is_some(), uid)
+        };
         let cap_header = [0x20080522_u32, 0];
         let mut packet = Packet::empty(nonce);
         let mut ancillary = Ancillary([0; 256]);
@@ -1045,6 +1119,25 @@ mod tests {
         assert!(raw >= 0);
         unsafe { OwnedFd::from_raw_fd(raw as i32) }
     }
+    #[test]
+    fn audio_proc_reader_retains_only_the_actual_two_service_capabilities() {
+        assert_eq!(
+            audio_reader_capabilities(),
+            [1 << 23, 1 << 23, 0, 1 << 4, 1 << 4, 0]
+        );
+        assert_eq!(reader_capabilities(true, 1041), [0; 6]);
+        assert_eq!(reader_capabilities(false, 1041), [0; 6]);
+        assert_eq!(
+            reader_capabilities(true, 1000),
+            [1 << 23, 1 << 23, 0, 0, 0, 0]
+        );
+        for (index, word) in audio_reader_capabilities().into_iter().enumerate() {
+            if index < 2 {
+                assert_eq!(word & ((1 << 19) | (1 << 21) | 3), 0);
+            }
+        }
+    }
+
     #[test]
     fn frontend_observer_returns_real_files_then_reaps_without_owner_drift() {
         let proc = File::open("/proc/self").unwrap();

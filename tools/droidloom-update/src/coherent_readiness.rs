@@ -1,6 +1,9 @@
 use super::*;
 use droidloom_contracts::system_ext as contract;
 
+#[path = "coherent_audio.rs"]
+mod audio;
+
 #[cfg(test)]
 #[path = "coherent_readiness_tests.rs"]
 mod tests;
@@ -12,9 +15,11 @@ const RC: &[u8] =
 const INPUT_RC: &[u8] =
     include_bytes!("../../../android/framework/droidloom-input-bridge/droidloom-input-bridge.rc");
 const CAMERA_RC: &[u8] = include_bytes!(
-    "../../../android/framework/droidloom-camera-producer/droidloom-camera-producer.rc");
+    "../../../android/framework/droidloom-camera-producer/droidloom-camera-producer.rc"
+);
 const CAMERA_PROVIDER_RC: &[u8] = include_bytes!(
-    "../../../android/framework/droidloom-camera-producer/droidloom-virtual-camera.rc");
+    "../../../android/framework/droidloom-camera-producer/droidloom-virtual-camera.rc"
+);
 const INPUT_WRAPPER: &[u8] =
     include_bytes!("../../../android/framework/droidloom-input-bridge/droidloom-input-bridge");
 
@@ -36,6 +41,8 @@ struct InstalledFrontend {
     task_launcher: FileRef,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     camera: Option<InstalledCamera>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    audio: Option<contract::AudioDeclaration>,
 }
 
 impl InstalledFrontend {
@@ -46,15 +53,19 @@ impl InstalledFrontend {
                 &install.join("framework/droidloom-input-bridge.jar"),
                 8 * 1024 * 1024,
             )?,
-            input_bridge_init_rc: pin(
-                &install.join("etc/init/droidloom-input-bridge.rc"),
-                4096,
+            input_bridge_init_rc: pin(&install.join("etc/init/droidloom-input-bridge.rc"), 4096)?,
+            task_launcher: pin(
+                &install.join("bin/droidloom-task-launcher"),
+                8 * 1024 * 1024,
             )?,
-            task_launcher: pin(&install.join("bin/droidloom-task-launcher"), 8 * 1024 * 1024)?,
             // These are outputs of the same normal vendor build. The provider
             // retains its upstream target; only its immutable carrier path differs.
+            audio: None,
             camera: Some(InstalledCamera {
-                jar: pin(&install.join("framework/droidloom-camera-producer.jar"), 8 * 1024 * 1024)?,
+                jar: pin(
+                    &install.join("framework/droidloom-camera-producer.jar"),
+                    8 * 1024 * 1024,
+                )?,
                 init_rc: pin(&install.join("etc/init/droidloom-camera-producer.rc"), 4096)?,
                 provider: pin(&product.join("system/bin/virtual_camera"), 8 * 1024 * 1024)?,
                 provider_init_rc: pin(&install.join("etc/init/droidloom-virtual-camera.rc"), 4096)?,
@@ -64,11 +75,17 @@ impl InstalledFrontend {
         if bound_body(&value.input_bridge_wrapper, 4096)? != INPUT_WRAPPER
             || bound_body(&value.input_bridge_init_rc, 4096)? != INPUT_RC
         {
-            return fail("the installed frontend wrapper or init script differs from the normal product");
+            return fail(
+                "the installed frontend wrapper or init script differs from the normal product",
+            );
         }
-        let camera = value.camera.as_ref().ok_or("normal camera outputs missing")?;
+        let camera = value
+            .camera
+            .as_ref()
+            .ok_or("normal camera outputs missing")?;
         if bound_body(&camera.init_rc, 4096)? != CAMERA_RC
-            || bound_body(&camera.provider_init_rc, 4096)? != CAMERA_PROVIDER_RC {
+            || bound_body(&camera.provider_init_rc, 4096)? != CAMERA_PROVIDER_RC
+        {
             return fail("installed camera init scripts differ from the fixed normal product");
         }
         Ok(value)
@@ -93,7 +110,11 @@ impl InstalledFrontend {
     }
 
     fn digests(&self) -> Result<contract::FrontendDeclaration> {
-        if self.entries().iter().any(|(_, file, limit)| file.bytes == 0 || file.bytes > *limit) {
+        if self
+            .entries()
+            .iter()
+            .any(|(_, file, limit)| file.bytes == 0 || file.bytes > *limit)
+        {
             return fail("invalid normal installed frontend member size");
         }
         let value = contract::FrontendDeclaration {
@@ -101,12 +122,16 @@ impl InstalledFrontend {
             input_bridge_jar_sha256: self.input_bridge_jar.sha256.clone(),
             input_bridge_init_rc_sha256: self.input_bridge_init_rc.sha256.clone(),
             task_launcher_sha256: self.task_launcher.sha256.clone(),
-            camera: self.camera.as_ref().map(|camera| contract::CameraDeclaration {
-                jar_sha256: camera.jar.sha256.clone(),
-                init_rc_sha256: camera.init_rc.sha256.clone(),
-                provider_sha256: camera.provider.sha256.clone(),
-                provider_init_rc_sha256: camera.provider_init_rc.sha256.clone(),
-            }),
+            camera: self
+                .camera
+                .as_ref()
+                .map(|camera| contract::CameraDeclaration {
+                    jar_sha256: camera.jar.sha256.clone(),
+                    init_rc_sha256: camera.init_rc.sha256.clone(),
+                    provider_sha256: camera.provider.sha256.clone(),
+                    provider_init_rc_sha256: camera.provider_init_rc.sha256.clone(),
+                }),
+            audio: self.audio.clone(),
         };
         if !value.valid() {
             return fail("invalid normal installed frontend member digest");
@@ -114,8 +139,19 @@ impl InstalledFrontend {
         Ok(value)
     }
 
+    fn current_digests(&self) -> Result<contract::FrontendDeclaration> {
+        let value = self.digests()?;
+        if value.audio.is_none() {
+            return fail("normal readiness requires selected audio from the same actual vendor");
+        }
+        Ok(value)
+    }
+
     fn paths(&self) -> BTreeMap<&str, &Path> {
-        self.entries().into_iter().map(|(name, file, _)| (name, file.path.as_path())).collect()
+        self.entries()
+            .into_iter()
+            .map(|(name, file, _)| (name, file.path.as_path()))
+            .collect()
     }
 
     fn recheck(&self) -> Result<()> {
@@ -129,7 +165,13 @@ impl InstalledFrontend {
 fn verifier_inputs(rc: &str, frontend: &contract::FrontendDeclaration) -> Vec<String> {
     let mut values = vec![rc.to_owned(), frontend.input_bridge_init_rc_sha256.clone()];
     if let Some(camera) = &frontend.camera {
-        values.extend([camera.init_rc_sha256.clone(), camera.provider_init_rc_sha256.clone()]);
+        values.extend([
+            camera.init_rc_sha256.clone(),
+            camera.provider_init_rc_sha256.clone(),
+        ]);
+    }
+    if let Some(audio) = &frontend.audio {
+        values.push(audio.init_rc_sha256.clone());
     }
     values
 }
@@ -143,7 +185,12 @@ fn receipt_parents(
     if !frontend.valid() {
         return fail("incomplete selected normal frontend digests");
     }
-    let mut parents = json!({"system":system,"elf":elf,"rc":rc,"frontend":frontend});
+    // The fourth filesystem carries the eight input/camera members. Audio is
+    // independently read from the selected vendor APEX; it is never smuggled
+    // into the carrier builder's exact member set or accepted from JSON paths.
+    let mut carrier = frontend.clone();
+    carrier.audio = None;
+    let mut parents = json!({"system":system,"elf":elf,"rc":rc,"frontend":carrier});
     if let Some(digest) = contract::shutdown_property_for_rc(rc) {
         parents["shutdown_property_contexts"] = json!(digest);
     } else if rc != contract::OBSERVER_ONLY_RC_SHA256 {
@@ -183,8 +230,10 @@ pub(crate) fn build(
     if bound_body(&rc, 4096)? != RC {
         return fail("the installed readiness init script differs from the normal product");
     }
-    let frontend = InstalledFrontend::read(&install, product)?;
-    let frontend_digests = frontend.digests()?;
+    let selected_audio = audio::Selected::from_product(product, vendor_build, output)?;
+    let mut frontend = InstalledFrontend::read(&install, product)?;
+    frontend.audio = Some(selected_audio.declaration()?);
+    let frontend_digests = frontend.current_digests()?;
     let host = vendor_build.join("host/linux-x86/bin");
     let host_tool = |name: &str| -> Result<FileRef> {
         let path = host.join(name).canonicalize()?;
@@ -199,10 +248,17 @@ pub(crate) fn build(
         &verifier,
         Command::new(&verifier.path).arg(&frontend.input_bridge_init_rc.path),
     )?;
-    let camera = frontend.camera.as_ref().ok_or("normal camera outputs missing")?;
+    let camera = frontend
+        .camera
+        .as_ref()
+        .ok_or("normal camera outputs missing")?;
     for input in [&camera.init_rc, &camera.provider_init_rc] {
         checked_tool(&verifier, Command::new(&verifier.path).arg(&input.path))?;
     }
+    checked_tool(
+        &verifier,
+        Command::new(&verifier.path).arg(selected_audio.init_rc()),
+    )?;
     let tools = BTreeMap::from([
         ("debugfs", reader_tool("debugfs")?),
         ("e2fsck", reader_tool("e2fsck")?),
@@ -244,13 +300,14 @@ pub(crate) fn build(
     recheck(&elf, 8 * 1024 * 1024)?;
     recheck(&rc, 4096)?;
     frontend.recheck()?;
+    let audio_readback = selected_audio.proof()?;
     recheck(&verifier, 256 * 1024 * 1024)?;
     fs::hard_link(&artifact.path, output.join(NAME))?;
     File::open(output)?.sync_all()?;
     Ok(
         json!({"file":NAME,"bytes":artifact.bytes,"sha256":artifact.sha256,
         "source_system_sha256":system.sha256,"installed_elf":elf,"installed_rc":rc,
-        "installed_frontend":frontend,
+        "installed_frontend":frontend,"selected_audio_readback":audio_readback,
         "mount_subtrees": contract::READINESS_TARGETS,
         "host_init_verifier_inputs":verifier_inputs(&rc.sha256, &frontend_digests),
         "readback":readback,"host_init_verifier":verifier,"production_signed":false}),
@@ -285,7 +342,7 @@ pub(super) fn verify_retained(
     let elf_sha = installed("installed_elf", 8 * 1024 * 1024)?;
     let rc_sha = installed("installed_rc", 4096)?;
     let frontend: InstalledFrontend = serde_json::from_value(normal["installed_frontend"].clone())?;
-    let frontend_digests = frontend.digests()?;
+    let frontend_digests = frontend.current_digests()?;
     if normal["file"] != NAME
         || normal["bytes"].as_u64() != Some(image.bytes)
         || normal["sha256"].as_str() != Some(&image.sha256)
@@ -293,8 +350,7 @@ pub(super) fn verify_retained(
         || normal["mount_subtrees"] != json!(contract::READINESS_TARGETS)
         || normal["readback"]["parents"]
             != receipt_parents(&system.sha256, elf_sha, rc_sha, &frontend_digests)?
-        || normal["host_init_verifier_inputs"]
-            != json!(verifier_inputs(rc_sha, &frontend_digests))
+        || normal["host_init_verifier_inputs"] != json!(verifier_inputs(rc_sha, &frontend_digests))
         || !normal["host_init_verifier"]["bytes"]
             .as_u64()
             .is_some_and(|n| n > 0)
@@ -303,8 +359,16 @@ pub(super) fn verify_retained(
             "the normal readiness receipt does not bind these installed members and source",
         );
     }
-    let (checked, members) =
-        verify_members(system, vendor, library, image, elf_sha, rc_sha, &frontend_digests, workspace)?;
+    let (checked, members) = verify_members(
+        system,
+        vendor,
+        library,
+        image,
+        elf_sha,
+        rc_sha,
+        &frontend_digests,
+        workspace,
+    )?;
     if members != normal["readback"]["members"] {
         return fail("fourth filesystem contents differ from the normal build");
     }
@@ -322,6 +386,13 @@ pub(super) fn verify_members(
     frontend: &contract::FrontendDeclaration,
     workspace: &Path,
 ) -> Result<(Checked, Value)> {
+    // None remains readable only at this explicit historical comparison layer.
+    // The normal build and normal retained-release entry require Some above.
+    let selected_audio = frontend
+        .audio
+        .as_ref()
+        .map(|expected| audio::Selected::verify(vendor, expected, workspace))
+        .transpose()?;
     let decl = contract::ReadinessDeclaration {
         file: NAME.to_owned(),
         bytes: image.bytes,
@@ -366,6 +437,9 @@ pub(super) fn verify_members(
     }
     for tool in [&debug, &fsck] {
         recheck(tool, 256 * 1024 * 1024)?;
+    }
+    if let Some(audio) = &selected_audio {
+        audio.revalidate()?;
     }
     for input in [system, vendor, library, &image] {
         recheck(input, MAX_IMAGE)?;

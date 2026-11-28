@@ -672,6 +672,29 @@ pub fn prepare_boot(config: &Path, expected: &str) -> Result<()> {
             && boot_files::pin_file(&installed)?.sha256 == desktop_unit.sha256,
         "stock global enable did not retain the admitted desktop unit and target link",
     )?;
+    let audio_name = "droidloom-production-audio.service";
+    let audio_installed = root.join(format!("usr/lib/systemd/user/{audio_name}"));
+    let audio_unit = boot_files::pin_file(&audio_installed)?;
+    ensure(
+        boot_files::read_pin(&audio_unit, 65536)?
+            == include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service"),
+        "current normal guest requires the fixed audio unit and profile",
+    )?;
+    let audio_enable = boot_files::run_logged(
+        &boot, "enable-production-audio", "/usr/bin/systemctl",
+        &["--root".into(), root.to_string_lossy().into(), "--global".into(),
+          "enable".into(), audio_name.into()], 30,
+    )?;
+    let audio_wants =
+        "/etc/systemd/user/graphical-session.target.wants/droidloom-production-audio.service";
+    let (audio_link, audio_target) = tree.read_link(audio_wants)?;
+    ensure(
+        audio_link.uid == 0 && audio_link.gid == 0
+            && crate::paths::normalize_link(audio_wants, &audio_target)?
+                == "/usr/lib/systemd/user/droidloom-production-audio.service"
+            && boot_files::pin_file(&audio_installed)?.sha256 == audio_unit.sha256,
+        "stock global enable did not retain the admitted audio unit and target link",
+    )?;
     let journal_gid = native["native_initialization"]["accounts"]["groups"]["systemd-journal"]
         .as_u64()
         .ok_or("native journal group missing")?;
@@ -709,6 +732,8 @@ pub fn prepare_boot(config: &Path, expected: &str) -> Result<()> {
         "gdm_candidate":gdm_candidate,
         "desktop_enable":{"command":desktop_enable,"unit":desktop_unit,
             "wants_path":desktop_wants,"target":desktop_target,"identity":desktop_link},
+        "audio_enable":{"command":audio_enable,"unit":audio_unit,
+            "wants_path":audio_wants,"target":audio_target,"identity":audio_link},
         "labels":boot_files::pin_file(&boot.join("ROOT-LABELS.json"))?,
         "boot_phase":boot_phase,
         "calibration_requested":plan.android.calibrate,"guest_qualified":false,"production_ready":false});

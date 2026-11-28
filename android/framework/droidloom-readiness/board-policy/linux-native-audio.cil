@@ -1,0 +1,128 @@
+; Fixed normal Android output -> original-descriptor PipeWire consumer.
+; No Android data, Binder, D-Bus, network, microphone or device body authority.
+; The broker transfers the authenticated socket/PIDFD, never PCM body bytes.
+(type droidloom_audio_output)
+(type droidloom_audio_output_exec)
+(type droidloom_audio_output_config)
+(type droidloom_frontend_audio_control_socket)
+(type droidloom_frontend_audio_android_socket)
+(roletype system_r droidloom_audio_output)
+(roletype object_r droidloom_audio_output_exec)
+(roletype object_r droidloom_audio_output_config)
+(roletype object_r droidloom_frontend_audio_control_socket)
+(roletype object_r droidloom_frontend_audio_android_socket)
+(typeattributeset p4_all_board_owned (droidloom_audio_output droidloom_audio_output_exec droidloom_audio_output_config droidloom_frontend_audio_control_socket droidloom_frontend_audio_android_socket))
+
+; The original stock user executor selects this one immutable host ELF.
+(call p4_ubuntu_user_service (droidloom_audio_output droidloom_audio_output_exec))
+(allow droidloom_audio_output_exec labeledfs (filesystem (associate)))
+(allow droidloom_audio_output_config labeledfs (filesystem (associate)))
+(allow droidloom_frontend_audio_control_socket tmpfs (filesystem (associate)))
+(allow droidloom_frontend_audio_android_socket tmpfs (filesystem (associate)))
+(allow droidloom_audio_output self (process (fork getattr getcap)))
+(allow droidloom_audio_output self (fd (use)))
+(allow droidloom_audio_output self (dir (getattr search open read)))
+(allow droidloom_audio_output self (file (getattr open read)))
+(allow droidloom_audio_output self (lnk_file (getattr read)))
+(allow droidloom_audio_output self (unix_stream_socket (create getattr read write connect getopt setopt shutdown)))
+(allow droidloom_audio_output p4_linux_user_executor_t (unix_stream_socket (getattr read write)))
+(allow droidloom_audio_output p4_linux_user_manager_t (unix_stream_socket (getattr read write)))
+(allow p4_linux_journald_t droidloom_audio_output (dir (getattr search)))
+(allow p4_linux_journald_t droidloom_audio_output (file (getattr open read)))
+(allow p4_linux_journald_t droidloom_audio_output (lnk_file (getattr read)))
+(allow droidloom_audio_output p4_linux_rootdir_t (dir (getattr search)))
+(allow droidloom_audio_output p4_linux_etc_dir_t (dir (getattr search)))
+(allow droidloom_audio_output p4_linux_run_t (dir (getattr search)))
+(allow droidloom_audio_output p4_linux_user_run_t (dir (getattr search)))
+(allow droidloom_audio_output p4_linux_usrmerge_link_t (lnk_file (getattr read)))
+(allow droidloom_audio_output p4_linux_runtime_lib_t (file (getattr open read execute map)))
+(allow droidloom_audio_output p4_linux_elf_interpreter_t (file (getattr open read execute map)))
+(allow droidloom_audio_output p4_linux_console_ld_cache_native_config_t (file (getattr open read map)))
+(allow droidloom_audio_output droidloom_audio_output_config (dir (getattr search open read)))
+(allow droidloom_audio_output droidloom_audio_output_config (file (getattr open read)))
+(allow droidloom_audio_output proc (dir (getattr search)))
+(allow droidloom_audio_output proc (lnk_file (getattr read)))
+(allow droidloom_audio_output proc (filesystem (getattr)))
+(allow droidloom_audio_output tmpfs (filesystem (getattr)))
+(allow droidloom_audio_output null_device (chr_file (getattr read write)))
+
+; Normal PipeWire protocol/client-node + SPA shared native memory only.
+; This does not join the general Linux/native process or Android domain sets.
+(typeattributeset p4_native_pipewire_clients (droidloom_audio_output))
+(typeattributeset p4_native_ipc_memory_creators (droidloom_audio_output))
+
+; Two exact names, owned and retired by the same original Main broker.
+(typetransition droidloom_broker droidloom_frontend_dir sock_file "audio.sock" droidloom_frontend_audio_control_socket)
+(typetransition droidloom_broker droidloom_frontend_android_dir sock_file "audio" droidloom_frontend_audio_android_socket)
+(allow droidloom_broker droidloom_frontend_audio_control_socket (sock_file (create getattr setattr unlink)))
+(allow droidloom_broker droidloom_frontend_audio_android_socket (sock_file (create getattr setattr unlink)))
+(allow droidloom_audio_output droidloom_frontend_dir (dir (getattr search)))
+(allow droidloom_audio_output droidloom_frontend_audio_control_socket (sock_file (getattr write)))
+(allow droidloom_audio_output droidloom_broker (unix_stream_socket (connectto getattr read write getopt shutdown)))
+(allow droidloom_audio_output droidloom_broker (fd (use)))
+(allow droidloom_broker droidloom_audio_output (fd (use)))
+(allow droidloom_broker droidloom_audio_output (dir (getattr search)))
+(allow droidloom_broker droidloom_audio_output (file (getattr open read)))
+(allow droidloom_broker droidloom_audio_output (lnk_file (getattr read)))
+(allow droidloom_broker droidloom_audio_output_exec (file (getattr open read)))
+(allow hal_audio_default droidloom_frontend_android_dir (dir (search)))
+(allow hal_audio_default droidloom_frontend_audio_android_socket (sock_file (write)))
+(allow hal_audio_default droidloom_broker (unix_stream_socket (connectto)))
+
+; HAL's sealed output memory is passed RO after actual same-inode/flags/seals
+; checks. The host uses pread, never mmap/write/open or another HAL data file.
+(allow droidloom_audio_output hal_audio_default (fd (use)))
+(allow droidloom_audio_output hal_audio_default (memfd_file (getattr read)))
+
+; Source-pinned public vendor/APEX and exact live HAL proc metadata custody.
+; The observer retains only the two actual AHAL credentials' capability bits
+; before reading; this adds no ptrace/process-memory or capability-use grant.
+(allow droidloom_broker hal_audio_default (dir (getattr search)))
+(allow droidloom_broker hal_audio_default (file (getattr open read)))
+(allow droidloom_broker hal_audio_default (lnk_file (getattr read)))
+(allow droidloom_broker vendor_apex_file (dir (getattr search)))
+(allow droidloom_broker vendor_apex_file (file (getattr open read)))
+(allow droidloom_broker vendor_configs_file (dir (getattr search)))
+(allow droidloom_broker vendor_configs_file (file (getattr open read)))
+(allow droidloom_broker hal_audio_default_exec (file (getattr open read)))
+(allow droidloom_broker apex_mnt_dir (dir (getattr search)))
+(allow droidloom_broker apex_mnt_dir (lnk_file (getattr read)))
+
+; Preserve the old four guard names AND all original members. Only new,
+; explicitly named assertion complements account for the reviewed public
+; audio sources. Never modify the nine original Android inputs/assertions.
+(expandtypeattribute (p4_android_files_without_query_originals p4_android_dirs_without_query_traversal p4_nonboard_except_broker_query_read p4_nonboard_except_broker_query_directories) false)
+(typeattribute p4_audio_android_files_without_selected)
+(typeattributeset p4_audio_android_files_without_selected (and (p4_android_files_without_query_originals) (not (vendor_apex_file vendor_configs_file hal_audio_default_exec))))
+(typeattribute p4_audio_android_dirs_without_selected)
+(typeattributeset p4_audio_android_dirs_without_selected (and (p4_android_dirs_without_query_traversal) (not (vendor_apex_file vendor_configs_file apex_mnt_dir))))
+(typeattribute p4_audio_nonboard_without_selected_read)
+(typeattributeset p4_audio_nonboard_without_selected_read (and (p4_nonboard_except_broker_query_read) (not (hal_audio_default vendor_apex_file vendor_configs_file hal_audio_default_exec))))
+(typeattribute p4_audio_nonboard_without_selected_dirs)
+(typeattributeset p4_audio_nonboard_without_selected_dirs (and (p4_nonboard_except_broker_query_directories) (not (hal_audio_default vendor_apex_file vendor_configs_file apex_mnt_dir))))
+
+; Finite independent inbound/outbound checker also closes all unnamed classes,
+; transitions, aliases, roles and MLS vectors. No syscall uses an ioctl grant.
+(typeattribute p4_audio_all_types)
+(typeattributeset p4_audio_all_types (all))
+(neverallow droidloom_audio_output self (capability (all)))
+(neverallow droidloom_audio_output self (capability2 (all)))
+(neverallow droidloom_audio_output self (cap_userns (all)))
+(neverallow droidloom_audio_output self (cap2_userns (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (process (not (fork getattr getcap sigchld))))
+(neverallow droidloom_audio_output p4_audio_all_types (process2 (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (binder (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (service_manager (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (property_service (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (dbus (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (security (all)))
+(neverallow droidloom_audio_output p4_audio_all_types (dir (not (getattr search open read))))
+(neverallow droidloom_audio_output p4_audio_all_types (lnk_file (not (getattr read))))
+(neverallow droidloom_audio_output p4_audio_all_types (filesystem (not (getattr))))
+(neverallow droidloom_audio_output p4_audio_all_types (file (ioctl append setattr unlink link rename relabelfrom relabelto execute_no_trans)))
+(neverallow droidloom_audio_output p4_audio_all_types (memfd_file (ioctl append setattr unlink link rename execute execute_no_trans entrypoint relabelfrom relabelto)))
+(neverallowx droidloom_audio_output p4_audio_all_types (ioctl file (range 0x0000 0xffff)))
+(neverallowx droidloom_audio_output p4_audio_all_types (ioctl memfd_file (range 0x0000 0xffff)))
+(neverallow droidloom_audio_output hal_audio_default (file (all)))
+(neverallow droidloom_audio_output hal_audio_default (memfd_file (not (getattr read))))
+(neverallow droidloom_broker hal_audio_default (memfd_file (all)))

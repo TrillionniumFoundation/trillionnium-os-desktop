@@ -2,6 +2,10 @@
 //! Process numbers found here are observation data. They never select a
 //! command namespace, a signal target, or an application execution root.
 use super::*;
+#[cfg(test)]
+#[path = "production_lineage_test_support.rs"]
+mod lineage_test_support;
+
 use crate::control::application_probe::RuntimeEpoch;
 use crate::production_application::{
     ApplicationRead, ApplicationReadResult, ApplicationTaskControl, BrowserCommand,
@@ -591,8 +595,10 @@ fn valid_original_chain(
         && init.pid != system_server.pid
         && zygote.parent == init.pid
         && system_server.parent == zygote.pid
-        && init.start_ticks < zygote.start_ticks
-        && zygote.start_ticks < system_server.start_ticks
+        // procfs starttime is quantized to clock ticks; related live processes
+        // may share a tick. PID/PPID and held proc identity bind the lineage.
+        && init.start_ticks <= zygote.start_ticks
+        && zygote.start_ticks <= system_server.start_ticks
 }
 
 fn observe_zygote(
@@ -855,6 +861,31 @@ mod pre_ready_identity_tests {
     use super::*;
 
     #[test]
+    fn held_real_proc_lineage_accepts_same_clock_tick_births() {
+        lineage_test_support::with_same_tick_lineage(|files, pids| {
+            let initial =
+                std::array::from_fn::<_, 3, _>(|i| read_identity(files[i], pids[i]).unwrap());
+            let [init, zygote, server] = initial;
+            assert_eq!(zygote.parent, init.pid);
+            assert_eq!(server.parent, zygote.pid);
+            for i in 0..3 {
+                assert_eq!(read_identity(files[i], pids[i]).unwrap(), initial[i]);
+                let named = File::open(format!("/proc/{}", pids[i])).unwrap();
+                assert_eq!(Node::of(files[i]).unwrap(), Node::of(&named).unwrap());
+            }
+            let same_tick = zygote.start_ticks == server.start_ticks;
+            if same_tick {
+                eprintln!("actual held lineage: {init:?} -> {zygote:?} -> {server:?}");
+            }
+            assert!(
+                valid_original_chain(init, zygote, server),
+                "real lineage rejected: {initial:?}"
+            );
+            same_tick
+        });
+    }
+
+    #[test]
     fn original_init_zygote_system_server_lineage_rejects_reparenting_and_reuse() {
         let init = ProcessIdentity {
             pid: 200,
@@ -872,6 +903,17 @@ mod pre_ready_identity_tests {
             start_ticks: 30,
         };
         assert!(valid_original_chain(init, zygote, system_server));
+        assert!(valid_original_chain(
+            init,
+            ProcessIdentity {
+                start_ticks: init.start_ticks,
+                ..zygote
+            },
+            ProcessIdentity {
+                start_ticks: init.start_ticks,
+                ..system_server
+            },
+        ));
         assert!(!valid_original_chain(
             init,
             ProcessIdentity {
@@ -916,7 +958,7 @@ mod pre_ready_identity_tests {
             init,
             zygote,
             ProcessIdentity {
-                start_ticks: 20,
+                start_ticks: 19,
                 ..system_server
             },
         ));

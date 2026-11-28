@@ -86,7 +86,7 @@ pub(crate) struct FactoryAuthority<'a> {
     pub(crate) validate: &'a dyn Fn() -> io::Result<()>,
 }
 impl FactoryAuthority<'_> {
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         (self.validate)()?;
         require(
             live(self.init)? && live(self.owner)?,
@@ -1079,6 +1079,10 @@ pub(crate) fn serve(channel: &File, authority: FactoryAuthority<'_>) -> Result<(
         received.peer.pid == expected as i32 && received.peer.uid == 0 && received.peer.gid == 0,
         "factory request sender differs",
     )?;
+    if let Message::FactoryLeafDirectoryRequest { begin, client_pid } = received.message {
+        return super::leaf_directory_metadata::serve(channel, &authority, begin, client_pid,
+            received.files.into_iter().map(File::from).collect());
+    }
     let (nonce, query, deadline_ns) = match received.message {
         Message::FactoryRequest {
             nonce,

@@ -152,5 +152,130 @@ class CalendarBoundaryTests(unittest.TestCase):
                     v._require_fixed_native_classes(here)
 
 
+    def preserved_fixture(self, extra="", mutation=None):
+        # A low native metadata reader has catalog access; both Calendar
+        # actors deliberately belong only to the separate zero-access group.
+        aliases = {("p4_catalog_preserved", 0):
+                   ("p4_linux_rootdir_t", "p4_linux_journal_catalog_dir_t", "dir", True)}
+        group0, group1 = "p4_catalog_preserved_0_0", "p4_catalog_preserved_0_1"
+        lines = [
+            *(f"(type {t})" for t in sorted(v.NEW | {
+                "old_native_reader", "p4_linux_rootdir_t", "p4_linux_journal_catalog_dir_t",
+                "unrelated_target"})),
+            f"(typeattribute {group0})", f"(typeattribute {group1})",
+            f"(typeattributeset {group0} ({v.QUERY} {v.META}))",
+            f"(typeattributeset {group1} (old_native_reader))",
+            f"(allow {group1} p4_linux_journal_catalog_dir_t (dir (getattr search)))",
+        ]
+        text = "\n".join(lines) + "\n" + extra
+        if mutation:
+            text = mutation(text)
+        return text, Membership(text), {}, aliases, {"dir": ["getattr", "search", "read", "write"]}
+
+    def test_calendar_generated_groups_use_zero_native_authority_not_metadata_reference(self):
+        args = self.preserved_fixture()
+        handled = v._preserved_membership(*args)
+        self.assertEqual(handled, {"p4_catalog_preserved_0_0", "p4_catalog_preserved_0_1"})
+        self.assertTrue(args[1].member("p4_catalog_preserved_0_0", v.QUERY))
+        self.assertFalse(args[1].member("p4_catalog_preserved_0_0", "old_native_reader"))
+
+    def test_calendar_positive_group_or_tmpfs_process_membership_is_rejected(self):
+        for mutate in (
+            lambda s: s.replace(f"({v.QUERY} {v.META})", f"({v.META})").replace(
+                "(old_native_reader)", f"(old_native_reader {v.QUERY})"),
+            lambda s: s.replace(f"({v.QUERY} {v.META})", f"({v.QUERY} {v.META} {v.TEMP})"),
+        ):
+            with self.assertRaises(ValueError):
+                v._preserved_membership(*self.preserved_fixture(mutation=mutate))
+        text, membership, expected, aliases, classes = self.preserved_fixture()
+        expected[("allow", v.QUERY, "p4_linux_rootdir_t", "dir", "")] = {"search"}
+        with self.assertRaisesRegex(ValueError, "independent native source"):
+            v._preserved_membership(text, membership, expected, aliases, classes)
+
+    def test_calendar_provider_unknown_family_index_duplicate_and_gap_are_rejected(self):
+        for old, new in (
+            ("p4_catalog_preserved", "p4_unreviewed_preserved"),
+            ("p4_catalog_preserved_0_", "p4_catalog_preserved_1_"),
+            ("p4_catalog_preserved_0_1", "p4_catalog_preserved_0_2"),
+        ):
+            with self.assertRaises(ValueError):
+                v._preserved_membership(*self.preserved_fixture(mutation=lambda s, a=old, b=new: s.replace(a,b)))
+        for extra in (
+            "(typeattribute p4_catalog_preserved_0_0)",
+            "(typeattributeset p4_catalog_preserved_0_0 (" + v.QUERY + "))",
+            "(typeattribute p4_catalog_preserved_0_2)\n"
+            "(typeattributeset p4_catalog_preserved_0_2 (old_native_reader))",
+        ):
+            with self.assertRaises(ValueError):
+                v._preserved_membership(*self.preserved_fixture(extra=extra))
+
+    def test_calendar_zero_group_cannot_be_used_for_foreign_authority(self):
+        for extra in (
+            "(allow p4_catalog_preserved_0_0 p4_linux_journal_catalog_dir_t (dir (read)))",
+            "(allow p4_catalog_preserved_0_1 unrelated_target (dir (search)))",
+            "(allow old_native_reader p4_catalog_preserved_0_0 (dir (search)))",
+            "(dontaudit p4_catalog_preserved_0_0 p4_linux_journal_catalog_dir_t (dir (read)))",
+            "(typeattribute foreign_group)\n(typeattributeset foreign_group (p4_catalog_preserved_0_0))",
+        ):
+            with self.assertRaises(ValueError):
+                v._preserved_membership(*self.preserved_fixture(extra=extra))
+
+    def test_calendar_device_groups_compare_only_independent_nonzero_source_vectors(self):
+        aliases = {("p4_tmpfiles_device_preserved", 0):
+                   ("device", "p4_linux_tmpfiles_static_dir_t", "dir", False)}
+        group = "p4_tmpfiles_device_preserved_0_0"
+        text = "\n".join([
+            *(f"(type {t})" for t in sorted(v.NEW | {"device", "p4_linux_tmpfiles_static_dir_t"})),
+            f"(typeattribute {group})", f"(typeattributeset {group} ({v.QUERY}))",
+            f"(allow {group} p4_linux_tmpfiles_static_dir_t (dir (getattr search)))",
+        ])
+        expected = v._explicit_board()
+        classes = {"dir": ["getattr", "search", "read"]}
+        self.assertEqual(v._preserved_membership(text, Membership(text), expected, aliases, classes), {group})
+        for bad in (text.replace(f"({v.QUERY})", f"({v.QUERY} {v.META})"),
+                    text.replace("getattr search", "getattr search read"),
+                    text.replace("getattr search", "read")):
+            with self.assertRaises(ValueError):
+                v._preserved_membership(bad, Membership(bad), expected, aliases, classes)
+
+    def test_calendar_device_copy_keeps_zero_and_class_boundary(self):
+        from pathlib import Path
+        here = Path(v.__file__).parent
+        table = v._explicit_board()
+        v._add_aliases(table, here)
+        self.assertEqual(table[("allow", v.QUERY, "p4_linux_tmpfiles_static_dir_t", "dir", "")],
+                         {"getattr", "search"})
+        for actor in v.ACTORS:
+            self.assertNotIn(("allow", actor, "p4_linux_tmpfiles_static_node_t", "chr_file", ""), table)
+        self.assertNotIn(("allow", v.META, "p4_linux_tmpfiles_static_dir_t", "dir", ""), table)
+        self.assertNotIn(("allowx", v.QUERY, "p4_linux_tmpfiles_static_dir_t", "dir", "ioctl"), table)
+
+    def test_calendar_group_contract_is_the_fixed_normal_provider_closure(self):
+        import ast
+        from pathlib import Path
+        from unittest.mock import patch
+        import derive_native_tmpfiles_policy as tmpfiles
+        import derive_native_timesync_policy as timesync
+        here = Path(v.__file__).parent
+        aliases = v._normal_preserved_aliases(here)
+        self.assertEqual(len(v.PRESERVED_PROVIDERS), 13)
+        self.assertEqual(len(aliases), len(v.fixed_normal_aliases(here)) + 3)
+        for module, prefix in v.PRESERVED_PROVIDERS:
+            # Exact source prefixes are in the maintained producer, including
+            # the two custom raw-vector groupers and the shared implementation.
+            tree = ast.parse((here / (module + ".py")).read_text())
+            literals = {n.value for n in ast.walk(tree)
+                        if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+            self.assertTrue(prefix in literals or prefix + "_" in literals, module)
+        with patch.object(tmpfiles, "DEVICE_VIEWS", tmpfiles.DEVICE_VIEWS + [
+            {"source": "device", "target": "unreviewed", "class": "dir"}]):
+            with self.assertRaises(ValueError):
+                v._normal_preserved_aliases(here)
+        with patch.object(timesync, "PORT_ALIAS", {
+            "source": "port", "target": "unreviewed", "class": "tcp_socket"}):
+            with self.assertRaises(ValueError):
+                v._normal_preserved_aliases(here)
+
+
 if __name__ == "__main__":
     unittest.main()

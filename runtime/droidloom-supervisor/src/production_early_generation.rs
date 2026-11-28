@@ -143,6 +143,7 @@ pub struct EarlyAndroidGeneration {
     record: SealedFile,
     base_manifest: SealedFile,
     camera: Option<droidloom_contracts::system_ext::CameraDeclaration>,
+    audio: Option<droidloom_contracts::system_ext::AudioDeclaration>,
     carrier: SealedFile,
     init: File,
     ns: File,
@@ -222,6 +223,7 @@ impl EarlyAndroidGeneration {
             record,
             base_manifest,
             camera: declaration.frontend.camera,
+            audio: declaration.frontend.audio,
             carrier,
             init,
             ns,
@@ -514,6 +516,13 @@ impl EarlyBoardResources {
     ) -> io::Result<Option<droidloom_contracts::system_ext::CameraDeclaration>> {
         self.revalidate()?;
         Ok(self.generation.camera.clone())
+    }
+    /// Optional immutable Audio APEX inputs from this same normal release.
+    pub(crate) fn audio_declaration(
+        &self,
+    ) -> io::Result<Option<droidloom_contracts::system_ext::AudioDeclaration>> {
+        self.revalidate()?;
+        Ok(self.generation.audio.clone())
     }
     pub(crate) fn observer_proc(
         &self,

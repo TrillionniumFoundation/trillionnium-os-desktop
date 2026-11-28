@@ -112,14 +112,36 @@ pub const HOUSING_ADDITIONAL_SECONDS: u64 = HOUSING_BUSINESS_SECONDS
     + RETAIL_SESSION_SECONDS + RETAIL_PERMISSION_SECONDS;
 pub const HOUSING_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + HOUSING_ADDITIONAL_SECONDS;
 pub const HOUSING_CASE_SECONDS: u64 = INSPECT_SECONDS + HOUSING_WORK_SECONDS;
+// Zhubajie retains its common pair, then one independent public query/detail/
+// Back session. Three scoped images and six source-only actions fit 24 normal
+// requests. The authenticated services.account gate remains independent.
+pub const SERVICES_CASE_COUNT: usize = 1;
+pub const SERVICES_BUSINESS_SECONDS: u64 = 24 * (15 + 70 + 15)
+    + 3 * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
+pub const SERVICES_ADDITIONAL_SECONDS: u64 = SERVICES_BUSINESS_SECONDS
+    + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS;
+pub const SERVICES_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + SERVICES_ADDITIONAL_SECONDS;
+pub const SERVICES_CASE_SECONDS: u64 = INSPECT_SECONDS + SERVICES_WORK_SECONDS;
+// Bilibili adds only public video search, after the complete common pair.
+// One separately closed session has 16 finite normal requests, 2 actual scoped
+// captures and at most 3 input actions. Playback/control/reopen stay independent.
+pub const VIDEO_SEARCH_CASE_COUNT: usize = 1;
+pub const VIDEO_SEARCH_BUSINESS_SECONDS: u64 = 16 * (15 + 70 + 15)
+    + 2 * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
+pub const VIDEO_SEARCH_ADDITIONAL_SECONDS: u64 = VIDEO_SEARCH_BUSINESS_SECONDS
+    + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS;
+pub const VIDEO_SEARCH_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + VIDEO_SEARCH_ADDITIONAL_SECONDS;
+pub const VIDEO_SEARCH_CASE_SECONDS: u64 = INSPECT_SECONDS + VIDEO_SEARCH_WORK_SECONDS;
 pub const FAMILY_SECONDS: u64 = (FAMILY_CASE_COUNT - RETAIL_CASE_COUNT - NEWS_CASE_COUNT
-    - COLLABORATION_CASE_COUNT - TRAVEL_CASE_COUNT - CTRIP_CASE_COUNT - HOUSING_CASE_COUNT) as u64
+    - COLLABORATION_CASE_COUNT - TRAVEL_CASE_COUNT - CTRIP_CASE_COUNT - HOUSING_CASE_COUNT - SERVICES_CASE_COUNT - VIDEO_SEARCH_CASE_COUNT) as u64
     * FAMILY_CASE_SECONDS + RETAIL_CASE_COUNT as u64 * RETAIL_CASE_SECONDS
     + NEWS_CASE_COUNT as u64 * NEWS_CASE_SECONDS
     + COLLABORATION_CASE_COUNT as u64 * COLLABORATION_CASE_SECONDS
     + TRAVEL_CASE_COUNT as u64 * TRAVEL_CASE_SECONDS
     + CTRIP_CASE_COUNT as u64 * CTRIP_CASE_SECONDS
-    + HOUSING_CASE_COUNT as u64 * HOUSING_CASE_SECONDS;
+    + HOUSING_CASE_COUNT as u64 * HOUSING_CASE_SECONDS
+    + SERVICES_CASE_COUNT as u64 * SERVICES_CASE_SECONDS
+    + VIDEO_SEARCH_CASE_COUNT as u64 * VIDEO_SEARCH_CASE_SECONDS;
 // The supplementary real single-shutter/reopen case retains the old Camera leaf.
 // Its normal pre-inspection is separate from the two-session factory's window.
 // One intentional normal Photo0 preparation before the Camera business preimage.

@@ -343,7 +343,8 @@ impl EarlyTaskControlEndpoint {
         )?;
         require(
             process.parent == self.owner.pid
-                && process.start > self.owner.start
+                // The direct child may be born in its owner's clock tick.
+                && process.start >= self.owner.start
                 && Seal::of(&observed.executable)? == self.composer_seal,
             "early reply sender is not the original selected Composer ELF",
         )?;

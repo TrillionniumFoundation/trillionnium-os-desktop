@@ -927,15 +927,9 @@ fn materialize_project(root: &Path, project: &PlannedProject) -> Result<(), Sour
             OsStr::new(&project.commit),
         ],
     )?;
-    run_git(
-        &checkout,
-        &[
-            OsStr::new("checkout"),
-            OsStr::new("--quiet"),
-            OsStr::new("--detach"),
-            OsStr::new("FETCH_HEAD"),
-        ],
-    )?;
+    // Prefetch only the locked cone through the maintained bounded batches;
+    // the following checkout cannot perform an implicit network fetch.
+    resume::materialize_checkout(&checkout, project)?;
     verify_materialized_project(&checkout, project)
 }
 

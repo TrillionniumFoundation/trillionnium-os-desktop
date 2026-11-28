@@ -36,7 +36,7 @@ struct ReleaseInput {
 // Preserve the original ten roles, four working roles and fixed APK reader.
 // Append the two production handoff roles; raw-loader epoch slots never move.
 // The committed lock owns the serialized order; this is its closed set.
-const APPARMOR_BOARD_ROLES: [&str; 17] = [
+const APPARMOR_BOARD_ROLES: [&str; 18] = [
     "droidloom-ubuntu-journald",
     "droidloom-policy-loader",
     "droidloom-production-android",
@@ -54,6 +54,7 @@ const APPARMOR_BOARD_ROLES: [&str; 17] = [
     "droidloom-native-leaf-apk-reader",
     "droidloom-production-commit",
     "droidloom-production-verify",
+    "droidloom-audio-output",
 ];
 
 fn sha256_text(value: &str) -> bool {
@@ -119,7 +120,7 @@ fn parse_board_inputs(bytes: &[u8]) -> Result<BoardInputs> {
         || aa.board_profiles.len() != APPARMOR_BOARD_ROLES.len()
     {
         return fail(
-            "AppArmor lock must preserve the bounded Ubuntu prefix and seventeen ordered board roles",
+            "AppArmor lock must preserve the bounded Ubuntu prefix and eighteen ordered board roles",
         );
     }
     for name in &aa.board_profile_order {

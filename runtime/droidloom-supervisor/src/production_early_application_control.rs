@@ -10,6 +10,7 @@ pub(crate) struct EarlyApplicationControl {
     // The session drops its reader and accepted stream before the listener.
     apk: std::cell::RefCell<Option<apk_session::Slot>>,
     fixture: std::cell::RefCell<fixture_slot::Slot>,
+    metadata_active: std::cell::Cell<bool>,
     listener: OwnedListener,
     account_key: crate::production_application::AccountAnonymityKey,
 }
@@ -36,6 +37,7 @@ impl EarlyApplicationControl {
         Ok(Self {
             apk: std::cell::RefCell::new(None),
             fixture: std::cell::RefCell::new(fixture_slot::Slot::default()),
+            metadata_active: std::cell::Cell::new(false),
             listener,
             account_key,
         })
@@ -51,6 +53,9 @@ impl EarlyApplicationControl {
             crate::production_namespace::NamespaceError,
         >,
     ) -> Result<Option<crate::control::package::ServerTransaction<'_>>, ControlError> {
+        // An actual Main bookend can invoke the ordinary progress callback.
+        // Keep this one five-second metadata round on its same accepted peer.
+        if self.metadata_active.get() { return Ok(None); }
         let apk_progress = {
             let mut slot=self.apk.borrow_mut();
             match slot.as_mut() {
@@ -121,6 +126,28 @@ impl EarlyApplicationControl {
                 eprintln!("could not classify bounded early request: {error}");
                 return Ok(None);
             }
+        }
+        let metadata=crate::native_leaf_directory_metadata_transport::is_request(
+            accepted.stream().map_err(|e|io_error("classify fixed directory metadata stream",e))?.as_raw_fd())
+            .map_err(|e|io_error("classify fixed directory metadata magic",e))?;
+        if metadata {
+            struct Active<'a>(&'a std::cell::Cell<bool>);
+            impl Drop for Active<'_>{fn drop(&mut self){self.0.set(false);}}
+            self.metadata_active.set(true);let _active=Active(&self.metadata_active);
+            let stream=accepted.stream_mut().map_err(|e|io_error("retain original metadata stream",e))?;
+            crate::native_leaf_directory_metadata_transport::enable_credentials(stream.as_raw_fd())
+                .map_err(|e|io_error("bind original metadata stream credentials",e))?;
+            let intake=Instant::now()+crate::native_leaf_directory_metadata::ROUND_LIMIT;
+            let received:crate::native_leaf_directory_metadata_transport::Received<crate::native_leaf_directory_metadata::Begin>=
+                crate::native_leaf_directory_metadata_transport::receive_stream(stream.as_raw_fd(),intake)
+                    .map_err(|e|io_error("read bounded metadata Begin",e))?;
+            if !received.files.is_empty(){return Err(ControlError::Invalid("broker metadata Begin cannot carry application directories".into()));}
+            let end=received.value.deadline().map_err(ControlError::Invalid)?.min(intake);
+            let owner=acquire(Some(end)).map_err(|e|ControlError::Invalid(e.to_string()))?;
+            crate::production_application::leaf_directory_metadata_server::serve(stream,&owner,received.value,received.peer,end)
+                .map_err(|e|ControlError::Invalid(e.to_string()))?;
+            accepted.stream().map_err(|e|io_error("revalidate original metadata accepted peer",e))?;
+            return Ok(None);
         }
         let apk = crate::production_application::apk_transport::is_apk(
             accepted.stream().map_err(|e|io_error("classify original APK session",e))?.as_raw_fd())

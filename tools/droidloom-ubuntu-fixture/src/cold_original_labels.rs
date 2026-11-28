@@ -32,6 +32,11 @@ pub(crate) use journal::{
     WorkingLabelsRestored,
 };
 pub(crate) use journal::{
+    WorkingCurrentLabelDerivation, WorkingCurrentLabelMigration, WorkingCurrentLabelRollback,
+    WorkingCurrentMetadata, WorkingCurrentMetadataDerivation, WorkingCurrentReturnObservation,
+    WorkingCurrentReturned,
+};
+pub(crate) use journal::{
     WorkingReturnedLabelHistory, WorkingReturnedLabelTransaction, WorkingReturnedLabels,
 };
 pub(super) use journal::{restore_retired_pair, withdraw_labeled_selection};

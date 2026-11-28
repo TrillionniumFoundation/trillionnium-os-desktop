@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+abi <abi/5.0>,
+#include <tunables/global>
+# Fixed ordinary-user output consumer. SELinux separately admits only the
+# original broker FD and RO AHAL memory; native PipeWire memory remains RW.
+profile droidloom-audio-output flags=(attach_disconnected.path=/.droidloom-audio-output) {
+  / r,
+  /{etc,usr,usr/bin,usr/share,usr/share/droidloom,proc,run,run/user}/ r,
+  /etc/ld.so.cache r,
+  /{,usr/}lib{,64}/ld-linux-x86-64.so.2 mr,
+  /{,usr/}lib/x86_64-linux-gnu/{ld-linux-x86-64.so.2,libc.so.*,libm.so.*,libgcc_s.so.*,libpipewire-0.3.so.*,libspa-0.2.so.*,libdbus-1.so.*,libsystemd.so.*,libcap.so.*,liblzma.so.*,libzstd.so.*,liblz4.so.*} mr,
+  /usr/lib/x86_64-linux-gnu/pipewire-0.3/libpipewire-module-{protocol-native,client-node,adapter}.so mr,
+  /usr/lib/x86_64-linux-gnu/spa-0.2/{support/libspa-support.so,audioconvert/libspa-audioconvert.so} mr,
+  /usr/bin/droidloom-audio-output mrix,
+  /usr/share/droidloom/audio/{,droidloom-audio-client.conf} r,
+  /dev/null rw,
+
+  # Source-owned self status, configuration enumeration and held numeric FDs.
+  owner @{PROC}/{self,thread-self,[0-9]*}/{,status,fd/,fd/[0-9]*,task/} r,
+  owner @{PROC}/{self,thread-self,[0-9]*}/attr/{,apparmor/,selinux/,apparmor/current,selinux/current} r,
+  owner @{PROC}/{self,thread-self,[0-9]*}/task/[0-9]*/{,attr/,attr/apparmor/,attr/selinux/,attr/apparmor/current,attr/selinux/current} r,
+  # Anonymous IS_ROOT: distinct SELinux types keep AHAL RO and native IPC RW.
+  /.droidloom-audio-output/ rw,
+  /run/droidloom-frontend/ r,
+  /run/droidloom-frontend/audio.sock rw,
+  # SCM_RIGHTS preserves the original filesystem socket identity/path.
+  /run/droidloom-frontend/android/ r,
+  /run/droidloom-frontend/android/audio rw,
+  owner /run/user/1000/ r,
+  owner /run/user/1000/pipewire-0 rw,
+
+  # Fixed local endpoints only. There is no listener, Internet, D-Bus or device.
+  unix (create, getattr, getopt, setopt, shutdown) type=seqpacket,
+  unix (connect, send, receive) type=seqpacket peer=(label=droidloom-production-broker),
+  unix (send, receive) type=seqpacket peer=(label=unconfined),
+  unix (create, getattr, getopt, setopt, shutdown) type=stream,
+  unix (connect, send, receive) type=stream peer=(label=unconfined),
+  signal (receive) set=(term,kill,stop,cont) peer=unconfined,
+  signal (send) set=(chld) peer=unconfined,
+  # The broker's fixed same-UID observer may read only proc identity. This
+  # is PTRACE_MODE_READ, not process-memory tracing; SELinux still denies ptrace.
+  ptrace (readby) peer=droidloom-production-broker,
+  deny ptrace (trace, tracedby),
+  # Ordinary inherited journal stderr; no connect or pathname is added here.
+  unix (send) type=stream peer=(label=droidloom-ubuntu-journald),
+}

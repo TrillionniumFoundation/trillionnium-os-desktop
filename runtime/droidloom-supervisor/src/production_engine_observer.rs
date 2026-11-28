@@ -746,7 +746,8 @@ fn sample(
     let proc = open_target_proc(before.pid)?;
     let initial_birth = birth(&text_at(STAT, 2048)?, before.pid)?;
     require(
-        initial_birth.1 == before.ppid && initial_birth.2 > request.main.zygote.start_ticks,
+        // The held PIDFD/PPID binds identity; procfs birth ticks may be equal.
+        initial_birth.1 == before.ppid && initial_birth.2 >= request.main.zygote.start_ticks,
         "engine original process lineage differs",
     )?;
     same_process(&before, &helper::pidfd_info(target)?)?;

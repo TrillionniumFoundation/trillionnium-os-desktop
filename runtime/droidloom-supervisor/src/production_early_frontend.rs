@@ -6,6 +6,8 @@ use crate::production_execution::RuntimeMacOwner;
 #[path = "production_frontend_observation.rs"]
 mod observation;
 pub(crate) use observation::{QueryObservation, observe_query};
+#[path = "production_frontend_audio.rs"]
+mod audio;
 #[path = "production_frontend_camera.rs"]
 mod camera;
 #[path = "production_frontend_protocol.rs"]
@@ -766,6 +768,7 @@ pub(super) struct Frontend<'a> {
     programs: Programs,
     lanes: Vec<Lane>,
     camera: Option<camera::CameraLane>,
+    audio: Option<audio::AudioLane>,
     control_parent: RuntimeDirectory,
     android_parent: RuntimeDirectory,
     retired: bool,
@@ -781,7 +784,10 @@ impl<'a> Frontend<'a> {
     ) -> io::Result<Self> {
         board.revalidate()?;
         owner.objects().map_err(io::Error::other)?;
-        let presenter_release = board.selection().normal_presenter().map_err(io::Error::other)?;
+        let presenter_release = board
+            .selection()
+            .normal_presenter()
+            .map_err(io::Error::other)?;
         let presenter = presenter_release.held_file().try_clone()?;
         let composer = image_file(root, &[c"vendor", c"bin", c"hw", COMPOSER], true)?;
         let input = image_file(root, &[c"system", c"bin", c"app_process64"], true)?;
@@ -838,12 +844,20 @@ impl<'a> Frontend<'a> {
             });
         }
         let camera = camera::CameraLane::prepare(board, owner, root, &android.directory)?;
+        let audio = audio::AudioLane::prepare(
+            board,
+            root,
+            &directory.directory,
+            &android.directory,
+            &programs.observer,
+        )?;
         let value = Self {
             board,
             owner,
             programs,
             lanes,
             camera,
+            audio,
             control_parent: directory,
             android_parent: android,
             retired: false,
@@ -866,6 +880,9 @@ impl<'a> Frontend<'a> {
         if let Some(camera) = &self.camera {
             camera.revalidate(self.board)?;
         }
+        if let Some(audio) = &self.audio {
+            audio.revalidate(self.board)?;
+        }
         let mut names = fs::read_dir(format!(
             "/proc/self/fd/{}",
             self.android_parent.directory.as_raw_fd()
@@ -879,6 +896,9 @@ impl<'a> Frontend<'a> {
         if self.camera.is_some() {
             expected.push(std::ffi::OsString::from("camera"));
         }
+        if self.audio.is_some() {
+            expected.push(std::ffi::OsString::from("audio"));
+        }
         expected.sort();
         check(
             names == expected,
@@ -890,6 +910,9 @@ impl<'a> Frontend<'a> {
         self.projection()?;
         if let Some(camera) = &mut self.camera {
             camera.progress(self.board)?;
+        }
+        if let Some(audio) = &mut self.audio {
+            audio.progress(self.board)?;
         }
         let original_before = self.lanes[0]
             .presenter
@@ -923,6 +946,9 @@ impl<'a> Frontend<'a> {
         if let Some(camera) = &mut self.camera {
             camera.retire()?;
         }
+        if let Some(audio) = &mut self.audio {
+            audio.retire()?;
+        }
         for lane in &mut self.lanes {
             lane.revoke();
         }
@@ -936,9 +962,14 @@ impl<'a> Frontend<'a> {
         Ok(())
     }
     pub(super) fn retire_with_proof(&mut self) -> io::Result<FrontendRetirement> {
-        check(!self.retired, "original frontend retirement was already consumed")?;
+        check(
+            !self.retired,
+            "original frontend retirement was already consumed",
+        )?;
         self.retire()?;
-        Ok(FrontendRetirement { _original_endpoints_retired: () })
+        Ok(FrontendRetirement {
+            _original_endpoints_retired: (),
+        })
     }
 }
 impl Drop for Frontend<'_> {

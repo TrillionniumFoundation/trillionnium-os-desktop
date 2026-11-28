@@ -508,3 +508,10 @@
 /dev/snd/timer -c u:object_r:p4_linux_tmpfiles_static_node_t:s0
 /dev/snd/seq -c u:object_r:p4_linux_tmpfiles_static_node_t:s0
 /usr/lib/tmpfiles\.d/droidloom-production\.conf -- u:object_r:p4_linux_tmpfiles_usr_config_t:s0
+
+# Fixed original-Main audio output lane.
+/usr/bin/droidloom\-audio\-output -- u:object_r:droidloom_audio_output_exec:s0
+/usr/share/droidloom/audio -d u:object_r:droidloom_audio_output_config:s0
+/usr/share/droidloom/audio/droidloom\-audio\-client\.conf -- u:object_r:droidloom_audio_output_config:s0
+/run/droidloom\-frontend/audio\.sock -s u:object_r:droidloom_frontend_audio_control_socket:s0
+/run/droidloom\-frontend/android/audio -s u:object_r:droidloom_frontend_audio_android_socket:s0

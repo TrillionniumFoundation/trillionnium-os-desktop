@@ -1,0 +1,63 @@
+--- a/hardware/interfaces/audio/aidl/default/include/core-impl/DroidloomPcmBridge.h
++++ b/hardware/interfaces/audio/aidl/default/include/core-impl/DroidloomPcmBridge.h
+@@ -19,6 +19,7 @@
+ #include <utility>
+ #include <sys/mman.h>
+ #include <sys/socket.h>
++#include <sys/stat.h>
+ #include <sys/syscall.h>
+ #include <sys/un.h>
+ #include <unistd.h>
+@@ -206,7 +207,51 @@
+         mMemory = mmap(nullptr, kCapacity, PROT_READ | PROT_WRITE, MAP_SHARED, mMemoryFd, 0);
+         if (mMemory == MAP_FAILED) return fail(-errno);
+         mSequence = 0;
+-        return exchange(Op::Hello, 0, mMemoryFd, nullptr, deadline);
++        // Keep the producer's writable mapping private. SCM_RIGHTS preserves
++        // the access mode of the transferred open file description, so passing
++        // mMemoryFd would give the output consumer write authority as well.
++        const int readOnly = readOnlyOutputMemory();
++        if (readOnly < 0) return fail(readOnly);
++        const int status = exchange(Op::Hello, 0, readOnly, nullptr, deadline);
++        close(readOnly);
++        return status;
++    }
++
++    int readOnlyOutputMemory() const {
++        struct stat before{}, received{}, stillOriginal{};
++        const int required = F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL;
++        const int originalFlags = fcntl(mMemoryFd, F_GETFL);
++        const int originalSeals = fcntl(mMemoryFd, F_GET_SEALS);
++        if (fstat(mMemoryFd, &before) != 0) return -errno;
++        if (originalFlags < 0 || originalSeals < 0) return -errno;
++        if ((originalFlags & O_ACCMODE) != O_RDWR ||
++            (originalSeals & required) != required ||
++            !S_ISREG(before.st_mode) || before.st_nlink != 0 ||
++            before.st_size != kCapacity) return -EPROTO;
++        // This path is synthesized only from our still-held producer FD.
++        // No caller path, descriptor number, or host destination is accepted.
++        const std::string path = "/proc/self/fd/" + std::to_string(mMemoryFd);
++        const int readOnly = open(path.c_str(), O_RDONLY | O_CLOEXEC);
++        if (readOnly < 0) return -errno;
++        const int flags = fcntl(readOnly, F_GETFL);
++        const int fdFlags = fcntl(readOnly, F_GETFD);
++        const int seals = fcntl(readOnly, F_GET_SEALS);
++        const auto same = [](const struct stat& a, const struct stat& b) {
++            return a.st_dev == b.st_dev && a.st_ino == b.st_ino &&
++                   a.st_mode == b.st_mode && a.st_uid == b.st_uid &&
++                   a.st_gid == b.st_gid && a.st_nlink == b.st_nlink &&
++                   a.st_size == b.st_size;
++        };
++        const bool valid = fstat(readOnly, &received) == 0 &&
++                           fstat(mMemoryFd, &stillOriginal) == 0 &&
++                           same(before, received) && same(before, stillOriginal) &&
++                           flags >= 0 && (flags & O_ACCMODE) == O_RDONLY &&
++                           fdFlags >= 0 && (fdFlags & FD_CLOEXEC) != 0 &&
++                           seals == originalSeals &&
++                           fcntl(mMemoryFd, F_GET_SEALS) == originalSeals &&
++                           fcntl(mMemoryFd, F_GETFL) == originalFlags;
++        if (!valid) { close(readOnly); return -EPROTO; }
++        return readOnly;
+     }
+ 
+     int command(Op op, Clock::time_point deadline = Clock::time_point::max()) {

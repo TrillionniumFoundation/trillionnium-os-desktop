@@ -78,11 +78,48 @@ pub(crate) fn inspect(candidate: &str) -> Result<Value> {
 
 /// This consumes the cold Returned observation; it cannot be used to reopen the
 /// old live retirement authority or as a live-runtime parent metadata guard.
-pub(super) struct PreparedWorkingCopyObservation {
+pub(crate) struct PreparedWorkingCopyObservation {
     history: ReturnedOnceHistory,
     data: PreparedReturnedPair,
 }
+
+/// A borrow of the actual original owner and, after a live roundtrip, its
+/// already restored pair transaction. It never reopens a source or creates an
+/// owner from a stored receipt. CURRENT metadata has its own continuously held
+/// five-object journal; these checks retain the actual four-image boundary.
+pub(crate) struct WorkingCurrentColdOwner<'a> {
+    original: &'a PreparedWorkingCopyObservation,
+    restored_pair: Option<&'a crate::cold_original_data::WorkingPairTransaction>,
+}
+impl WorkingCurrentColdOwner<'_> {
+    pub(crate) fn guard(&self) -> Result<()> {
+        match self.restored_pair {
+            Some(pair) => {
+                self.original.guard_pair(pair)?;
+                crate::ensure(
+                    !self.original.pair_exchanged(pair)?,
+                    "CURRENT metadata inverse cannot run while the working pair is exchanged",
+                )
+            }
+            None => self.original.guard(),
+        }
+    }
+    pub(crate) fn work(&self) -> &Path {
+        self.original.work()
+    }
+}
 impl PreparedWorkingCopyObservation {
+    pub(super) fn current_metadata_owner<'a>(
+        &'a self,
+        restored_pair: Option<&'a crate::cold_original_data::WorkingPairTransaction>,
+    ) -> Result<WorkingCurrentColdOwner<'a>> {
+        let value = WorkingCurrentColdOwner {
+            original: self,
+            restored_pair,
+        };
+        value.guard()?;
+        Ok(value)
+    }
     pub(super) fn recovery_directory(&self, candidate: &str) -> Result<std::path::PathBuf> {
         self.guard()?;
         self.data.recovery_directory(candidate)
@@ -95,7 +132,7 @@ impl PreparedWorkingCopyObservation {
         self.guard()?;
         Ok(receipt)
     }
-    pub(super) fn guard(&self) -> Result<()> {
+    pub(crate) fn guard(&self) -> Result<()> {
         self.data.guard(&self.history)
     }
     pub(super) fn history(&self) -> &ReturnedOnceHistory {
@@ -107,7 +144,7 @@ impl PreparedWorkingCopyObservation {
     ) -> Result<()> {
         self.history.accept_working_owner_labels(batch)
     }
-    pub(super) fn work(&self) -> &Path {
+    pub(crate) fn work(&self) -> &Path {
         self.data.work()
     }
     pub(super) fn work_file(&self) -> &File {

@@ -68,4 +68,8 @@ profile droidloom-ubuntu-journald /usr/lib/systemd/systemd-journald {
   unix (send, receive) type=stream peer=(label=droidloom-production-commit),
   unix (send, receive) type=stream peer=(label=droidloom-production-verify),
   # END fixed production commit journal
+
+  # Fixed normal audio service's inherited stderr. Existing proc metadata
+  # paths apply; no exe, environment, memory or ptrace capability is introduced.
+  unix (receive) type=stream peer=(label=droidloom-audio-output),
 }

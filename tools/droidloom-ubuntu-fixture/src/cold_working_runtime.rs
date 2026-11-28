@@ -203,8 +203,57 @@ pub(super) struct PreparedWorkingRuntime {
     report: SealedInput,
 }
 
+struct RuntimePreparation {
+    configuration: WorkingReturnConfiguration,
+    production: PreparedProduction,
+    returned: SealedInput,
+    installation: SealedInput,
+    launcher: SealedInput,
+    sources: Vec<Guard>,
+    entries: Vec<WorkingRuntimeFile>,
+    arguments: String,
+    report: SealedInput,
+}
+
 impl PreparedWorkingRuntime {
     pub(super) fn prepare(boot: PreparedWorkingBoot) -> Result<Self> {
+        let prepared = match Self::prepare_private(&boot) {
+            Ok(value) => value,
+            Err(error) => {
+                let recovery = boot.materials().restore_current_prepared();
+                return Err(format!("working runtime preparation failed: {error}; actual CURRENT inverse: {recovery:?}").into());
+            }
+        };
+        let RuntimePreparation {
+            configuration,
+            production,
+            returned,
+            installation,
+            launcher,
+            sources,
+            entries,
+            arguments,
+            report,
+        } = prepared;
+        let value = Self {
+            boot,
+            configuration,
+            production,
+            returned,
+            installation,
+            launcher,
+            sources,
+            entries,
+            arguments,
+            report,
+        };
+        if let Err(error) = value.revalidate() {
+            let recovery = value.boot.materials().restore_current_prepared();
+            return Err(format!("working prepared runtime fence failed: {error}; actual CURRENT inverse: {recovery:?}").into());
+        }
+        Ok(value)
+    }
+    fn prepare_private(boot: &PreparedWorkingBoot) -> Result<RuntimePreparation> {
         boot.revalidate()?;
         no_unit_overrides()?;
         let materials = boot.materials();
@@ -260,6 +309,7 @@ impl PreparedWorkingRuntime {
             policies.len() == 1,
             "one actual normal joint policy required",
         )?;
+        materials.prepare_current_publication()?;
         let mut configuration = WorkingReturnConfiguration {
             schema: "droidloom.working-qualification-return.v1".into(),
             intent_sha256: boot.intent().sha256.clone(),
@@ -281,6 +331,7 @@ impl PreparedWorkingRuntime {
             installation: payload(installation.pin()),
             cell: payload(&cell),
             selection: payload(&selection),
+            current_publication: materials.current_publication()?,
             production_commit: None,
             feishu_readonly_fixture: materials.feishu_readonly_fixture()?.cloned(),
         };
@@ -380,7 +431,7 @@ impl PreparedWorkingRuntime {
             &json!({"schema":"droidloom.working-qualification-runtime-prepared.v1",
                 "candidate_id":materials.candidate(), "boot_prepared":boot.report(),
                 "boot_intent":boot.intent(), "early_configuration":boot.early(),
-                "return_configuration":returned.pin(), "production_transition":production.observation(), "installation":installation.pin(),
+                "return_configuration":returned.pin(), "current_publication":configuration.current_publication, "production_transition":production.observation(), "installation":installation.pin(),
                 "container_launcher":launcher.pin(), "selection":selection,
                 "normal_arguments":arguments, "normal_arguments_sha256":fs::digest(arguments.as_bytes()),
                 "runtime_files":entries.iter().map(|e| json!({"destination":e.destination,
@@ -391,8 +442,7 @@ impl PreparedWorkingRuntime {
                 "runtime_files_published":false, "data_exchanged":false, "boot_armed":false,
                 "application_business_accepted":false, "production_ready":false}),
         )?;
-        let value = Self {
-            boot,
+        let value = RuntimePreparation {
             configuration,
             production,
             returned,
@@ -403,7 +453,7 @@ impl PreparedWorkingRuntime {
             arguments,
             report,
         };
-        value.revalidate()?;
+        boot.revalidate()?;
         Ok(value)
     }
 
@@ -611,6 +661,12 @@ impl PreparedWorkingRuntime {
     }
 }
 impl WorkingRuntimeSources {
+    pub(super) fn restore_current_cold(&self) -> Result<FilePin> {
+        self.revalidate()?;
+        let result = self.custody.restore_current_cold()?;
+        self.revalidate()?;
+        Ok(result)
+    }
     pub(crate) fn prepare_selection(
         &self,
         labels: &crate::cold_original_data::labels::WorkingLabelsApplied,

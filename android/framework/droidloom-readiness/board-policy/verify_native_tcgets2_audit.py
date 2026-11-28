@@ -234,6 +234,11 @@ REVIEWED_NATIVE_GRANTS = (
     ("p4_linux_service_executor_t", "p4_linux_journal_native_socket_t", "sock_file", ("write",)),
     ("p4_linux_service_executor_t", "p4_linux_credentials_root_t", "dir", ("relabelto",)),
     ("p4_linux_service_executor_t", "p4_linux_remount_mount_exec_t", "file", ("getattr", "open", "read", "execute", "map")),
+    # The existing Working entry uses the fixed applications ELF through its
+    # preserved observed-client alias. The original 334f pair has zero file
+    # bits; the source declaration adds only these five. Keep all other raw,
+    # audit, xperm, transition and constraint changes in the frozen projection.
+    ("p4_linux_service_executor_t", "droidloom_public_control_client_exec", "file", ("getattr", "open", "read", "execute", "map")),
     ("p4_linux_service_executor_t", "p4_linux_logind_state_t", "dir", ("ioctl",)),
     ("p4_linux_service_executor_t", "p4_linux_resolved_run_t", "sock_file", ("getattr", "setattr")),
     ("p4_linux_early_t", "random_device", "chr_file", ("getattr", "relabelto")),
@@ -251,6 +256,22 @@ REVIEWED_NATIVE_GRANTS = (
     # the full file vector 0 -> {getattr, open, read} at all four source levels;
     # verify_working_qualification also rejects every additional old-type edge.
     ("p4_linux_user_manager_t", "p4_linux_production_unit_file_t", "file", ("getattr", "open", "read")),
+    # Source-owned output lane: frozen 334f export has zero complete raw
+    # vectors for these twelve pairs/classes (26 bits); PCM body remains zero.
+    # The audio checker independently closes every new actor and these exact
+    # old endpoint vectors. No audit/xperm/transition or membership is removed.
+    ("droidloom_broker", "hal_audio_default", "dir", ("getattr", "search")),
+    ("droidloom_broker", "hal_audio_default", "file", ("getattr", "open", "read")),
+    ("droidloom_broker", "hal_audio_default", "lnk_file", ("getattr", "read")),
+    ("droidloom_broker", "vendor_apex_file", "dir", ("getattr", "search")),
+    ("droidloom_broker", "vendor_apex_file", "file", ("getattr", "open", "read")),
+    ("droidloom_broker", "vendor_configs_file", "dir", ("getattr", "search")),
+    ("droidloom_broker", "vendor_configs_file", "file", ("getattr", "open", "read")),
+    ("droidloom_broker", "hal_audio_default_exec", "file", ("getattr", "open", "read")),
+    ("droidloom_broker", "apex_mnt_dir", "dir", ("getattr", "search")),
+    ("droidloom_broker", "apex_mnt_dir", "lnk_file", ("getattr", "read")),
+    ("hal_audio_default", "droidloom_frontend_android_dir", "dir", ("search",)),
+    ("hal_audio_default", "droidloom_broker", "unix_stream_socket", ("connectto",)),
 )
 QUOTA_PAIR = ("p4_linux_service_executor_t", "p4_linux_logind_state_t")
 QUOTA_COMMAND = 0x581f
@@ -484,6 +505,16 @@ def verify_native_tcgets2_audit(export):
     """Read the normal final binary export; no baseline or expected caller input."""
     text = export.read_text()
     return _verify_text(text)
+
+
+def verify_reviewed_original_authority(text):
+    """Prove original authority from one complete final-export snapshot.
+
+    Reuse the normal exact native-delta and TCGETS2 proof, including its
+    immutable original commitments. Callers keep their independent component
+    checks; no candidate permission becomes an expected original permission.
+    """
+    return _verify_text(text)["original_authority_projection"]
 
 
 def _verify_text(text):

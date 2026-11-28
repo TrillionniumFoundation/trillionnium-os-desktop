@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, ffi::CString, io, path::PathBuf};
 #[path = "physical_qualification_budget.rs"]
 pub(crate) mod budget;
+#[path = "../../../packaging/ubuntu/production/native_current_qualification.rs"]
+pub(crate) mod current_publication;
 #[path = "native_feishu_readonly_contract.rs"]
 pub mod feishu;
 #[path = "working_preparation_budget.rs"]
@@ -267,6 +269,8 @@ pub(crate) struct WorkingReturnConfiguration {
     pub(crate) installation: PayloadPin,
     pub(crate) cell: PayloadPin,
     pub(crate) selection: PayloadPin,
+    // A comparison produced by the actual cold layout owner, never an authority.
+    pub(crate) current_publication: current_publication::Publication,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) feishu_readonly_fixture: Option<feishu::FeishuReadonlyFixture>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -274,7 +278,10 @@ pub(crate) struct WorkingReturnConfiguration {
 }
 impl WorkingReturnConfiguration {
     pub(crate) fn validate(&self) -> io::Result<()> {
-        if let Some(fixture) = &self.feishu_readonly_fixture { fixture.validate()?; }
+        self.current_publication.validate(&self.candidate_id)?;
+        if let Some(fixture) = &self.feishu_readonly_fixture {
+            fixture.validate()?;
+        }
         self.recovery.validate()?;
         if self.schema != "droidloom.working-qualification-return.v1"
             || !digest(&self.intent_sha256)
@@ -439,14 +446,17 @@ mod tests {
             preparation::RETIREMENT_SECONDS
         );
         assert_eq!(s.watchdog_interval_seconds, 900);
-        assert_eq!(PRODUCTION_COMMIT_SECONDS,180);
+        assert_eq!(PRODUCTION_COMMIT_SECONDS, 180);
         assert_eq!(
             s.authorization_end_by_boot_seconds,
             600 + PREPARATION_SECONDS + budget::SUITE_SECONDS + PRODUCTION_COMMIT_SECONDS
         );
         assert_eq!(
             s.service_runtime_seconds,
-            PREPARATION_SECONDS + budget::SUITE_SECONDS + budget::RETIREMENT_SECONDS + PRODUCTION_COMMIT_SECONDS
+            PREPARATION_SECONDS
+                + budget::SUITE_SECONDS
+                + budget::RETIREMENT_SECONDS
+                + PRODUCTION_COMMIT_SECONDS
         );
         assert_eq!(
             s.parent_stop_end_by_boot_seconds,

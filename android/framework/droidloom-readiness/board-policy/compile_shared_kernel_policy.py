@@ -38,7 +38,9 @@ from verify_original_once import (verify_original_once, source_inputs as origina
 from verify_working_qualification import (verify as verify_working_qualification,
     source_inputs as working_qualification_source_inputs, verify_sources as verify_working_qualification_sources)
 from verify_native_apk import (verify as verify_native_apk,
-    source_inputs as native_apk_source_inputs, verify_sources as verify_native_apk_sources)
+    source_inputs as native_apk_source_inputs, verify_sources as verify_native_apk_sources,
+    verify_audio as verify_native_audio, audio_source_inputs as native_audio_source_inputs,
+    verify_audio_sources as verify_native_audio_sources)
 from verify_production_commit import (verify as verify_production_commit,
     source_inputs as production_commit_source_inputs, verify_sources as verify_production_commit_sources)
 from verify_native_camera import verify_camera
@@ -56,8 +58,9 @@ from verify_native_netplan_trigger import (verify_native_netplan_trigger,
 from verify_native_engine_observer import (verify_native_engine_observer,
     source_inputs as native_engine_source_inputs,
     source_contract as validate_engine_sources)
-from verify_native_ui_gateway import (verify_native_ui_gateway,
-    source_inputs as native_ui_source_inputs, source_contract as validate_native_ui_sources)
+from verify_native_ui_gateway import (verify_native_ui_gateway, verify_application_state_queries,
+    source_inputs as native_ui_source_inputs, source_contract as validate_native_ui_sources,
+    application_state_source_inputs, application_state_source_contract)
 from verify_native_calendar_counts import (verify_calendar_counts,
     source_inputs as calendar_source_inputs, source_contract as validate_calendar_sources)
 from verify_fixture_state import (verify_fixture_state,
@@ -153,6 +156,28 @@ def add_namespace_to_board_guard(source):
     return source.replace(original, registered).replace(
         "p4_nonboard_except_kernel_cmdline", "p4_nonboard_except_kernel_cmdline_and_pidns_handle"
     )
+
+
+# These original guards became indirect inputs to the working-role partitions.
+# Keep their source-owned names and full membership in the binary projection;
+# libsepol otherwise discards an attribute used only by typeattributeset.
+ORIGINAL_INDIRECT_GUARDS = (
+    "p4_linux_without_frontend_metadata",
+    "p4_native_nonjournal_without_early_reads",
+    "p4_native_nonmac_without_executor_directory_open",
+    "p4_native_nonmac_without_module_dirs",
+)
+
+
+def retain_original_guard_declarations(board_source):
+    """Retain old guard metadata without altering any rule or type set."""
+    directive = ("(expandtypeattribute (" +
+                 " ".join(ORIGINAL_INDIRECT_GUARDS) + ") false)\n")
+    if directive in board_source:
+        raise ValueError("Original guard retention was already added")
+    return (board_source + ("" if board_source.endswith("\n") else "\n") +
+            "; Retain original indirect guards for the unchanged authority projection.\n" +
+            directive)
 
 
 def compile_policy(compiler, inputs, output, contexts, environment):
@@ -475,12 +500,16 @@ def verify_native_boot_observations(lines, check, obj, role_types):
         for permission in ("open", "read", "write", "append", "map"):
             check(context, obj("proc"), "file", [permission], False)
             count += 1
-    # The normal remount unit reads the fixed kernel command line before
-    # preparing mounts; its separate role proof checks every other proc body.
-    # The fixed original-return entry also validates its boot intent against it.
+    # These exact source-owned entries validate boot identity before using their
+    # normal configuration: BootOwner's three modes, the working return owner,
+    # and the two production actor types. Their existing CIL grants are checked
+    # here alongside the original native readers; no permission is added.
     commandline = {"init_t", "p4_linux_module_loader_t", "p4_linux_generator_t",
                    "p4_linux_setup_t", "p4_linux_udev_t", "p4_linux_remount_t",
-                   "p4_linux_once_return_t"}
+                   "p4_linux_once_return_t", "p4_linux_working_qualification_t",
+                   "p4_linux_working_privateprep_t", "p4_linux_working_application_t",
+                   "p4_linux_working_return_t", "p4_linux_production_commit_t",
+                   "p4_linux_production_verify_t"}
     for role, actor in role_types:
         context = f"u:{role}:{actor}:s0"
         manager = role == "system_r" and actor == "init_t"
@@ -1044,6 +1073,19 @@ def verify_native_hardware(policy, lines, check, obj):
             "ioctl_sets_sha256": hashlib.sha256(json.dumps(actual_sets, separators=(",", ":")).encode()).hexdigest()}
 
 
+def native_timezone_link_read_expected(role, actor, usrmerge_allowed):
+    """Preserve fixed helpers' independently closed loader-link boundary."""
+    loader_only = {
+        ("r", "droidloom_native_leaf_apk_reader"),
+        ("r", "droidloom_working_apk_payload_creator"),
+        ("system_r", "p4_linux_working_payload_birth_t"),
+        ("system_r", "p4_linux_production_commit_t"),
+        ("system_r", "p4_linux_production_verify_t"),
+        ("system_r", "droidloom_audio_output"),
+    }
+    return bool(usrmerge_allowed) and (role, actor) not in loader_only
+
+
 def verify_host_control(library, binary, export, original_contract):
     """Verify fixed host entrypoints and positive/negative binary AV decisions."""
     policy = Policy(library, binary)
@@ -1543,8 +1585,9 @@ def verify_host_control(library, binary, export, original_contract):
     fixed_display = verify_fixed_display(lines, check, obj, role_types)
     executor_keyring = verify_native_executor_keyring(lines, check, role_types)
     native_stdio = verify_native_stdio(lines, check, obj, Path(__file__).resolve().parent)
-    # The exact timezone symlink retains the prior read-only public-link
-    # contract, while only PID 1 may place its stock IN_DONT_FOLLOW watch.
+    # Public-link readers retain their source-owned timezone read bits. The
+    # fixed loader-only actors keep their independent closed symlink boundary;
+    # only PID 1 may place its stock IN_DONT_FOLLOW watch.
     timezone_decisions = 0
     for role, actor in role_types:
         context = f"u:{role}:{actor}:s0"
@@ -1555,7 +1598,8 @@ def verify_host_control(library, binary, export, original_contract):
             if policy.lib.sepol_compute_av(sid(context), sid(obj("p4_linux_usrmerge_link_t")),
                                            number, bit, ctypes.byref(old)) != 0:
                 raise ValueError("Cannot read original public-symlink access")
-            check(context, obj("p4_linux_timezone_link_t"), "lnk_file", [permission], bool(old.allowed & bit))
+            check(context, obj("p4_linux_timezone_link_t"), "lnk_file", [permission],
+                  native_timezone_link_read_expected(role, actor, bool(old.allowed & bit)))
         check(context, obj("p4_linux_timezone_link_t"), "lnk_file", ["watch"], actor == "init_t")
         check(context, obj("p4_linux_timezone_link_t"), "lnk_file",
               ["write", "create", "unlink", "rename", "setattr", "relabelto", "relabelfrom"], False)
@@ -1771,7 +1815,8 @@ def main():
         "frontend-android-interface.cil", "native-camera-interface.cil", "linux-frontend-observer.cil", "instance-launcher.cil",
         "linux-query-owner.cil", "linux-fixed-metadata-observer.cil",
         "linux-fixed-engine-observer.cil",
-        "linux-native-apk.cil",
+        "linux-native-apk.cil", "linux-native-audio.cil",
+        "linux-native-leaf-metadata.cil",
         "instance-factory-cgroup.cil", "ubuntu-systemd-unit-status.cil",
         "linux-application-roles.cil", "linux-calendar-counts.cil", "linux-fixture-state.cil",
         "linux-install-catalog.cil", "linux-display-control.cil",
@@ -1819,7 +1864,7 @@ def main():
                here / "verify_native_tcgets2_audit.py",
                here / "verify_native_original_projection.py",
                here / "verify_working_qualification.py", *working_qualification_source_inputs(here),
-               here / "verify_native_apk.py", *native_apk_source_inputs(here),
+               here / "verify_native_apk.py", *native_apk_source_inputs(here), *native_audio_source_inputs(here),
                here / "verify_production_commit.py", *production_commit_source_inputs(here),
                here / "verify_native_calibration.py", *native_calibration_source_inputs(here),
                here / "verify_native_entropy.py", *native_entropy_source_inputs(here),
@@ -1827,7 +1872,7 @@ def main():
                here / "verify_native_utility_bridges.py", here / "native-utility-bridges-source.json",
                here / "verify_native_netplan_trigger.py", *native_netplan_trigger_source_inputs(here),
                here / "verify_native_engine_observer.py", *native_engine_source_inputs(here),
-               here / "verify_native_ui_gateway.py", *native_ui_source_inputs(here),
+               here / "verify_native_ui_gateway.py", *native_ui_source_inputs(here), *application_state_source_inputs(here),
                here / "verify_native_calendar_counts.py", *calendar_source_inputs(here),
                here / "verify_fixture_state.py", *fixture_state_source_inputs(here),
                *observed_client_source_inputs(here),
@@ -1841,9 +1886,11 @@ def main():
     validate_original_once_sources(here)
     verify_working_qualification_sources(here)
     verify_native_apk_sources(here)
+    verify_native_audio_sources(here)
     verify_production_commit_sources(here)
     validate_engine_sources(here)
     validate_native_ui_sources(here)
+    application_state_source_contract(here)
     validate_calendar_sources(here)
     validate_fixture_state_sources(here)
     validate_observed_client_sources(here)
@@ -1857,7 +1904,8 @@ def main():
         shared = work / "shared-payload.cil"
         contract = derive(library, original, args.android_cil, shared)
         board = work / "linux-board.cil"
-        board.write_text(add_namespace_to_board_guard(args.linux_board_cil.read_text()))
+        board.write_text(retain_original_guard_declarations(
+            add_namespace_to_board_guard(args.linux_board_cil.read_text())))
         uevent_android = work / "native-uevent-android.cil"
         uevent_contract = derive_uevent_android(library, original, args.android_cil,
             here / "native-uevent-labels.json", uevent_android)
@@ -1954,6 +2002,8 @@ def main():
             library, linked, work / "host-control-binary.cil", here)
         native_ui_gateway = verify_native_ui_gateway(
             library, linked, work / "host-control-binary.cil", here, args.android_cil)
+        application_state_queries = verify_application_state_queries(
+            library, linked, work / "host-control-binary.cil", here, args.android_cil)
         calendar_counts = verify_calendar_counts(
             library, linked, work / "host-control-binary.cil", here, args.android_cil)
         fixture_state = verify_fixture_state(
@@ -2001,6 +2051,7 @@ def main():
         working_qualification = verify_working_qualification(
             library, linked, work / "host-control-binary.cil", here)
         native_apk = verify_native_apk(library, linked, work / "host-control-binary.cil", here)
+        native_audio = verify_native_audio(library, linked, work / "host-control-binary.cil", here)
         production_commit = verify_production_commit(library, linked, work / "host-control-binary.cil", here)
         native_calibration = verify_native_calibration(
             library, linked, work / "host-control-binary.cil", here)
@@ -2018,6 +2069,7 @@ def main():
             "native_tcgets2_audit": tcgets2_audit,
             "native_engine_observer": native_engine_observer,
             "native_ui_gateway": native_ui_gateway,
+            "application_state_queries": application_state_queries,
             "calendar_counts": calendar_counts,
             "fixture_state": fixture_state,
             "fixture_state_verifier": sha256(here / "verify_fixture_state.py"),
@@ -2046,6 +2098,7 @@ def main():
             "original_once": original_once,
             "working_qualification": working_qualification,
             "native_apk": native_apk,
+            "native_audio": native_audio,
             "production_commit": production_commit,
             "production_commit_verifier": sha256(here / "verify_production_commit.py"),
             "observed_client_alias": observed_client,

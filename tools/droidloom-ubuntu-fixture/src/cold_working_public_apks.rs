@@ -36,6 +36,20 @@ fn names(directory: &File) -> Result<Vec<String>> {
     )?;
     Ok(names)
 }
+// The normal public APK library may already contain an older user cohort.
+// Its root-owned non-writable base is an ancestor, not a private APK cohort;
+// admit only the two exact maintained base modes without changing that inode.
+fn base_directory(file: &File) -> Result<Identity> {
+    let id = fs::stat(file)?;
+    ensure(
+        matches!(id.mode, 0o40700 | 0o40755)
+            && id.uid == 0
+            && id.gid == 0
+            && fs::xattrs(file)?.is_empty(),
+        "APK publication base is not a protected root directory",
+    )?;
+    Ok(id)
+}
 fn directory(file: &File) -> Result<Identity> {
     let id = fs::stat(file)?;
     ensure(
@@ -153,7 +167,7 @@ impl PublishedApks {
             Err(e) => return Err(e.into()),
         }
         let base_file = open_directory(&library, "droidloom-public-apks")?;
-        directory(&base_file)?;
+        base_directory(&base_file)?;
         let mut created = false;
         let cohort_file = match open_directory(&base_file, COHORT) {
             Ok(file) => file,
@@ -256,7 +270,7 @@ impl PublishedApks {
         }
         cohort_file.sync_all()?;
         base_file.sync_all()?;
-        let base_identity = directory(&base_file)?;
+        let base_identity = base_directory(&base_file)?;
         let cohort_identity = directory(&cohort_file)?;
         materials.revalidate()?;
         let value = Self {
@@ -322,5 +336,112 @@ impl PublishedApks {
                 "independent_inode_verified":true})).collect::<Vec<_>>(),
             "applications_installed":0,"application_business_accepted":false,
             "production_ready":false})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    fn root_fixture() -> tempfile::TempDir {
+        assert!(
+            rustix::process::geteuid().is_root() && rustix::process::getegid().as_raw() == 0,
+            "these actual directory admission tests require the private root test runner"
+        );
+        tempfile::Builder::new()
+            .prefix("droidloom-public-apk-base-")
+            .permissions(std::fs::Permissions::from_mode(0o700))
+            .tempdir()
+            .unwrap()
+    }
+
+    fn fixture_directory(parent: &Path, name: &str, mode: u32) -> (PathBuf, File) {
+        let path = parent.join(name);
+        std::fs::DirBuilder::new().mode(mode).create(&path).unwrap();
+        // Set exact modes only on this test's newly created private directory,
+        // independent of the invoking shell's umask.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        let parent = File::open(parent).unwrap();
+        let file = open_directory(&parent, name).unwrap();
+        (path, file)
+    }
+
+    #[test]
+    #[ignore = "requires root only for new private fixture inodes; never touches /var/lib"]
+    fn public_apk_existing_protected_base_admission_preserves_legacy_children() {
+        let root = root_fixture();
+        for mode in [0o700, 0o755] {
+            let (path, base) = fixture_directory(root.path(), &format!("base-{mode:o}"), mode);
+            let (legacy_path, legacy) = fixture_directory(&path, "u1000", 0o700);
+            let marker = legacy_path.join("original-input");
+            std::fs::write(&marker, b"retained original public material").unwrap();
+            let (_, cohort) = fixture_directory(&path, COHORT, 0o700);
+            let base_before = fs::stat(&base).unwrap();
+            let legacy_before = fs::stat(&legacy).unwrap();
+            let marker_before = fs::stat(&File::open(&marker).unwrap()).unwrap();
+            assert_eq!(base_directory(&base).unwrap(), base_before);
+            assert_eq!(directory(&cohort).unwrap().mode, 0o40700);
+            assert_eq!(fs::stat(&base).unwrap(), base_before);
+            assert_eq!(fs::stat(&legacy).unwrap(), legacy_before);
+            assert_eq!(
+                fs::stat(&File::open(&marker).unwrap()).unwrap(),
+                marker_before
+            );
+            assert_eq!(
+                std::fs::read(&marker).unwrap(),
+                b"retained original public material"
+            );
+            assert_eq!(
+                fs::stat(
+                    &open_directory(&File::open(root.path()).unwrap(), &format!("base-{mode:o}"))
+                        .unwrap()
+                )
+                .unwrap(),
+                base_before
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires root only for new private fixture inodes; never touches /var/lib"]
+    fn public_apk_base_rejects_writable_special_or_other_owner_directories() {
+        let root = root_fixture();
+        let (path, base) = fixture_directory(root.path(), "base", 0o755);
+        for mode in [0o775, 0o777, 0o702, 0o750, 0o1755, 0o2755] {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            assert!(
+                base_directory(&base).is_err(),
+                "unexpected base mode {mode:o}"
+            );
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        for (uid, gid) in [(1, 0), (0, 1), (1, 1)] {
+            std::os::unix::fs::chown(&path, Some(uid), Some(gid)).unwrap();
+            assert!(
+                base_directory(&base).is_err(),
+                "unexpected base owner {uid}:{gid}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires root only for new private fixture inodes; never touches /var/lib"]
+    fn public_apk_cohort_stays_private_and_directory_aliases_are_rejected() {
+        let root = root_fixture();
+        let (path, cohort) = fixture_directory(root.path(), "cohort", 0o700);
+        assert!(directory(&cohort).is_ok());
+        for mode in [0o755, 0o750, 0o770, 0o777, 0o1700, 0o2700] {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            assert!(
+                directory(&cohort).is_err(),
+                "unexpected private cohort mode {mode:o}"
+            );
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::os::unix::fs::chown(&path, Some(1), Some(0)).unwrap();
+        assert!(directory(&cohort).is_err());
+        std::os::unix::fs::symlink(&path, root.path().join("alias")).unwrap();
+        assert!(open_directory(&File::open(root.path()).unwrap(), "alias").is_err());
     }
 }

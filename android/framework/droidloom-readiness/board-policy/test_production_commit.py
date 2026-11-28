@@ -6,7 +6,8 @@ import verify_production_commit as v
 
 
 def fixture(extra=""):
-    types = set(v.OWNED) | {"other_t", "outsider_t", "app_data_file", "kernel"}
+    types = set(v.OWNED) | {"other_t", "outsider_t", "app_data_file", "kernel",
+                           "p4_linux_tmpfiles_static_dir_t", "p4_linux_tmpfiles_static_node_t"}
     classes = defaultdict(set)
     acl = v._forms(v.FIXED_ACL)
     for f in acl:
@@ -40,6 +41,23 @@ def fixture(extra=""):
 
 
 class ProductionCommitTests(unittest.TestCase):
+    def test_static_device_directory_keeps_only_original_device_metadata(self):
+        index, _, acl = fixture()
+        views = v._fixed_device_views(Path(__file__).resolve().parent)
+        copied = v._forms("\n".join(
+            f"(allow {actor} p4_linux_tmpfiles_static_dir_t (dir (getattr search)))"
+            for actor in (v.COMMIT, v.VERIFY)))
+        expected = v._expectation(index, [], views)
+        v._compare(v._project(acl + copied, index), expected)
+        for actor in (v.COMMIT, v.VERIFY):
+            for bit in ("read", "open", "write", "create", "add_name"):
+                bad = v._forms(f"(allow {actor} p4_linux_tmpfiles_static_dir_t (dir ({bit})))")
+                with self.subTest(actor=actor, bit=bit), self.assertRaises(ValueError):
+                    v._compare(v._project(acl + copied + bad, index), expected)
+            bad = v._forms(f"(allow {actor} p4_linux_tmpfiles_static_node_t (file (read)))")
+            with self.subTest(actor=actor), self.assertRaises(ValueError):
+                v._compare(v._project(acl + copied + bad, index), expected)
+
     def test_exact_roles_and_eight_named_outputs(self):
         index, _, acl = fixture()
         v._validate_membership(index)
@@ -155,7 +173,7 @@ class ProductionCommitTests(unittest.TestCase):
         here = Path(__file__).resolve().parent
         actual = v.verify_sources(here)
         self.assertEqual(set(actual), set(v.FILES))
-        self.assertEqual(len(actual), 36)
+        self.assertEqual(len(actual), 47)
         self.assertEqual(set(v.PROFILES), {"droidloom-production-commit", "droidloom-production-verify"})
         self.assertEqual(len(v.FILE_CONTEXTS), 10)
 

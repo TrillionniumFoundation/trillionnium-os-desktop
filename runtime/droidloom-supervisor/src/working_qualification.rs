@@ -5,10 +5,7 @@
 //! PID1 owner, already-armed watchdog and authenticated current Main. Its one
 //! end is fixed before any preparation or source publication.
 use super::{BoundProcess, application_leaf_unit::qualification::UnitOwner};
-use crate::control::{
-    DEFAULT_CONTROL_SOCKET, MainCustodyObservation, NativeApplicationInspector,
-    NativeApplicationSourceLocks,
-};
+use crate::control::{DEFAULT_CONTROL_SOCKET, MainCustodyObservation, NativeApplicationInspector};
 use crate::native_working_contract as c;
 use serde_json::{Value, json};
 use std::{
@@ -27,17 +24,20 @@ mod evidence;
 mod publication;
 #[path = "working_qualification_source.rs"]
 mod source;
+#[path = "working_qualification_source_locks.rs"]
+mod source_locks;
+use source_locks::WorkingSourceLocks;
 #[path = "working_qualification_watchdog.rs"]
 mod watchdog;
 #[path = "working_qualification_witness.rs"]
 mod witness;
+pub use crate::native_working_contract::feishu::FeishuReadonlyFixture;
 use source::require;
 pub use source::{
     WorkingCurrentPreimage, WorkingForegroundOwner, WorkingLeafManifest, WorkingProgramPin,
     WorkingSourceFilePin, WorkingSourceOrigin, WorkingUnitIdentity,
 };
 pub use witness::WorkingSourceWitness;
-pub use crate::native_working_contract::feishu::FeishuReadonlyFixture;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Phase {
@@ -242,9 +242,8 @@ impl WorkingQualificationOwner {
         )?;
         self.pump(None, self.end)?;
         self.unit.boundary(None, self.end)?;
-        let locks =
-            NativeApplicationSourceLocks::acquire_for_adoption().map_err(|e| e.to_string())?;
-        let previous = publication::CurrentBefore::capture()?;
+        let locks = WorkingSourceLocks::capture(&self.boot, self.end).map_err(|e| e.to_string())?;
+        let previous = publication::CurrentBefore::capture(&locks)?;
         locks.validate().map_err(|e| e.to_string())?;
         self.local_guard(None, self.end)?;
         self.phase = Phase::PublishingSource;
@@ -485,7 +484,7 @@ impl Drop for WorkingQualificationOwner {
 /// this private-field type is the only authorization for initial publication.
 pub struct InitialWorkingSource<'a> {
     owner: &'a mut WorkingQualificationOwner,
-    locks: NativeApplicationSourceLocks,
+    locks: WorkingSourceLocks,
     previous: Option<publication::CurrentBefore>,
     finished: bool,
 }
@@ -532,7 +531,8 @@ impl InitialWorkingSource<'_> {
         )?;
         self.guard_before_cas()?;
         let end = self.owner.end;
-        self.previous
+        let observed = self
+            .previous
             .as_ref()
             .ok_or("initial CURRENT preimage absent")?
             .replace(
@@ -540,7 +540,14 @@ impl InitialWorkingSource<'_> {
                 release_sha256,
                 end,
                 &mut self.owner.source_current_replaced,
-            )
+            )?;
+        self.locks
+            .accept_current_cas(&observed)
+            .map_err(|e| e.to_string())?;
+        let identity = observed.file_identity();
+        // The one additional successor OFD is retired before Publication is built.
+        drop(observed);
+        Ok(identity)
     }
     /// Reopens only the actual canonical CURRENT and its fixed root manifest.
     /// It compares the real retained old inode, exact three-field successor,

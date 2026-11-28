@@ -259,6 +259,73 @@ pub(crate) fn peer_security(socket: &impl AsRawFd) -> io::Result<Vec<u8>> {
     Ok(raw.strip_suffix(&[0]).unwrap_or(raw).to_vec())
 }
 
+// The admitted kernel exposes each LSM by an explicit per-call provider.
+// Normal Android init leaves AppArmor unconfined via the fixed rUx rule; the
+// host audio consumer independently requires its dedicated enforced profile.
+#[repr(C)]
+struct AppArmorPeerContext {
+    size: u32,
+    version: u32,
+    provider: u64,
+    flags: u32,
+    reserved: u32,
+    context_length: u32,
+    reserved2: u32,
+    body: [u8; 480],
+}
+impl AppArmorPeerContext {
+    fn request() -> Self {
+        Self {
+            size: 32,
+            version: 1,
+            provider: 104,
+            flags: 0,
+            reserved: 0,
+            context_length: 0,
+            reserved2: 0,
+            body: [0; 480],
+        }
+    }
+    fn context(&self, returned: libc::socklen_t) -> io::Result<Vec<u8>> {
+        check(
+            self.size == 32
+                && self.version == 1
+                && self.provider == 104
+                && self.flags == 0
+                && self.reserved == 0
+                && self.reserved2 == 0
+                && (1..=480).contains(&self.context_length)
+                && returned == 32 + self.context_length,
+            "frontend per-call AppArmor record differs",
+        )?;
+        let bytes = &self.body[..self.context_length as usize];
+        let bytes = bytes.strip_suffix(&[0]).unwrap_or(bytes);
+        check(
+            !bytes.is_empty()
+                && bytes.is_ascii()
+                && !bytes.contains(&0)
+                && !bytes.contains(&b'\n')
+                && !bytes.contains(&b'\r'),
+            "frontend AppArmor identity has noncanonical bytes",
+        )?;
+        Ok(bytes.to_vec())
+    }
+}
+pub(crate) fn peer_apparmor(socket: &impl AsRawFd) -> io::Result<Vec<u8>> {
+    let mut record = AppArmorPeerContext::request();
+    let mut bytes = mem::size_of_val(&record) as libc::socklen_t;
+    cv(unsafe {
+        libc::getsockopt(
+            socket.as_raw_fd(),
+            libc::SOL_SOCKET,
+            0x50340001,
+            (&mut record as *mut AppArmorPeerContext).cast(),
+            &mut bytes,
+        )
+    })?;
+    record.context(bytes)
+}
+
 pub(crate) struct Peer {
     pub(crate) pidfd: OwnedFd,
     pub(crate) pid: u32,
@@ -650,6 +717,31 @@ pub(crate) fn socket_node(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn per_call_apparmor_peer_rejects_other_providers_and_incomplete_records() {
+        let mut record = AppArmorPeerContext::request();
+        record.body[..10].copy_from_slice(b"unconfined");
+        record.context_length = 10;
+        assert_eq!(record.context(42).unwrap(), b"unconfined");
+        record.context_length = 11;
+        assert_eq!(record.context(43).unwrap(), b"unconfined");
+        assert!(record.context(42).is_err());
+        record.provider = 101;
+        assert!(record.context(43).is_err());
+        record.provider = 104;
+        record.reserved2 = 1;
+        assert!(record.context(43).is_err());
+        record.reserved2 = 0;
+        record.context_length = 481;
+        assert!(record.context(513).is_err());
+        record.context_length = 11;
+        for value in [0, b'\n', 255] {
+            record.body[1] = value;
+            assert!(record.context(43).is_err());
+        }
+    }
+
     fn pair() -> (OwnedFd, OwnedFd) {
         let mut fds = [-1; 2];
         cv(unsafe {

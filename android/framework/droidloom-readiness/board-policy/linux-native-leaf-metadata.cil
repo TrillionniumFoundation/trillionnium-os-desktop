@@ -1,0 +1,39 @@
+; Fixed no-exec four-directory metadata observer.
+; The original normal factory retains the shared kernel and its original MLS.
+; The child keeps the host user namespace, enters one fixed high-category
+; context, drops every capability, and installs the two source-bound filters.
+; Only O_PATH directory descriptions enter this child, never file bodies.
+; SELinux file_receive on O_PATH requires the dir ioctl base bit on this kernel.
+; Three explicit empty ioctl allowlists retain that receive-only base bit.
+; The source-bound compiler must retain their zero-driver binary nodes.
+; No extended-ioctl command is allowed; both filters also deny all ioctl syscalls,
+; including compat/x32 entry.
+; setcap exists solely for the one pre-filter capability drop.
+; Settings' original system UID/platform signer selects system_app_data_file.
+; The selected ordinary-UID Contacts/Dialer priv-apps select privapp_data_file.
+; No pathname access, enumeration, private body read, Binder, network or trust.
+(type droidloom_native_leaf_metadata)
+(roletype r droidloom_native_leaf_metadata)
+(typeattributeset p4_all_board_owned (droidloom_native_leaf_metadata))
+(allow kernel droidloom_native_leaf_metadata (process (dyntransition sigkill)))
+(allow droidloom_native_leaf_metadata kernel (process (sigchld)))
+(allow droidloom_native_leaf_metadata droidloom_native_leaf_metadata (process (setcap)))
+(allow droidloom_native_leaf_metadata kernel (fd (use)))
+(allow droidloom_native_leaf_metadata kernel (unix_stream_socket (write)))
+(allow droidloom_native_leaf_metadata droidloom_native_leaf_metadata (unix_stream_socket (create setopt read write)))
+(allow droidloom_native_leaf_metadata p4_linux_working_privateprep_t (fd (use)))
+(allow droidloom_native_leaf_metadata p4_linux_working_application_t (fd (use)))
+(allow kernel droidloom_native_leaf_metadata (fd (use)))
+(allow kernel droidloom_native_leaf_metadata (unix_stream_socket (getopt read write)))
+(allow droidloom_broker droidloom_native_leaf_metadata (fd (use)))
+(allow droidloom_broker droidloom_native_leaf_metadata (unix_stream_socket (getopt read write)))
+(allow p4_linux_working_privateprep_t droidloom_native_leaf_metadata (fd (use)))
+(allow p4_linux_working_privateprep_t droidloom_native_leaf_metadata (unix_stream_socket (getopt read write)))
+(allow p4_linux_working_application_t droidloom_native_leaf_metadata (fd (use)))
+(allow p4_linux_working_application_t droidloom_native_leaf_metadata (unix_stream_socket (getopt read write)))
+(allow droidloom_native_leaf_metadata app_data_file (dir (getattr ioctl)))
+(allow droidloom_native_leaf_metadata system_app_data_file (dir (getattr ioctl)))
+(allow droidloom_native_leaf_metadata privapp_data_file (dir (getattr ioctl)))
+(allowx droidloom_native_leaf_metadata app_data_file (ioctl dir (not (range 0x0000 0xffff))))
+(allowx droidloom_native_leaf_metadata system_app_data_file (ioctl dir (not (range 0x0000 0xffff))))
+(allowx droidloom_native_leaf_metadata privapp_data_file (ioctl dir (not (range 0x0000 0xffff))))

@@ -13,8 +13,9 @@ import re
 from derive_native_uevent_policy import ContextPolicy, Membership, LEVELS
 from derive_preserved_alias_policy import _context
 from derive_shared_payload_cgroup_policy import parse_expression
-from verify_native_original_projection import ConcreteSets, forms, verify_projection, canonical
-from verify_native_ui_gateway import _original_inputs
+from verify_native_original_projection import ConcreteSets, forms, canonical
+from verify_native_tcgets2_audit import verify_reviewed_original_authority
+from verify_native_ui_gateway import _original_inputs, _add_fixed_device_views
 from verify_native_engine_observer import aliases as fixed_normal_aliases
 from verify_native_calendar_counts import (
     _permissions, _commands, _merge, _rule_forms, _table_rows, _compare,
@@ -70,7 +71,8 @@ SOURCE_PATHS = (
       for kind in ("saf", "features", "rotation", "video")
       for name in ("MANIFEST.json", "SOURCE.json", "STATE-SOURCE.json")),
 )
-POLICY_PATHS = ("linux-fixture-state.cil", "linux-query-owner.cil",
+POLICY_PATHS = ("derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json",
+    "linux-fixture-state.cil", "linux-query-owner.cil",
     "linux-fixed-metadata-observer.cil", "linux-application-roles.cil",
     "ubuntu-dbus.cil", "ubuntu-systemd-unit-status.cil",
     "apparmor/droidloom-instance-factory", "apparmor/droidloom-production-android")
@@ -88,6 +90,7 @@ def source_inputs(here):
 def source_contract(here):
     _require_fixed_dbus_helpers(here)
     _require_fixed_native_classes(here)
+    _add_fixed_device_views({}, here, (QUERY,))
     paths = source_inputs(here)
     if any(not p.is_file() or p.is_symlink() for p in paths):
         raise ValueError("Fixed state normal source is missing or indirect")
@@ -315,7 +318,7 @@ def verify_fixture_state(library, binary, exported, here, android_inputs):
     source = source_contract(here)
     text = exported.read_text()
     members = Membership(text)
-    original_proof = verify_projection(forms(text), members)
+    original_proof = verify_reviewed_original_authority(text)
     original, original_pins = _original_inputs(here, android_inputs)
     expected_members = _expected_membership(original, members)
     classes = _classes_after_normal_inputs(original, text)
@@ -328,6 +331,7 @@ def verify_fixture_state(library, binary, exported, here, android_inputs):
     for key, rights in _explicit_board().items():
         _merge(expected, key, rights)
     _add_aliases(expected, here)
+    _add_fixed_device_views(expected, here, (QUERY,))
     actual = _raw(text, members, classes)
     _compare(actual, expected, "fixed state raw/audit/extended authority")
     transitions = _transition_rows(text, members)
@@ -378,7 +382,7 @@ def verify_fixture_state(library, binary, exported, here, android_inputs):
         "original_android_inputs": original_pins, "original_authority_projection": original_proof,
         "new_types": sorted(NEW), "expected_authority": "nine original inputs plus independent literal board table",
         "candidate_new_role_rows_used_as_expected": False,
-        "original_inherited_raw_and_extended_rows": inherited_rows,
+        "original_inherited_raw_and_extended_vectors": len(inherited_rows),
         "original_inherited_raw_and_extended_sha256": hashlib.sha256(
             json.dumps(inherited_rows,separators=(",",":")).encode()).hexdigest(),
         "raw_and_extended_sha256": hashlib.sha256(json.dumps(_table_rows(actual),separators=(",",":")).encode()).hexdigest(),

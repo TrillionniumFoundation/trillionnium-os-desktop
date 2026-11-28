@@ -55,6 +55,7 @@ mod working_material_policy;
 mod working_materials;
 #[path = "cold_original_working_qualification.rs"]
 mod working_qualification;
+pub(crate) use working_qualification::{PreparedWorkingCopyObservation, WorkingCurrentColdOwner};
 #[path = "cold_working_return_grub.rs"]
 mod working_return_grub;
 #[path = "cold_working_return_sources.rs"]

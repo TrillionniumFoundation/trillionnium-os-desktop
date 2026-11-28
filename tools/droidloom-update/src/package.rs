@@ -1,7 +1,7 @@
 //! Compile one portable package payload without activating a local installation.
-use crate::{android, assemble, licenses, python, util::*};
+use crate::{android, assemble, audio_build_inputs::AudioBuildInputs, licenses, python, util::*};
 use serde_json::{Value, json};
-use std::{fs, os::unix::fs::symlink, path::Path, process::Command};
+use std::{fs, os::unix::fs::{symlink, DirBuilderExt}, path::Path, process::Command};
 
 #[path = "early_boot_package.rs"]
 mod early_boot_package;
@@ -17,12 +17,14 @@ const CONTAINER_HOST_PACKAGES: &[&str] = &[
     "droidloom-supervisor",
     "droidloom-package-support",
     "droidloom-wayland",
+    "droidloom-audio-output",
     "droidloom-applications",
     "droidloom-doctor",
 ];
 const DESKTOP_CLIENT_BINARIES: &[&str] = &[
     "droidloomctl",
     "droidloom-wayland",
+    "droidloom-audio-output",
     "droidloom-applications",
     "droidloom-doctor",
 ];
@@ -51,13 +53,14 @@ pub fn stage_container_host(
     board_policy_inputs: Option<&Path>,
 ) -> Result<std::path::PathBuf> {
     validate_builder(jobs)?;
-    fs::create_dir_all(work)?;
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(work)?;
     let work = work.canonicalize()?;
     let _lock = Lock::acquire(&work.join("container-host-build.lock"))?;
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(std::path::PathBuf::from)
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| work.join("cargo"));
+    let audio_inputs = AudioBuildInputs::prepare(repo, &work)?;
     let mut build = Command::new("cargo");
     build
         .current_dir(repo)
@@ -67,15 +70,18 @@ pub fn stage_container_host(
     for package in CONTAINER_HOST_PACKAGES {
         build.arg("-p").arg(package);
     }
-    build.arg("--bins");
+    build.args(["--bins", "--features", "droidloom-audio-output/production"]);
+    audio_inputs.configure(&mut build)?;
     run_build(&mut build)?;
-    run_build(&mut crate::container_entry_build::command(
-        repo, &target, jobs,
-    ))?;
+    audio_inputs.revalidate()?;
+    run_build(&mut crate::container_entry_build::command_with_audio_inputs(
+        repo, &target, jobs, &audio_inputs,
+    )?)?;
     let stage = tempfile::Builder::new()
         .prefix("container-host-stage-")
         .tempdir_in(&work)?;
     production_host_payload(repo, &target.join("release"), stage.path())?;
+    audio_build_proof(stage.path(), &audio_inputs)?;
     if let Some(inputs) = board_policy_inputs {
         early_boot_package::stage_board_policy(inputs, stage.path())?;
     }
@@ -84,7 +90,7 @@ pub fn stage_container_host(
 
 pub fn stage(repo: &Path, work: &Path, destination: &Path, clean: bool, jobs: usize) -> Result<()> {
     validate_builder(jobs)?;
-    fs::create_dir_all(work)?;
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(work)?;
     let work = work.canonicalize()?;
     if !destination.is_absolute()
         || !destination.starts_with(&work)
@@ -117,6 +123,7 @@ pub fn stage(repo: &Path, work: &Path, destination: &Path, clean: bool, jobs: us
             }
         }
     }
+    let audio_inputs = AudioBuildInputs::prepare(repo, &work)?;
     let mut host = Command::new("cargo");
     host.current_dir(repo)
         .env("CARGO_TARGET_DIR", &cargo)
@@ -125,10 +132,13 @@ pub fn stage(repo: &Path, work: &Path, destination: &Path, clean: bool, jobs: us
     for package in assemble::HOST_PACKAGES {
         host.arg("-p").arg(package);
     }
+    host.args(["--features", "droidloom-audio-output/production"]);
+    audio_inputs.configure(&mut host)?;
     run_build(&mut host)?;
-    run_build(&mut crate::container_entry_build::command(
-        repo, &cargo, jobs,
-    ))?;
+    audio_inputs.revalidate()?;
+    run_build(&mut crate::container_entry_build::command_with_audio_inputs(
+        repo, &cargo, jobs, &audio_inputs,
+    )?)?;
     assemble::prepare_complete_inputs(repo, &work, "x86_64")?;
     python::prepare(repo, &work)?;
     assemble::mesa_tools(&work, jobs)?;
@@ -150,6 +160,7 @@ pub fn stage(repo: &Path, work: &Path, destination: &Path, clean: bool, jobs: us
         stage.path(),
     )?;
     package_layout(repo, &cargo.join("release"), stage.path())?;
+    audio_build_proof(stage.path(), &audio_inputs)?;
     crate::coherent_images::verify_portable_package(stage.path())?;
     package_notices(repo, &work, stage.path())?;
     if destination.exists() {
@@ -269,6 +280,29 @@ fn package_layout(repo: &Path, host: &Path, stage: &Path) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn audio_build_proof(runtime: &Path, inputs: &AudioBuildInputs) -> Result<()> {
+    // This is a build provenance record, never a replacement for live release
+    // or source authority. The original input FDs remain held through staging.
+    let target = runtime.join("usr/share/doc/droidloom/audio-build-inputs.json");
+    write(&target, &serde_json::to_vec_pretty(&inputs.proof()?)?)?;
+    mode(&target, 0o444)?;
+    inputs.revalidate()
+}
+
+pub(crate) fn stage_audio_output(runtime: &Path) -> Result<()> {
+    // Both normal publishers select these same source bytes; neither activates
+    // a service on the build host or admits operator-selected configuration.
+    let unit = runtime.join("usr/lib/systemd/user/droidloom-production-audio.service");
+    write(&unit, include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service"))?;
+    mode(&unit, 0o644)?;
+    let directory = runtime.join("usr/share/droidloom/audio");
+    fs::create_dir_all(&directory)?;
+    mode(&directory, 0o755)?;
+    let config = directory.join("droidloom-audio-client.conf");
+    write(&config, include_bytes!("../../../runtime/droidloom-audio-output/src/pipewire_backend/client.conf"))?;
+    mode(&config, 0o444)
+}
+
 fn production_host_payload(repo: &Path, host: &Path, runtime: &Path) -> Result<()> {
     // The fixed production executable paths are ordinary package files. Keep
     // them in the same build as the desktop protocol peers; the unit templates
@@ -370,6 +404,7 @@ fn production_host_payload(repo: &Path, host: &Path, runtime: &Path) -> Result<(
         include_bytes!("../../../packaging/systemd/user/droidloom-production-desktop.service"),
     )?;
     mode(&desktop_unit, 0o644)?;
+    stage_audio_output(runtime)?;
     let host_contexts = runtime.join("usr/share/droidloom/production/linux-service-file_contexts");
     write(
         &host_contexts,
@@ -616,6 +651,17 @@ mod tests {
             .unwrap();
         assert_eq!(start, "/usr/bin/droidloom-wayland --production");
         assert!(runtime.join("usr/bin/droidloom-wayland").is_file());
+        let audio = runtime.join("usr/lib/systemd/user/droidloom-production-audio.service");
+        assert_eq!(fs::read(&audio).unwrap(), include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service"));
+        assert_eq!(fs::metadata(&audio).unwrap().mode() & 0o7777, 0o644);
+        let audio_text = fs::read_to_string(audio).unwrap();
+        assert!(audio_text.lines().any(|v| v == "ExecStart=/usr/bin/droidloom-audio-output --production"));
+        assert!(audio_text.lines().any(|v| v == "AppArmorProfile=droidloom-audio-output"));
+        assert!(runtime.join("usr/bin/droidloom-audio-output").is_file());
+        let config = runtime.join("usr/share/droidloom/audio/droidloom-audio-client.conf");
+        assert_eq!(fs::read(&config).unwrap(), include_bytes!("../../../runtime/droidloom-audio-output/src/pipewire_backend/client.conf"));
+        assert_eq!(fs::metadata(&config).unwrap().mode() & 0o7777, 0o444);
+        assert_eq!(fs::read_dir(config.parent().unwrap()).unwrap().count(), 1);
         // These dependencies would wait for the Binder service whose Denial
         // handshake needs this presenter, or accidentally restart the old owner.
         assert!(!body.contains("droidloom-early-observer.service"));

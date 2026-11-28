@@ -444,6 +444,17 @@ fn runtime_entries(a: &OriginalQualificationAuthority) -> Result<(Vec<Entry>, Fi
         "/etc/systemd/user/graphical-session.target.wants/droidloom-production-desktop.service",
         "/usr/lib/systemd/user/droidloom-production-desktop.service",
     ));
+    let audio = a.materials
+        .normal_host_file("usr/lib/systemd/user/droidloom-production-audio.service")?;
+    ensure(
+        files::read_pin(&audio, 65536)?
+            == include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service"),
+        "normal audio unit must have its fixed program, UID1000 session and profile",
+    )?;
+    entries.push(link(
+        "/etc/systemd/user/graphical-session.target.wants/droidloom-production-audio.service",
+        "/usr/lib/systemd/user/droidloom-production-audio.service",
+    ));
     let evidence = conf.runtime_evidence_directory();
     entries.push(regular(
         evidence.join("owner.lock"),

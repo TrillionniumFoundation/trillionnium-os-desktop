@@ -2,6 +2,10 @@
 //! Numeric process names only bind already-held pidfds or observe framework
 //! lineage; no request may supply a namespace, executable, root or command.
 use super::{EarlyBaseAdmission, identity, info, live, pidfd};
+#[cfg(test)]
+#[path = "production_lineage_test_support.rs"]
+mod lineage_test_support;
+
 use crate::control::application_probe::RuntimeEpoch;
 use crate::production_application::{
     ApplicationWorkerAuthority, MetadataObservation, MetadataRole, QueryProjection,
@@ -303,8 +307,10 @@ fn valid_chain(init: Process, zygote: Process, framework: Process) -> bool {
         && init.pid != framework.pid
         && zygote.parent == init.pid
         && framework.parent == zygote.pid
-        && init.start < zygote.start
-        && zygote.start < framework.start
+        // A kernel clock tick may contain multiple births. Keep the actual
+        // parent chain and held process generation checks as the identity proof.
+        && init.start <= zygote.start
+        && zygote.start <= framework.start
 }
 fn payload_member(group: &str) -> Result<()> {
     let prefix = "0::/system.slice/droidloom-production.service/cell-u1000/payload/";
@@ -991,6 +997,30 @@ impl ApplicationWorkerAuthority for EarlyApplicationAuthority<'_> {
 mod tests {
     use super::*;
     #[test]
+    fn early_real_proc_lineage_accepts_same_clock_tick_births() {
+        lineage_test_support::with_same_tick_lineage(|files, pids| {
+            let initial = std::array::from_fn::<_, 3, _>(|i| process(files[i], pids[i]).unwrap());
+            let [init, zygote, framework] = initial;
+            assert_eq!(zygote.parent, init.pid);
+            assert_eq!(framework.parent, zygote.pid);
+            for i in 0..3 {
+                assert_eq!(process(files[i], pids[i]).unwrap(), initial[i]);
+                let named = File::open(format!("/proc/{}", pids[i])).unwrap();
+                assert_eq!(identity(files[i]).unwrap(), identity(&named).unwrap());
+            }
+            let same_tick = zygote.start == framework.start;
+            if same_tick {
+                eprintln!("actual early lineage: {init:?} -> {zygote:?} -> {framework:?}");
+            }
+            assert!(
+                valid_chain(init, zygote, framework),
+                "real early lineage rejected: {initial:?}"
+            );
+            same_tick
+        });
+    }
+
+    #[test]
     fn early_framework_stat_retains_kernel_birth_despite_parentheses_in_name() {
         let text = format!("31 (odd ) process) S 17 {} 12345 0\n", ["0"; 17].join(" "));
         assert_eq!(
@@ -1022,6 +1052,17 @@ mod tests {
             start: 30,
         };
         assert!(valid_chain(init, zygote, framework));
+        assert!(valid_chain(
+            init,
+            Process {
+                start: init.start,
+                ..zygote
+            },
+            Process {
+                start: init.start,
+                ..framework
+            },
+        ));
         assert!(!valid_chain(
             init,
             Process {
@@ -1041,7 +1082,7 @@ mod tests {
         assert!(!valid_chain(
             init,
             Process {
-                start: 30,
+                start: 31,
                 ..zygote
             },
             framework

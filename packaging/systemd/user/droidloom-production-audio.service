@@ -1,0 +1,27 @@
+[Unit]
+ConditionUser=1000
+Description=Droidloom source-owned Android audio output
+PartOf=graphical-session.target
+Requires=pipewire.socket
+After=graphical-session-pre.target pipewire.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/droidloom-audio-output --production
+Environment=PIPEWIRE_CONFIG_DIR=/usr/share/droidloom/audio
+UnsetEnvironment=LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH
+AppArmorProfile=droidloom-audio-output
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+KillMode=control-group
+Restart=no
+TimeoutStopSec=5s
+TasksMax=16
+MemoryMax=128M
+LimitNOFILE=256
+
+[Install]
+WantedBy=graphical-session.target

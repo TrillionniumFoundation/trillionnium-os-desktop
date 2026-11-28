@@ -379,6 +379,18 @@ impl WorkingLeafManifest {
 mod tests {
     use super::*;
     #[test]
+    fn normal_working_manifest_wire_uses_the_declared_producer_bytes() {
+        // This finite fixture checks the real derived record serialization.
+        // It is not admitted as a live owner or a runtime qualification.
+        let raw = include_bytes!(
+            "../../../tools/droidloom-ubuntu-fixture/src/cold_working_leaf_manifest_wire.json"
+        );
+        let manifest: WorkingLeafManifest = serde_json::from_slice(raw).unwrap();
+        let mut actual = serde_json::to_vec(&manifest).unwrap();
+        actual.push(b'\n');
+        assert_eq!(actual.as_slice(), raw);
+    }
+    #[test]
     fn initial_source_utc_and_monotonic_lease_are_finite_and_not_renewed() {
         assert_eq!(utc_text(0).unwrap(), "1970-01-01T00:00:00Z");
         assert_eq!(utc_text(951_782_400).unwrap(), "2000-02-29T00:00:00Z");

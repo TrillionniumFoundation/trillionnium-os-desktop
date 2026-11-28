@@ -1,6 +1,6 @@
 service vendor.audio-hal-aidl /apex/com.android.hardware.audio.droidloom/bin/hw/android.hardware.audio.service-aidl.droidloom
     class hal
-    setenv DROIDLOOM_AUDIO_SOCKET /dev/socket/droidloom/audio
+    setenv DROIDLOOM_AUDIO_SOCKET /dev/socket/droidloom-frontend/audio
     user audioserver
     group audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
     capabilities BLOCK_SUSPEND SYS_NICE

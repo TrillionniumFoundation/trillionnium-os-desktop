@@ -1,6 +1,7 @@
 //! One complete, verified Droidloom build and activation transaction.
 mod android;
 mod assemble;
+mod audio_build_inputs;
 mod bundle;
 mod coherent_images;
 mod container_entry_build;
@@ -21,6 +22,7 @@ mod working_preparation_materials;
 mod working_prebuilt_helpers;
 mod native_role_ingress;
 mod package;
+mod policy_tools;
 mod python;
 mod util;
 use clap::{Parser, Subcommand};
@@ -51,6 +53,14 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Build the reviewed offline AOSP policy tools from the exact source archive.
+    BuildPolicyTools {
+        #[arg(long)]
+        source_archive: PathBuf,
+        /// A new private output directory; existing work is never reused.
+        #[arg(long)]
+        work: PathBuf,
+    },
     /// Run one fixed IHG preparation mode under the current normal Main/data owner.
     PrepareNativeIhg {
         #[arg(long, value_parser=["target-identity","helper-source","helper-build","helper-install","helper-identity","plan"])]
@@ -553,6 +563,13 @@ fn recover_source_workspace(work: &std::path::Path) -> Result<()> {
 }
 
 fn execute(args: Args) -> Result<()> {
+    if let Some(Action::BuildPolicyTools { source_archive, work }) = &args.command {
+        if args.clean || args.build_only || args.bootstrapped || args.jobs.is_some() || args.source.is_some() {
+            return fail("fixed policy tools accept only the source archive and fresh work; no targets, cleanup, bootstrap or source override");
+        }
+        println!("{}", serde_json::to_string_pretty(&policy_tools::build(source_archive, work)?)?);
+        return Ok(());
+    }
     if matches!(
         &args.command,
         Some(
@@ -939,6 +956,10 @@ fn execute(args: Args) -> Result<()> {
     if jobs == 0 {
         return fail("jobs must be positive");
     }
+    // Newly created private work is born without shared-write bits. Existing
+    // ancestors are not chmodded; AudioBuildInputs independently admits them.
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(&work)?;
     let _lock = Lock::acquire(&work.join(if package_work.is_some() {
         "package-build.lock"
     } else {
@@ -1119,6 +1140,7 @@ fn execute(args: Args) -> Result<()> {
     let identity = bundle::source_identity(&repo)?;
     eprintln!("Building complete Droidloom release from {identity}");
     eprintln!("Compiler budget: {jobs} parallel jobs; two logical CPUs reserved");
+    let audio_inputs = audio_build_inputs::AudioBuildInputs::prepare(&repo, &work)?;
     let mut host_build = Command::new("cargo");
     host_build
         .current_dir(&repo)
@@ -1128,14 +1150,18 @@ fn execute(args: Args) -> Result<()> {
     for package in assemble::HOST_PACKAGES {
         host_build.arg("-p").arg(package);
     }
+    host_build.args(["--features", "droidloom-audio-output/production"]);
+    audio_inputs.configure(&mut host_build)?;
     run_build(&mut host_build)?;
-    run_build(&mut container_entry_build::command(&repo, &cargo, jobs))?;
+    audio_inputs.revalidate()?;
+    run_build(&mut container_entry_build::command_with_audio_inputs(&repo, &cargo, jobs, &audio_inputs)?)?;
     let fresh = cargo.join("release/droidloom-update");
     if !args.bootstrapped {
         // The updater is part of the build too. Use its new orchestration in this update.
         // Release locks before exec so the replacement can acquire them normally.
         drop(_source_lock);
         drop(_lock);
+        drop(audio_inputs);
         use std::os::unix::process::CommandExt;
         let mut command = Command::new(fresh);
         command
@@ -1172,6 +1198,7 @@ fn execute(args: Args) -> Result<()> {
         staging.path(),
         uid,
     )?;
+    package::audio_build_proof(staging.path(), &audio_inputs)?;
     let id = bundle::seal(staging.path(), identity)?;
     bundle::verify(staging.path())?;
     let payload = work.join(format!("release-{id}"));

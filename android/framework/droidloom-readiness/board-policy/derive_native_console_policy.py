@@ -33,11 +33,28 @@ IOCTLS = {
 # These isolated, source-bound normal ELFs already have the exact cache edge.
 # Their generic native-config file authority remains zero.
 ISOLATED_CACHE_LOADERS = {
+    "droidloom_audio_output",
     "p4_linux_working_payload_birth_t",
     "p4_linux_production_commit_t", "p4_linux_production_verify_t",
 }
+# These six maintained ELF entries receive their cache delta in this stage.
+# Their source roles and generic-configuration preimages are independently
+# fixed below; they are not the already-granted isolated preimages.
+DERIVED_CACHE_LOADERS = {
+    "p4_linux_working_qualification_t": "system_r",
+    "p4_linux_working_privateprep_t": "system_r",
+    "p4_linux_working_application_t": "system_r",
+    "p4_linux_working_return_t": "system_r",
+    "droidloom_working_apk_payload_creator": "r",
+    "droidloom_native_leaf_apk_reader": "r",
+}
+DERIVED_CONFIG_READERS = {
+    "p4_linux_working_qualification_t", "p4_linux_working_privateprep_t",
+    "p4_linux_working_application_t",
+}
 CACHE_LOADERS = {
     *ISOLATED_CACHE_LOADERS,
+    *DERIVED_CACHE_LOADERS,
     "droidloom_engine_observer",
     # The fixed normal calibration ELF uses the same admitted dynamic loader.
     "droidloom_policy_loader",
@@ -417,6 +434,58 @@ def _cache_loader_preimages(policy, lines, classes):
             "vector_sha256": hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest()}
 
 
+def _derived_cache_loader_boundary(policy, lines, classes, *, final):
+    """Check the six declared loader preimages and their exact cache delta."""
+    members = Membership("\n".join(lines))
+    roles = set(_roles(lines))
+    config = "p4_linux_native_config_t"
+    cache = "p4_linux_console_ld_cache_native_config_t"
+    interpreter = "p4_linux_elf_interpreter_t"
+    targets = (config, cache, interpreter)
+    raw = {(actor, target): set() for actor in DERIVED_CACHE_LOADERS for target in targets}
+    for line in lines:
+        if not line.startswith("(allow "):
+            continue
+        form = parse_expression(line)
+        if form[3][0] != "file" or form[2] == "self":
+            continue
+        selected = [target for target in targets if members.member(form[2], target)]
+        for actor in DERIVED_CACHE_LOADERS:
+            if members.member(form[1], actor):
+                for target in selected:
+                    raw[(actor, target)].update(form[3][1])
+    _, bits = policy.permissions("file", classes["file"])
+    original_checks, cache_checks = [], []
+    for actor, role in sorted(DERIVED_CACHE_LOADERS.items()):
+        if {(r, a) for r, a in roles if a == actor} != {(role, actor)}:
+            raise ValueError("Derived console cache loader role differs: " + actor)
+        original = {"getattr", "open", "read"} if actor in DERIVED_CONFIG_READERS else set()
+        wanted = {
+            config: original,
+            interpreter: {"getattr", "open", "read", "execute", "map"},
+            cache: {"getattr", "open", "read", "map"} if final else original,
+        }
+        for target, permissions in wanted.items():
+            if raw[(actor, target)] != permissions:
+                raise ValueError("Derived console cache loader raw boundary differs: " + actor + " " + target)
+            mask = sum(bits[name] for name in permissions)
+            for level in LEVELS:
+                actual = policy.context_av(_context(role, actor, level),
+                    _context("object_r", target), "file", classes["file"])
+                if actual != mask:
+                    raise ValueError("Derived console cache loader category boundary differs: " + actor + " " + target)
+                row = [role, actor, target, level, sorted(permissions)]
+                (cache_checks if target == cache else original_checks).append(row)
+    return {
+        "phase": "linked" if final else "preimage",
+        "fixed_roles": DERIVED_CACHE_LOADERS,
+        "original_source_vectors": original_checks,
+        "cache_vectors": cache_checks,
+        "original_source_sha256": hashlib.sha256(json.dumps(original_checks, sort_keys=True).encode()).hexdigest(),
+        "cache_vector_sha256": hashlib.sha256(json.dumps(cache_checks, sort_keys=True).encode()).hexdigest(),
+    }
+
+
 def derive(library, baseline, exported, here, output, export):
     value = contract(here)
     extras = {}
@@ -437,6 +506,9 @@ def derive(library, baseline, exported, here, output, export):
     expected["cache_loader_preimages"] = _cache_loader_preimages(
         ContextPolicy(library, baseline), exported.read_text().splitlines(),
         expected["classes"])
+    expected["derived_cache_loaders"] = _derived_cache_loader_boundary(
+        ContextPolicy(library, baseline), exported.read_text().splitlines(),
+        expected["classes"], final=False)
     expected["contract_sha256"] = hashlib.sha256(
         (here / "native-console-setup.json").read_bytes()).hexdigest()
     return expected
@@ -456,6 +528,9 @@ def verify(library, binary, exported, here, expected, export):
     cache_preimages = _cache_loader_preimages(policy, lines, expected["classes"])
     if cache_preimages != expected["cache_loader_preimages"]:
         raise ValueError("Console fixed loader cache preimages changed during linking")
+    derived_cache = _derived_cache_loader_boundary(policy, lines, expected["classes"], final=True)
+    if derived_cache["original_source_vectors"] != expected["derived_cache_loaders"]["original_source_vectors"]:
+        raise ValueError("Derived console cache loaders changed their original source authority")
     def av(target, cls, permissions, wanted, role="object_r"):
         got = policy.context_av(_context("system_r", ROLE), _context(role, target), cls, permissions)
         _, bits = policy.permissions(cls, permissions)
@@ -494,7 +569,8 @@ def verify(library, binary, exported, here, expected, export):
     for actor in sorted(CACHE_LOADERS):
         # The exception is justified by the already admitted loader edge.
         names = ["open", "read", "execute", "map"]
-        role = "r" if actor in ("droidloom_engine_observer", "droidloom_policy_loader") else "system_r"
+        role = DERIVED_CACHE_LOADERS.get(actor,
+            "r" if actor in ("droidloom_engine_observer", "droidloom_policy_loader") else "system_r")
         actual = policy.context_av(_context(role, actor),
             _context("object_r", "p4_linux_elf_interpreter_t"), "file", names)
         _, bits = policy.permissions("file", names)
@@ -548,6 +624,8 @@ def verify(library, binary, exported, here, expected, export):
             "fixed_interpreter_openers": sorted(INTERPRETER_OPENERS),
             "fixed_native_cache_readers": sorted(CACHE_LOADERS),
             "fixed_isolated_cache_loader_preimages": cache_preimages,
+            "fixed_derived_cache_loader_preimages": expected["derived_cache_loaders"],
+            "fixed_derived_cache_loader_final": derived_cache,
             "fixed_linux_vt_inventory": native_terminals,
             "postload_vt_metadata": finish_metadata,
             "all_character_device_objects_checked": len(objects),

@@ -157,6 +157,22 @@ impl WorkingColdCustody {
         result?;
         self.revalidate()
     }
+    pub(super) fn restore_current_cold(&self) -> Result<crate::boot_files::FilePin> {
+        self.revalidate()?;
+        let returned = self
+            .returned
+            .try_borrow()
+            .map_err(|_| "working original owner already borrowed")?;
+        let pair = self
+            .pair
+            .try_borrow()
+            .map_err(|_| "working actual pair already borrowed")?;
+        let owner = returned.current_metadata_owner(pair.as_ref())?;
+        let result = self.materials.restore_current_owned(&owner)?;
+        owner.guard()?;
+        self.revalidate()?;
+        Ok(result)
+    }
     pub(super) fn prepare_selection(
         &self,
         labels: &crate::cold_original_data::labels::WorkingLabelsApplied,

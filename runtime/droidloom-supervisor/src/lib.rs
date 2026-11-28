@@ -45,6 +45,10 @@ mod native_leaf_baseline_channel;
 #[cfg(target_os = "linux")]
 mod native_leaf_baseline_data;
 #[cfg(target_os = "linux")]
+mod native_leaf_directory_metadata;
+#[cfg(target_os = "linux")]
+mod native_leaf_directory_metadata_transport;
+#[cfg(target_os = "linux")]
 mod native_leaf_baseline_programs;
 #[cfg(target_os = "linux")]
 mod native_leaf_engine;

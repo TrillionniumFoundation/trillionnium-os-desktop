@@ -10,8 +10,9 @@ import json
 import re
 from derive_native_uevent_policy import ContextPolicy, Membership, LEVELS
 from derive_preserved_alias_policy import _classes, _context
-from verify_native_original_projection import ConcreteSets, forms, verify_projection, canonical
-from verify_native_ui_gateway import _original_inputs
+from verify_native_original_projection import ConcreteSets, forms, canonical
+from verify_native_tcgets2_audit import verify_reviewed_original_authority
+from verify_native_ui_gateway import _original_inputs, _add_fixed_device_views
 from verify_native_engine_observer import aliases as fixed_normal_aliases
 from derive_shared_payload_cgroup_policy import parse_expression
 
@@ -43,10 +44,37 @@ SOURCE_PATHS = (
     "runtime/droidloom-early-boot/instance_query.h",
     "android/framework/droidloom-input-bridge/src/com/android/droidloom/calendar/CalendarCounts.java",
 )
+# Normal native aliases group process types by their source permission vector.
+# Calendar's two Android-only actors have no access to these native sources.
+# These are provider identities, never a roster learned from candidate groups.
+PRESERVED_PROVIDERS = (
+    ("derive_native_kmod_static_policy", "p4_kmod_static_preserved"),
+    ("derive_native_tmpfiles_policy", "p4_tmpfiles_preserved"),
+    ("derive_native_journal_catalog_policy", "p4_catalog_preserved"),
+    ("derive_native_update_done_policy", "p4_update_done_preserved"),
+    ("derive_native_random_seed_policy", "p4_seed_preserved"),
+    ("derive_native_timesync_policy", "p4_timesync_preserved"),
+    ("derive_native_ldconfig_policy", "p4_ldconfig_preserved"),
+    ("derive_native_console_policy", "p4_console_preserved"),
+    ("derive_native_remount_policy", "p4_remount_preserved"),
+    ("derive_native_logind_state_policy", "p4_logind_parent_preserved"),
+    ("derive_native_netplan_policy", "p4_netplan_preserved"),
+    ("derive_native_sysusers_policy", "p4_sysusers_preserved"),
+    ("derive_observed_client_policy", "p4_observed_client_preserved"),
+)
+DEVICE_VIEWS = (
+    ("device", "p4_linux_tmpfiles_static_dir_t", "dir"),
+    ("device", "p4_linux_tmpfiles_static_node_t", "chr_file"),
+)
+PRESERVED_NAME = re.compile(r"p4_[A-Za-z0-9_]*_preserved_[A-Za-z0-9_]+")
+
 POLICY_PATHS = ("linux-calendar-counts.cil", "linux-query-owner.cil",
     "linux-fixed-metadata-observer.cil", "ubuntu-dbus.cil", "ubuntu-systemd-unit-status.cil",
     "apparmor/droidloom-instance-factory",
-    "apparmor/droidloom-production-android")
+    "apparmor/droidloom-production-android",
+    "derive_preserved_alias_policy.py", "verify_native_engine_observer.py",
+    "verify_native_ui_gateway.py",
+    *(name + ".py" for name, _ in PRESERVED_PROVIDERS))
 
 def pin(path):
     body = path.read_bytes()
@@ -58,6 +86,7 @@ def source_inputs(here):
 def source_contract(here):
     _require_fixed_dbus_helpers(here)
     _require_fixed_native_classes(here)
+    _normal_preserved_aliases(here)
     paths = source_inputs(here)
     if any(not p.is_file() or p.is_symlink() for p in paths):
         raise ValueError("Calendar normal source input is missing or indirect")
@@ -126,7 +155,129 @@ def _classes_after_normal_inputs(original, final):
         raise ValueError("Calendar class vocabulary differs from original plus fixed normal host classes")
     return actual
 
-def _expected_membership(original, final):
+
+def _normal_preserved_aliases(here):
+    """Bind every group family/index to the maintained fixed provider list."""
+    from importlib import import_module
+    result, ordinary = {}, []
+    for module_name, prefix in PRESERVED_PROVIDERS:
+        provider = import_module(module_name)
+        rows = (provider.contract(here)["aliases"] if
+                module_name == "derive_native_console_policy" else provider.ALIASES)
+        ordinary.extend(rows)
+        selected = list(rows)
+        if module_name == "derive_native_timesync_policy":
+            port = {"source": "port", "target": "p4_linux_timesyncd_dns_port_t",
+                    "class": "tcp_socket"}
+            if provider.PORT_ALIAS != port:
+                raise ValueError("Calendar fixed timesync port alias changed")
+            selected.append(port)
+        for index, row in enumerate(selected):
+            result[(prefix, index)] = (row["source"], row["target"], row["class"], True)
+    if ordinary != fixed_normal_aliases(here):
+        raise ValueError("Calendar normal alias family/order changed")
+    import derive_native_tmpfiles_policy as tmpfiles
+    tmpfiles.contract(here)
+    fixed = [dict(zip(("source", "target", "class"), row)) for row in DEVICE_VIEWS]
+    if tmpfiles.DEVICE_VIEWS != fixed:
+        raise ValueError("Calendar fixed tmpfiles device views changed")
+    for index, row in enumerate(DEVICE_VIEWS):
+        result[("p4_tmpfiles_device_preserved", index)] = (*row, False)
+    return result
+
+
+def _preserved_membership(text, final, expected, aliases, classes):
+    """Compare generated membership with independent source vectors.
+
+    Ordinary native aliases must use the one zero group for both actors.
+    Device views emit nonzero groups only. Their actual group rows are checked
+    against the independent device vector; they never become expected rights.
+    The complete raw/audit/xperm comparison still runs after this check.
+    """
+    candidates = {a for a in final.attributes if PRESERVED_NAME.fullmatch(a)}
+    groups, grouped = {}, {}
+    for attribute in sorted(candidates):
+        match = re.fullmatch(r"(p4_[A-Za-z0-9_]+_preserved)_(0|[1-9][0-9]*)_(0|[1-9][0-9]*)",
+                             attribute)
+        if match is None or (match[1], int(match[2])) not in aliases:
+            raise ValueError("Calendar unknown alias family or index: " + attribute)
+        key, ordinal = (match[1], int(match[2])), int(match[3])
+        groups[attribute] = {"key": key, "ordinal": ordinal, "declarations": 0,
+                            "definitions": 0, "allows": []}
+        grouped.setdefault(key, []).append(attribute)
+    if set(grouped) != set(aliases):
+        raise ValueError("Calendar normal alias family/index inventory differs")
+
+    # Provider output is exactly a concrete member set plus its one allow.
+    # An alias group cannot be reused as a target, nested set or foreign AV.
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith(";"):
+            continue
+        used = set(PRESERVED_NAME.findall(line))
+        if not used:
+            continue
+        form = parse_expression(line)
+        if not used <= candidates or len(used) != 1:
+            raise ValueError("Calendar external alias group use")
+        attribute = next(iter(used))
+        state = groups[attribute]
+        source, target, cls, include_zero = aliases[state["key"]]
+        if form == ["typeattribute", attribute]:
+            state["declarations"] += 1
+        elif (len(form) == 3 and form[:2] == ["typeattributeset", attribute]
+              and isinstance(form[2], list)
+              and all(isinstance(x, str) and x in final.types for x in form[2])
+              and len(set(form[2])) == len(form[2])):
+            state["definitions"] += 1
+        elif (len(form) == 4 and form[:3] == ["allow", attribute, target]
+              and isinstance(form[3], list) and len(form[3]) == 2
+              and form[3][0] == cls and isinstance(form[3][1], list)
+              and form[3][1] and all(isinstance(x, str) for x in form[3][1])
+              and len(set(form[3][1])) == len(form[3][1])
+              and set(form[3][1]) <= set(classes[cls])):
+            state["allows"].append(frozenset(form[3][1]))
+        else:
+            raise ValueError("Calendar external alias group authority use: " + attribute)
+
+    handled = set(groups)
+    for key, names in grouped.items():
+        source, target, cls, include_zero = aliases[key]
+        if sorted(groups[n]["ordinal"] for n in names) != list(range(len(names))):
+            raise ValueError("Calendar alias group ordinals are not contiguous")
+        signatures = set()
+        for name in names:
+            row = groups[name]
+            if row["declarations"] != 1 or row["definitions"] != 1 or len(row["allows"]) > 1:
+                raise ValueError("Calendar repeated or incomplete alias group")
+            rights = row["allows"][0] if row["allows"] else frozenset()
+            if rights in signatures:
+                raise ValueError("Calendar duplicate alias permission group")
+            signatures.add(rights)
+            if include_zero:
+                # All three maintained algorithms put the original zero mask
+                # first. Calendar cannot move to any positive native group.
+                if bool(rights) != (row["ordinal"] != 0):
+                    raise ValueError("Calendar native alias zero group changed")
+            elif not rights:
+                raise ValueError("Calendar device provider emitted a zero group")
+            for selected in NEW:
+                wanted_rights = frozenset(expected.get(("allow", selected, source, cls, ""), ()))
+                if include_zero and selected in ACTORS and wanted_rights:
+                    raise ValueError("Calendar independent native source vector is no longer zero")
+                wanted = selected in ACTORS and (
+                    row["ordinal"] == 0 if include_zero else rights == wanted_rights)
+                if final.member(name, selected) != wanted:
+                    raise ValueError("Calendar derived alias membership differs: " +
+                                     repr((name, selected)))
+        for actor in ACTORS:
+            wanted = frozenset(expected.get(("allow", actor, source, cls, ""), ()))
+            if (include_zero or wanted) and wanted not in signatures:
+                raise ValueError("Calendar required independent alias group is missing")
+    return handled
+
+
+def _expected_membership(original, final, here=None, text=None):
     initial = Membership(original)
     sets = ConcreteSets(final)
     lines = [original]
@@ -143,11 +294,22 @@ def _expected_membership(original, final):
         for selected in NEW:
             if expected.member(attr, selected) != final.member(attr, selected):
                 raise ValueError("Calendar original-attribute membership differs: " + repr((attr, selected)))
+    handled = set()
+    if any(PRESERVED_NAME.fullmatch(a) for a in final.attributes):
+        if here is None or text is None:
+            raise ValueError("Calendar derived membership requires its normal source contract")
+        base = _raw(original, expected, _classes(original))
+        for key, rights in _explicit_board().items():
+            _merge(base, key, rights)
+        handled = _preserved_membership(text, final, base,
+                                       _normal_preserved_aliases(here), _classes(original))
     refs = {QUERY: "droidloom_metadata_observer", META: "droidloom_metadata_observer",
             TEMP: "droidloom_contacts_tmpfs"}
     if not set(refs.values()) <= final.types:
         raise ValueError("Calendar fixed normal reference types disappeared")
     for attr in sorted(final.attributes - initial.attributes):
+        if attr in handled:
+            continue
         # ubuntu-dbus.cil names exactly four legacy helpers. The new Calendar
         # actors have their own explicit no-D-Bus boundary and are not aliases
         # of the older low-category metadata observer.
@@ -411,6 +573,7 @@ def _add_aliases(table, here):
             if actor in ACTORS and obj == source and kind == cls and (
                     op == "allow" or (op == "allowx" and extended == "ioctl")):
                 _merge(table, (op, actor, target, cls, extended), rights)
+    _add_fixed_device_views(table, here, ACTORS)
 
 def verify_calendar_counts(library, binary, exported, here, android_inputs):
     source = source_contract(here)
@@ -420,9 +583,9 @@ def verify_calendar_counts(library, binary, exported, here, android_inputs):
     members = Membership(text)
     if not NEW <= members.types:
         raise ValueError("Calendar type inventory is incomplete")
-    original_proof = verify_projection(forms(text), members)
+    original_proof = verify_reviewed_original_authority(text)
     original, original_pins = _original_inputs(here, android_inputs)
-    expected_members = _expected_membership(original, members)
+    expected_members = _expected_membership(original, members, here, text)
     classes = _classes_after_normal_inputs(original, text)
     roles = set(re.findall(r"^\(roletype ([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\)$", text, re.MULTILINE))
     for t in NEW:

@@ -23,6 +23,14 @@ mod travel_case;
 mod family_housing;
 #[path = "family_housing_case.rs"]
 mod housing_case;
+#[path = "family_services.rs"]
+mod family_services;
+#[path = "family_services_case.rs"]
+mod services_case;
+#[path = "family_video_search.rs"]
+mod family_video_search;
+#[path = "family_video_search_case.rs"]
+mod video_search_case;
 use droidloom_supervisor::control::application_probe::ApplicationInspection;
 use droidloom_supervisor::control::{
     NativeApplicationInspector, NativeFamilyUiEvidence, NativeUiStabilityEvidence,
@@ -56,7 +64,9 @@ fn business_window_seconds(package: &str) -> u64 {
     else if news_case::supports(package) { news_case::window_seconds() }
     else if collaboration_case::supports(package) { collaboration_case::window_seconds() }
     else if travel_case::supports(package) { travel_case::window_seconds(package) }
-    else if housing_case::supports(package) { housing_case::window_seconds() } else { 0 }
+    else if housing_case::supports(package) { housing_case::window_seconds() }
+    else if services_case::supports(package) { services_case::window_seconds() }
+    else if video_search_case::supports(package) { video_search_case::window_seconds() } else { 0 }
 }
 fn retained_journal_members_bound_for(package: &str) -> usize {
     retained_journal_members_bound()
@@ -65,6 +75,8 @@ fn retained_journal_members_bound_for(package: &str) -> usize {
         + if collaboration_case::supports(package) { collaboration_case::retained_journal_members_bound() } else { 0 }
         + if travel_case::supports(package) { travel_case::retained_journal_members_bound(package) } else { 0 }
         + if housing_case::supports(package) { housing_case::retained_journal_members_bound() } else { 0 }
+        + if services_case::supports(package) { services_case::retained_journal_members_bound() } else { 0 }
+        + if video_search_case::supports(package) { video_search_case::retained_journal_members_bound() } else { 0 }
 }
 fn ordered_completed(
     row: &'static roster::PackageGates, complete: &[&'static str],
@@ -203,6 +215,8 @@ pub(super) struct FamilyObservation {
     collaboration: Option<collaboration_case::CollaborationCaseObservation>,
     travel: Option<travel_case::TravelCaseObservation>,
     housing: Option<housing_case::HousingCaseObservation>,
+    services: Option<services_case::ServicesCaseObservation>,
+    video_search: Option<video_search_case::VideoSearchCaseObservation>,
     // Joins existing retained common owners; no additional query/FD/window.
     gms_identity: Option<NativeGmsIdentityEvidence>,
     business_facts: Vec<FamilyBusinessFact>,
@@ -230,42 +244,54 @@ impl FamilyObservation {
         let row = family(&first.engine().application().package)?;
         require(self.gms_identity.is_some() == NativeGmsIdentityEvidence::supports(row.package),
             "GMS identity cannot be omitted or borrowed by another application family")?;
-        let (complete, basis) = match (&self.retail, &self.news, &self.collaboration, &self.travel, &self.housing) {
-            (Some(value), None, None, None, None) => {
+        let (complete, basis) = match (&self.retail, &self.news, &self.collaboration, &self.travel, &self.housing, &self.services, &self.video_search) {
+            (Some(value), None, None, None, None, None, None) => {
                 require(retail_case::supports(row.package),
                     "retail history selected a different family contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates().to_vec(), value.comparison()?)
             }
-            (None, Some(value), None, None, None) => {
+            (None, Some(value), None, None, None, None, None) => {
                 require(news_case::supports(row.package), "news history selected another family contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, Some(value), None, None) => {
+            (None, None, Some(value), None, None, None, None) => {
                 require(collaboration_case::supports(row.package), "collaboration history selected another family contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, Some(value), None) => {
+            (None, None, None, Some(value), None, None, None) => {
                 require(travel_case::supports(row.package), "travel history selected another family contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, Some(value)) => {
+            (None, None, None, None, Some(value), None, None) => {
                 require(housing_case::supports(row.package), "housing history selected another family contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None) => {
+            (None, None, None, None, None, Some(value), None) => {
+                require(services_case::supports(row.package), "services history selected another source contract")?;
+                value.require_subject(&first.engine().facts().main, first.engine().application())?;
+                self.permissions.require_continuation(value.permissions())?;
+                (value.completed_gates(), value.comparison()?)
+            }
+            (None, None, None, None, None, None, Some(value)) => {
+                require(video_search_case::supports(row.package), "video search history selected another source contract")?;
+                value.require_subject(&first.engine().facts().main, first.engine().application())?;
+                self.permissions.require_continuation(value.permissions())?;
+                (value.completed_gates(), value.comparison()?)
+            }
+            (None, None, None, None, None, None, None) => {
                 require(!retail_case::supports(row.package) && !news_case::supports(row.package)
                     && !collaboration_case::supports(row.package) && !travel_case::supports(row.package)
-                    && !housing_case::supports(row.package),
+                    && !housing_case::supports(row.package) && !services_case::supports(row.package) && !video_search_case::supports(row.package),
                     "a compiled business execution cannot be silently skipped")?;
                 if let Some(identity) = &self.gms_identity {
                     identity.require_existing_evidence(&self.ui, &self.permissions)?;
@@ -301,10 +327,12 @@ impl FamilyObservation {
             "collaboration_business":self.collaboration.as_ref().map(|value|value.comparison()).transpose()?,
             "travel_business":self.travel.as_ref().map(|value|value.comparison()).transpose()?,
             "housing_business":self.housing.as_ref().map(|value|value.comparison()).transpose()?,
+            "services_business":self.services.as_ref().map(|value|value.comparison()).transpose()?,
+            "video_search_business":self.video_search.as_ref().map(|value|value.comparison()).transpose()?,
             "gms_identity":self.gms_identity.as_ref().map(|value|value.comparison(&self.ui,&self.permissions)).transpose()?,
             "business_facts":self.business_facts,"blocked":self.blocked,
             "decoded_pixels_retained_in_history":false,
-            "business_execution_attempted":self.retail.is_some() || self.news.is_some() || self.collaboration.is_some() || self.travel.is_some() || self.housing.is_some() || self.gms_identity.is_some(),
+            "business_execution_attempted":self.retail.is_some() || self.news.is_some() || self.collaboration.is_some() || self.travel.is_some() || self.housing.is_some() || self.services.is_some() || self.video_search.is_some() || self.gms_identity.is_some(),
             "complete_data_permissions_or_account_acceptance_inferred":false,
             "source_window_seconds":window_seconds_for(row.package),
             "source_maximum_retained_journal_members":retained_journal_members_bound_for(row.package),
@@ -368,6 +396,14 @@ pub(super) fn run_family_case(
         let end=(Instant::now()+Duration::from_secs(housing_case::window_seconds())).min(original_end);
         Some(housing_case::run(inspector,baseline,end)?)
     } else {None};
+    let services = if services_case::supports(&application.package) {
+        let end=(Instant::now()+Duration::from_secs(services_case::window_seconds())).min(original_end);
+        Some(services_case::run(inspector,baseline,end)?)
+    } else {None};
+    let video_search = if video_search_case::supports(&application.package) {
+        let end=(Instant::now()+Duration::from_secs(video_search_case::window_seconds())).min(original_end);
+        Some(video_search_case::run(inspector,baseline,end)?)
+    } else {None};
     let (complete, basis) = if let Some(value) = &retail {
         (value.completed_gates().to_vec(), Some(value.comparison()?))
     } else if let Some(value) = &news {
@@ -378,6 +414,10 @@ pub(super) fn run_family_case(
         (value.completed_gates(), Some(value.comparison()?))
     } else if let Some(value)=&housing {
         (value.completed_gates(),Some(value.comparison()?))
+    } else if let Some(value) = &services {
+        (value.completed_gates(),Some(value.comparison()?))
+    } else if let Some(value) = &video_search {
+        (value.completed_gates(),Some(value.comparison()?))
     } else if let Some(value) = &gms_identity {
         (value.completed_gates().to_vec(), Some(value.comparison(&ui, &permissions)?))
     } else { (Vec::new(), None) };
@@ -387,7 +427,7 @@ pub(super) fn run_family_case(
         application:application.clone(), basis:basis.clone().unwrap_or(Value::Null),
     }).collect();
     let blocked = remaining(row, &complete);
-    let observation = FamilyObservation { ui, permissions, retail, news, collaboration, travel, housing, gms_identity, business_facts, blocked };
+    let observation = FamilyObservation { ui, permissions, retail, news, collaboration, travel, housing, services, video_search, gms_identity, business_facts, blocked };
     observation.guard_immutable()?;
     require(Instant::now() < original_end,
         "Family custody sealing exceeded the original case deadline")?;
@@ -491,7 +531,9 @@ mod tests {
             + collaboration_case::retained_journal_members_bound()
             + rows.iter().filter(|row|travel_case::supports(row.package)).map(|row|travel_case::retained_journal_members_bound(row.package)).sum::<usize>()
 
-            + 2 * housing_case::retained_journal_members_bound());
+            + 2 * housing_case::retained_journal_members_bound()
+            + services_case::retained_journal_members_bound()
+            + video_search_case::retained_journal_members_bound());
         assert_eq!(retained, droidloom_supervisor::control::physical_qualification_channel::budget::resources::FAMILY_JOURNAL_DESCRIPTORS);
         assert!(retained > 32_768); // the old family-only limit was insufficient
         let now = Instant::now();
@@ -566,6 +608,36 @@ mod tests {
         assert_eq!(roster::PACKAGES.iter().filter(|r|housing_case::supports(r.package)).count(),2);
     }
 
+    #[test]
+    fn services_query_detail_do_not_supply_account_and_use_full_normal_case_resources() {
+        let row=family("com.zhubajie.client").unwrap();
+        assert_eq!(remaining(row,&["services.query","services.detail"]).iter()
+            .map(|g|g.id()).collect::<Vec<_>>(),vec!["services.account"]);
+        assert!(ordered_completed(row,&["retail.search"]).is_err());
+        assert_eq!(window_seconds_for(row.package),11_835);
+        assert_eq!(retained_journal_members_bound_for(row.package),1_334);
+        assert_eq!(business_window_seconds(row.package),
+            droidloom_supervisor::control::physical_qualification_channel::budget::SERVICES_ADDITIONAL_SECONDS);
+        let now=Instant::now();let end=now+Duration::from_secs(11_835);
+        require_window(row.package,now,end,end).unwrap();
+        assert!(require_window(row.package,now,end+Duration::from_nanos(1),end+Duration::from_nanos(1)).is_err());
+    }
+    #[test]
+    fn video_search_does_not_supply_playback_controls_or_reopen_and_reserves_complete_custody() {
+        let row=family("tv.danmaku.bili").unwrap();
+        assert_eq!(remaining(row,&["video.search"]).iter().map(|g|g.id()).collect::<std::collections::BTreeSet<_>>(),
+            std::collections::BTreeSet::from(["video.playback","video.controls","video.reopen"]));
+        assert!(ordered_completed(row,&["search.query"]).is_err());
+        assert!(ordered_completed(row,&["video.search","video.search"]).is_err());
+        assert_eq!(window_seconds_for(row.package),10_865);
+        assert_eq!(retained_journal_members_bound_for(row.package),1_208);
+        assert_eq!(business_window_seconds(row.package),
+            droidloom_supervisor::control::physical_qualification_channel::budget::VIDEO_SEARCH_ADDITIONAL_SECONDS);
+        assert_eq!(roster::PACKAGES.iter().filter(|r|video_search_case::supports(r.package)).count(),1);
+        let now=Instant::now();let end=now+Duration::from_secs(10_865);
+        require_window(row.package,now,end,end).unwrap();
+        assert!(require_window(row.package,now,end+Duration::from_nanos(1),end+Duration::from_nanos(1)).is_err());
+    }
     #[test]
     fn gms_identity_partition_keeps_consumer_failure_and_all_original_budgets() {
         let row=family("com.google.android.gms").unwrap();

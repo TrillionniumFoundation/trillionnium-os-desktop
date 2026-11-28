@@ -229,6 +229,31 @@ fn paired(host_managed: bool, selection_sha256: &str, published: Option<&str>) -
 }
 
 impl ProductionSelection {
+    pub(crate) fn normal_audio_output(&self) -> Result<PublishedServiceProgram> {
+        let release = self.normal_host_release()?;
+        let pin = release
+            .audio_output
+            .as_ref()
+            .ok_or(SelectionError::Rejected(
+                "audio output absent from same normal host release",
+            ))?;
+        let (file, _) = SealedFile::read(
+            Path::new(crate::normal_host_release::AUDIO_OUTPUT),
+            crate::normal_host_release::MAX_PROGRAM_BYTES,
+        )?;
+        if file.node.mode != libc::S_IFREG | 0o755
+            || file.node.bytes != pin.bytes
+            || file.sha256 != pin.sha256
+        {
+            return Err(SelectionError::Rejected(
+                "audio output differs from selected normal host release",
+            ));
+        }
+        file.revalidate_path()?;
+        self.revalidate()?;
+        Ok(PublishedServiceProgram(file))
+    }
+
     pub(crate) fn normal_presenter(&self) -> Result<PublishedServiceProgram> {
         let release = self.normal_host_release()?;
         let pin = &release.presenter;

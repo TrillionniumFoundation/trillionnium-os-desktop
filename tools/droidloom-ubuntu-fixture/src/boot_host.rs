@@ -119,14 +119,14 @@ pub fn validate_manifest(m: &HostManifest) -> Result<()> {
     Ok(())
 }
 
-/// Both programs are read from one already admitted normal host manifest.
+/// All three programs and the fixed audio files come from one admitted host manifest.
 /// This returns comparison configuration; it does not install or execute them.
 pub(crate) fn normal_host_release(
     root: &Path,
     manifest: &HostManifest,
 ) -> Result<crate::normal_host_release::NormalHostRelease> {
     use crate::normal_host_release::{
-        MANAGER, NormalHostProgramPin, NormalHostRelease, PRESENTER, SCHEMA,
+        AUDIO_OUTPUT, MANAGER, NormalHostProgramPin, NormalHostRelease, PRESENTER, SCHEMA,
     };
     validate_manifest(manifest)?;
     let read = |path: &str| -> Result<NormalHostProgramPin> {
@@ -178,7 +178,39 @@ pub(crate) fn normal_host_release(
         schema: SCHEMA.into(),
         manager: read(MANAGER)?,
         presenter: read(PRESENTER)?,
+        // None is accepted by the historical deserializer, never by this
+        // current normal release producer.
+        audio_output: Some(read(AUDIO_OUTPUT)?),
     };
+    for (relative, mode, expected) in [
+        (
+            "usr/lib/systemd/user/droidloom-production-audio.service",
+            0o644,
+            include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service").as_slice(),
+        ),
+        (
+            "usr/share/droidloom/audio/droidloom-audio-client.conf",
+            0o444,
+            include_bytes!("../../../runtime/droidloom-audio-output/src/pipewire_backend/client.conf").as_slice(),
+        ),
+    ] {
+        let row = manifest.files.iter().find(|row| row.path == relative)
+            .ok_or("current normal host manifest lacks fixed audio unit or configuration")?;
+        ensure(row.mode == mode && row.size == expected.len() as u64,
+            "normal audio unit or configuration manifest shape differs")?;
+        let pin = FilePin { path: root.join(relative), bytes: row.size, sha256: row.sha256.clone() };
+        let (mut file, before) = boot_files::open_pin(&pin)?;
+        ensure(before.uid == 0 && before.gid == 0 && before.nlink == 1
+            && before.mode == (0o100000 | mode) && fs::xattrs(&file)?.is_empty(),
+            "normal audio unit or configuration custody differs")?;
+        let mut actual = Vec::with_capacity(expected.len());
+        Read::by_ref(&mut file).take(expected.len() as u64 + 1).read_to_end(&mut actual)?;
+        ensure(actual == expected && fs::digest(&actual) == pin.sha256 && fs::stat(&file)? == before,
+            "normal audio unit or configuration differs from the fixed source")?;
+        let (named, named_id) = boot_files::open_pin(&pin)?;
+        ensure(named_id == before && fs::stat(&file)? == before && fs::stat(&named)? == before,
+            "normal audio unit or configuration name changed during admission")?;
+    }
     value.validate().map_err(str::to_owned)?;
     Ok(value)
 }
@@ -571,4 +603,51 @@ mod tests {
             assert!(validate_manifest(&value).is_err(), "case {case}");
         }
     }
+    #[test]
+    #[ignore = "requires a root-owned private fixture; never touches installed files"]
+    fn current_normal_audio_requires_same_manifest_program_unit_and_configuration() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        assert_eq!(std::fs::metadata("/proc/self").unwrap().uid(), 0);
+        let root = tempfile::Builder::new().prefix("droidloom-audio-host-")
+            .permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let rows: [(&str, u32, &[u8]); 5] = [
+            ("usr/lib/droidloom/production/current/droidloomd", 0o755, b"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"),
+            ("usr/bin/droidloom-wayland", 0o755, b"PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"),
+            ("usr/bin/droidloom-audio-output", 0o755, b"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+            ("usr/lib/systemd/user/droidloom-production-audio.service", 0o644,
+                include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service")),
+            ("usr/share/droidloom/audio/droidloom-audio-client.conf", 0o444,
+                include_bytes!("../../../runtime/droidloom-audio-output/src/pipewire_backend/client.conf")),
+        ];
+        let mut manifest = HostManifest { commit: "a".repeat(40), tree: "b".repeat(40),
+            stage: root.path().display().to_string(), files: Vec::new(),
+            directories: vec![
+                HostDirectory { path: STATE.into(), uid:0, gid:0, mode:0o700, empty:true },
+                HostDirectory { path: PUBLIC_APKS.into(), uid:0, gid:0, mode:0o755, empty:true },
+            ] };
+        for (relative, mode, body) in rows {
+            let path = root.path().join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, body).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            let pin = boot_files::pin_file(&path).unwrap();
+            manifest.files.push(HostFile { path:relative.into(), size:pin.bytes,
+                sha256:pin.sha256, mode });
+        }
+        let current = normal_host_release(root.path(), &manifest).unwrap();
+        assert_eq!(current.audio_output.unwrap().path, crate::normal_host_release::AUDIO_OUTPUT);
+        for index in [2,3,4] {
+            let removed = manifest.files.remove(index);
+            assert!(normal_host_release(root.path(), &manifest).is_err());
+            manifest.files.insert(index, removed);
+        }
+        let unit = root.path().join(rows[3].0);
+        let changed = b"[Service]\nExecStart=/usr/bin/other\n";
+        std::fs::write(&unit, changed).unwrap();
+        let pin = boot_files::pin_file(&unit).unwrap();
+        manifest.files[3].size=pin.bytes; manifest.files[3].sha256=pin.sha256;
+        assert!(normal_host_release(root.path(), &manifest).is_err(),
+            "a caller-updated manifest does not authorize another unit or profile");
+    }
+
 }

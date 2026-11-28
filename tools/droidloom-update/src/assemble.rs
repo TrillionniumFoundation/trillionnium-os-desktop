@@ -8,6 +8,7 @@ use std::{
 pub const HOST_PACKAGES: &[&str] = &[
     "droidloom-supervisor",
     "droidloom-wayland",
+    "droidloom-audio-output",
     "droidloom-applications",
     "droidloom-doctor",
     "droidloom-update",
@@ -18,6 +19,7 @@ pub const HOST_BINARIES: &[&str] = &[
     "droidloomctl",
     "droidloom-supervisor",
     "droidloom-wayland",
+    "droidloom-audio-output",
     "droidloom-applications",
     "droidloom-doctor",
     "droidloom-update",
@@ -465,6 +467,7 @@ pub fn assemble_artifacts(
         &payload.join("var/lib/droidloom/images/images"),
     )?;
     stage_unit_templates(repo, payload)?;
+    crate::package::stage_audio_output(payload)?;
     Ok(())
 }
 

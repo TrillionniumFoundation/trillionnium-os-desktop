@@ -1,0 +1,243 @@
+{
+  "android_business_accepted": false,
+  "caller_selected_paths_allowed": false,
+  "concrete_types": [
+    "droidloom_audio_output",
+    "droidloom_audio_output_config",
+    "droidloom_audio_output_exec",
+    "droidloom_frontend_audio_android_socket",
+    "droidloom_frontend_audio_control_socket"
+  ],
+  "hal_apparmor": "unconfined",
+  "hal_memory": "original HAL sealed memfd RO/CLOEXEC; host pread-only; broker cannot read PCM",
+  "hardware_audio_accepted": false,
+  "host_profile": "droidloom-audio-output",
+  "normal_board_profiles": 18,
+  "normal_ubuntu_profiles": 165,
+  "pipewire": "original admitted AF_UNIX FD; fixed normal client configuration; native IPC memory only",
+  "runtime_qualified": false,
+  "schema": "droidloom.native-audio-policy-source.v1",
+  "source_pins": {
+    "Cargo.lock": {
+      "bytes": 59501,
+      "sha256": "f7785057428e4c694833342b9bce293229112862d9938b612ac0488e141d5015"
+    },
+    "Cargo.toml": {
+      "bytes": 2034,
+      "sha256": "9c974786f18a7c7010ed44cf7ceccd394d4ce1b7f0adeed3be175efd67b09999"
+    },
+    "android/aosp-patches/0015-droidloom-pcm-output.patch": {
+      "bytes": 18137,
+      "sha256": "0a53b1fdaeeaa953a0a9f119d951fa8fd32b1646f5e36bd41de104a81f4e86c5"
+    },
+    "android/aosp-patches/0016-droidloom-pcm-cancellation-lifecycle.patch": {
+      "bytes": 7555,
+      "sha256": "e2d9d3f7fbd0927771dd1a42395405bfb8d9e887d8f0fbffba8fc0c0bcec3442"
+    },
+    "android/aosp-patches/0017-droidloom-real-pcm-input.patch": {
+      "bytes": 19968,
+      "sha256": "f19650451f5a31b0b2d4d9a98260ccf72e9c2faa0657e72a8a32653e5a8fc2df"
+    },
+    "android/aosp-patches/0018-droidloom-output-readonly-memory.patch": {
+      "bytes": 3358,
+      "sha256": "72cb3f0d0f213b2432609c2f996c89e7f050db44ae3134748ff8acf682eeda18"
+    },
+    "android/device/droidloom_arm64/audio-apex/droidloom.audio.service.rc": {
+      "bytes": 858,
+      "sha256": "1f9b34646e669ce233dbb26b3ef2d9f1e595a400d6653037359701873bf1fd66"
+    },
+    "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-audio-output": {
+      "bytes": 2734,
+      "sha256": "547fc3326cfe963cfb1f71d2efc71ba88d04839d47ccb1c725d8718a9d3fa153"
+    },
+    "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-instance-factory": {
+      "bytes": 11483,
+      "sha256": "1d885307d78f323147c26d38703d9e194e7073148eefc4a3c2207faac9eab69a"
+    },
+    "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-broker": {
+      "bytes": 23380,
+      "sha256": "551d93ffdb9648ab4022757f1c70223417d1d949d539091ecf7b1088ef1dcb74"
+    },
+    "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-ubuntu-journald": {
+      "bytes": 5713,
+      "sha256": "8c4aab13c3514df061b6f2c6cd04a249bc43b2006baf0b3ed6d5e4d58e68736d"
+    },
+    "android/framework/droidloom-readiness/board-policy/compile_shared_kernel_policy.py": {
+      "bytes": 141251,
+      "sha256": "a87a421dffede9593d753cb48cd46417d41782137f3d8e220e92a1fc70d8e939"
+    },
+    "android/framework/droidloom-readiness/board-policy/derive_native_console_policy.py": {
+      "bytes": 40489,
+      "sha256": "7861dce33fa415da92ec871696489c9c16b693a27ffd102fc2873b64f441f8fa"
+    },
+    "android/framework/droidloom-readiness/board-policy/linux-native-audio.cil": {
+      "bytes": 9697,
+      "sha256": "21d82e2e112c44da7dbf18c749321835d7d7fc642db226e7105935b1167a3061"
+    },
+    "android/framework/droidloom-readiness/board-policy/pack_pocket4_ubuntu_apparmor.py": {
+      "bytes": 4920,
+      "sha256": "46c96860aa51f1e3cf0bf67bf4a7c9cdf4c46655536cd5e49ed5d5cdd2c0c450"
+    },
+    "android/framework/droidloom-readiness/board-policy/pocket4-linux-board.cil": {
+      "bytes": 20390,
+      "sha256": "2245df0c3592277dd49f30a646578c083596a8aff8e310a68aa09ef734855ae9"
+    },
+    "android/framework/droidloom-readiness/board-policy/ubuntu-native-file_contexts": {
+      "bytes": 39565,
+      "sha256": "79cf73189ddff80a2116af6012bd4fac7e2bcd8d2b8c7a74273ee7c136879fb9"
+    },
+    "android/framework/droidloom-readiness/board-policy/ubuntu-native-services.cil": {
+      "bytes": 29054,
+      "sha256": "bbb97e8e4e32340e5479c11821dcd82ac4d755199f0c8bdc29d32ef6d7db3a29"
+    },
+    "android/framework/droidloom-readiness/board-policy/ubuntu-native-session-ipc.cil": {
+      "bytes": 10066,
+      "sha256": "35fdf95102eba534180ac7bf2ac723ac461895df60c32da15acc5f95be4c4d93"
+    },
+    "android/framework/droidloom-readiness/board-policy/verify_native_original_projection.py": {
+      "bytes": 41309,
+      "sha256": "b720fe8c91bb8c6d1c60167631ef161fd530d0bc60de7efa85489ef043e981c9"
+    },
+    "android/framework/droidloom-readiness/board-policy/verify_native_tcgets2_audit.py": {
+      "bytes": 29205,
+      "sha256": "ed13023e847de4694d48a97720a77d444f6ba2585d757a3f4060e09a1a810ebe"
+    },
+    "packaging/systemd/user/droidloom-production-audio.service": {
+      "bytes": 666,
+      "sha256": "68a06b85d8e63b8eb346f14314f2e97a3adc87547132c5a2ef77f8ef44700260"
+    },
+    "runtime/droidloom-audio-output/Cargo.toml": {
+      "bytes": 794,
+      "sha256": "8c4f60731d408c643e875f02feec2cd47ac749b0a2fb13079aab2c74d3190022"
+    },
+    "runtime/droidloom-audio-output/src/lib.rs": {
+      "bytes": 14888,
+      "sha256": "92a18a78bee7d5d8437f43f77020e2eff291ae7c32145ef0e9a4464a1b932912"
+    },
+    "runtime/droidloom-audio-output/src/linux.rs": {
+      "bytes": 13676,
+      "sha256": "ba557e7019530c73f3e9a91f81cf12ea59b0c75668232b7142aa5bef4f01d760"
+    },
+    "runtime/droidloom-audio-output/src/main.rs": {
+      "bytes": 553,
+      "sha256": "84a1aaad896d8e907b948a7a5e9be53e48e99c69487d7b5d9cd7b7d7d69f69af"
+    },
+    "runtime/droidloom-audio-output/src/pipewire_backend.rs": {
+      "bytes": 21171,
+      "sha256": "fe77058f74c632b0febe5e08d4f3b4c6cb792abece85be73ea8281a1cb448b52"
+    },
+    "runtime/droidloom-audio-output/src/pipewire_backend/client.conf": {
+      "bytes": 544,
+      "sha256": "f4fcbd34ad903fd90ea51082411c63e4532a47318017b0aef819aa4d95176911"
+    },
+    "runtime/droidloom-audio-output/src/production.rs": {
+      "bytes": 20746,
+      "sha256": "ae8e71ec4dab420f671a342a2352ae56802b3ebde76be110b793c0a32bc3dea3"
+    },
+    "runtime/droidloom-contracts/src/system_ext.rs": {
+      "bytes": 19360,
+      "sha256": "2ebef45227d5a1864a6b6cb74abb5064877b5a526884ae939cf96474d2d38ee9"
+    },
+    "runtime/droidloom-early-boot/apparmor_epoch.c": {
+      "bytes": 21475,
+      "sha256": "f5cb973a4a08483966fc512cb125d1043c262448a49822cbe7b0a5b3c8f3016c"
+    },
+    "runtime/droidloom-early-boot/board_policy.c": {
+      "bytes": 58619,
+      "sha256": "feb5ad943565e5ee8f716c8c86ee3d9bd874d433959636c271100faf207daa43"
+    },
+    "runtime/droidloom-early-boot/firststage.c": {
+      "bytes": 16882,
+      "sha256": "cd8754bd28394e47b3bad7bb37fa62d5a00f6f95568fe217cf3401f3b3980c27"
+    },
+    "runtime/droidloom-supervisor/src/main_custody.rs": {
+      "bytes": 20772,
+      "sha256": "2ac0af6bad591370cb017b6358d8a8618b8a84724d9fbf49512858c5217d97d2"
+    },
+    "runtime/droidloom-supervisor/src/normal_host_release.rs": {
+      "bytes": 6001,
+      "sha256": "1ae8bc01ea6ae4845f75aa73898c9162476298a1c110c963bd1f22e54eadb6ee"
+    },
+    "runtime/droidloom-supervisor/src/production_early_frontend.rs": {
+      "bytes": 33945,
+      "sha256": "04d72f04d3ffc2672d2a1d80608f53320b7fabb39f81786e7b4cd4369be77ef5"
+    },
+    "runtime/droidloom-supervisor/src/production_early_generation.rs": {
+      "bytes": 27082,
+      "sha256": "1706b818f8e9667c44ff0b62e8279dbaaf0b6084a595a79fbd2ebb7d817df1da"
+    },
+    "runtime/droidloom-supervisor/src/production_frontend_audio.rs": {
+      "bytes": 24161,
+      "sha256": "73b0ed33eb814708bd75b5b09c3750c0ab09e1af77d75d6e1a3351d1079e72e5"
+    },
+    "runtime/droidloom-supervisor/src/production_frontend_observation.rs": {
+      "bytes": 58078,
+      "sha256": "373ce7b6c9d746608478d92946bdfd5393c68189d2cd520db9e621e845d81c2b"
+    },
+    "runtime/droidloom-supervisor/src/production_frontend_protocol.rs": {
+      "bytes": 28730,
+      "sha256": "54fac5c60d2e54a45ac03911cc633fbb9109be6c1fb51d0a1f5db393fbf04e17"
+    },
+    "runtime/droidloom-supervisor/src/production_launcher.rs": {
+      "bytes": 21494,
+      "sha256": "79de399a7b06ada6028aa51a412b926ca387748f86a193539f4c8fb77f62bd63"
+    },
+    "tools/droidloom-ubuntu-fixture/src/boot.rs": {
+      "bytes": 38969,
+      "sha256": "ba3bf3cd0e9a95357a864e0f17f3d48d6bc45a943f3c0e9dd8f7eb8f1b7ed04f"
+    },
+    "tools/droidloom-ubuntu-fixture/src/boot_host.rs": {
+      "bytes": 26070,
+      "sha256": "caed64c89dd52b64b9096ea3536a1adb85277ab340b04e5620249a29528b5645"
+    },
+    "tools/droidloom-ubuntu-fixture/src/cold_original_once_cell.rs": {
+      "bytes": 15152,
+      "sha256": "0016d86ef9343a5f8e5a6329dc91ca0d5d6034fa54bbb74ec51a72a74e8e1188"
+    },
+    "tools/droidloom-ubuntu-fixture/src/cold_original_once_dispatch.rs": {
+      "bytes": 43366,
+      "sha256": "d7c08bb8397bc14836dd588d9e8f1e83856ac4eb08cef951750b6bb2c719826d"
+    },
+    "tools/droidloom-ubuntu-fixture/src/cold_original_once_files.rs": {
+      "bytes": 113643,
+      "sha256": "4c39be8c2cd3a37fe320f865127531c4ef1d15c2174579f8c7e0bd5a60bd2729"
+    },
+    "tools/droidloom-update/src/android.rs": {
+      "bytes": 1277904,
+      "sha256": "2317ba36c5414ac7c2da5f39f94be411418e558f592b6621048ae2bf6f67a7b0"
+    },
+    "tools/droidloom-update/src/assemble.rs": {
+      "bytes": 23827,
+      "sha256": "61b2f6a7bd51b34f263f371f7a6cc9f76d9dab98ad74cdfd0bdd7291cd9bbadd"
+    },
+    "tools/droidloom-update/src/audio_build_inputs.rs": {
+      "bytes": 62299,
+      "sha256": "73208eabc2ceee92e96b6950eef7d1c60d18ff3fa7e433ad319cafcf3b6fc007"
+    },
+    "tools/droidloom-update/src/coherent_audio.rs": {
+      "bytes": 54412,
+      "sha256": "2a5c9679e6792b2dffb1f4f261a68a238e43a2761a290dd26e6915c2f423df4f"
+    },
+    "tools/droidloom-update/src/coherent_readiness.rs": {
+      "bytes": 17597,
+      "sha256": "e4593f72f69010c72796279c26e994a86d050a36e73abb3e3e06bac022c4e8c4"
+    },
+    "tools/droidloom-update/src/container_entry_build.rs": {
+      "bytes": 1224,
+      "sha256": "8a28f701b44e785ba9dc670e3ce68c6dbf59f7a621809a34b28e9c87d13130e3"
+    },
+    "tools/droidloom-update/src/early_boot_package.rs": {
+      "bytes": 40332,
+      "sha256": "b6cc5bd3f235290cac59207c9037b5c2ee01d067f60fbca85f8f8d06d7aef248"
+    },
+    "tools/droidloom-update/src/main.rs": {
+      "bytes": 72970,
+      "sha256": "dcd74e191fe79e16f163f1954575eaa6bd4e3e6be37f5601538b786f9fd19919"
+    },
+    "tools/droidloom-update/src/package.rs": {
+      "bytes": 40459,
+      "sha256": "56d36fdee38f8d56048e35d95ae44a0754930351a6e22cb03580aae666415e0c"
+    }
+  },
+  "source_semantics": "Existing 165 distro and 17 board profile order retained; append audio. Actual new compiled archive/hash is produced and pinned by normal publisher, not synthesized here."
+}

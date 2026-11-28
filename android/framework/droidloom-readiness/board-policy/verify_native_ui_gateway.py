@@ -14,7 +14,7 @@ from derive_native_uevent_policy import ContextPolicy, Membership, LEVELS
 from derive_preserved_alias_policy import _classes, _context
 from derive_shared_payload_cgroup_policy import parse_expression
 from verify_native_original_projection import (
-    ConcreteSets, forms, verify_projection, canonical,
+    ConcreteSets, forms, canonical,
 )
 from verify_native_engine_observer import aliases as fixed_normal_aliases
 
@@ -64,6 +64,7 @@ SOURCE_PATHS = (
     "tools/droidloom-ubuntu-fixture/src/boot_query_image.rs",
 )
 POLICY_PATHS = (
+    "derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json",
     "linux-application-roles.cil", "linux-query-owner.cil",
     "linux-fixed-metadata-observer.cil",
     "apparmor/droidloom-production-android",
@@ -236,7 +237,7 @@ def _rule_forms(text, operations):
         raise ValueError("Native UI authority contains an unmodeled nested rule")
 
 
-def _raw(text, membership, classes):
+def _raw(text, membership, classes, selected_types=NEW):
     sets = ConcreteSets(membership)
     result = {}
     for form in _rule_forms(text, AV):
@@ -244,9 +245,9 @@ def _raw(text, membership, classes):
             raise ValueError("Invalid native UI raw AV statement")
         op, source, target, value = form
         sources = sets.members(source)
-        selected_sources = sources & NEW
+        selected_sources = sources & selected_types
         targets = None if target == "self" else sets.members(target)
-        selected_targets = set() if targets is None else targets & NEW
+        selected_targets = set() if targets is None else targets & selected_types
         if not selected_sources and not selected_targets:
             continue
         if op in EXTENDED:
@@ -268,7 +269,7 @@ def _raw(text, membership, classes):
             for t in ({s} if targets is None else targets):
                 _merge(result, (op, s, t, cls, kind), rights)
         if targets is not None:
-            for s in sources - NEW:
+            for s in sources - selected_types:
                 for t in selected_targets:
                     _merge(result, (op, s, t, cls, kind), rights)
     return result
@@ -335,19 +336,39 @@ def _explicit_board():
     return result
 
 
-def _add_aliases(table, here):
+def _add_aliases(table, here, actors=ACTORS):
     # These are fixed normal alias source/class vectors; the provider contract
     # is checked independently, and no final UI grant is consulted.
     for alias in fixed_normal_aliases(here):
         source, target, cls = alias["source"], alias["target"], alias["class"]
         for key, rights in list(table.items()):
             op, actor, obj, kind, extended = key
-            if (actor in ACTORS and obj == source and kind == cls and
+            if (actor in actors and obj == source and kind == cls and
                     (op == "allow" or (op == "allowx" and extended == "ioctl"))):
                 _merge(table, (op, actor, target, cls, extended), rights)
 
 
-def _transition_rows(text, membership):
+
+def _add_fixed_device_views(table, here, actors):
+    """Copy only source-owned AV/xperm through the two normal tmpfiles views."""
+    import derive_native_tmpfiles_policy as provider
+    fixed = [
+        {"source": "device", "target": "p4_linux_tmpfiles_static_dir_t", "class": "dir"},
+        {"source": "device", "target": "p4_linux_tmpfiles_static_node_t", "class": "chr_file"},
+    ]
+    provider.contract(here)
+    if provider.DEVICE_VIEWS != fixed:
+        raise ValueError("Fixed normal query device views differ")
+    before = dict(table)
+    for row in fixed:
+        for key, rights in before.items():
+            op, actor, target, cls, extended = key
+            if (actor in actors and target == row["source"] and cls == row["class"]
+                    and (op == "allow" or (op == "allowx" and extended == "ioctl"))):
+                _merge(table, (op, actor, row["target"], cls, extended), rights)
+
+
+def _transition_rows(text, membership, selected_types=NEW):
     sets = ConcreteSets(membership)
     out = set()
     for f in _rule_forms(text, TRANSITIONS):
@@ -360,16 +381,16 @@ def _transition_rows(text, membership):
             if not isinstance(output, str) or output not in membership.types:
                 raise ValueError("Unmodeled native UI transition result")
             suffix = canonical(f[3:])
-            if output in NEW:
+            if output in selected_types:
                 for s in sources:
                     for t in targets:
                         out.add((op, s, t, suffix))
             else:
-                for s in sources & NEW:
+                for s in sources & selected_types:
                     for t in targets:
                         out.add((op, s, t, suffix))
-                for s in sources - NEW:
-                    for t in targets & NEW:
+                for s in sources - selected_types:
+                    for t in targets & selected_types:
                         out.add((op, s, t, suffix))
         else:
             def names(x):
@@ -380,7 +401,7 @@ def _transition_rows(text, membership):
                     result.update(names(y))
                 return result
             for name in names(f[1:]):
-                if name in membership.types | membership.attributes and sets.members(name) & NEW:
+                if name in membership.types | membership.attributes and sets.members(name) & selected_types:
                     raise ValueError("UI role/range transition is not a fixed factory entry")
     return out
 
@@ -412,12 +433,16 @@ def verify_native_ui_gateway(library, binary, exported, here, android_inputs):
     members = Membership(text)
     if not NEW <= members.types:
         raise ValueError("Normal native UI type inventory is incomplete")
-    original_proof = verify_projection(forms(text), members)
+    from verify_native_tcgets2_audit import verify_reviewed_original_authority
+    original_proof = verify_reviewed_original_authority(text)
     original, original_pins = _original_inputs(here, android_inputs)
     expected_members, _ = _expected_membership(original, members)
-    classes = _classes(text)
-    if classes != _classes(original):
-        raise ValueError("Native UI changed the original class vocabulary")
+    from verify_native_calendar_counts import (
+        _classes_after_normal_inputs, _require_fixed_dbus_helpers, _require_fixed_native_classes,
+    )
+    _require_fixed_dbus_helpers(here)
+    _require_fixed_native_classes(here)
+    classes = _classes_after_normal_inputs(original, text)
     if any(len(v) != len(set(v)) or len(v) > 32 for v in classes.values()):
         raise ValueError("Invalid full native UI class vocabulary")
     actual_roles = set(re.findall(r'^\(roletype ([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\)$', text, re.MULTILINE))
@@ -431,6 +456,7 @@ def verify_native_ui_gateway(library, binary, exported, here, android_inputs):
     for key, rights in _explicit_board().items():
         _merge(expected, key, rights)
     _add_aliases(expected, here)
+    _add_fixed_device_views(expected, here, ACTORS)
     actual = _raw(text, members, classes)
     _compare(actual, expected, "raw allow/audit/extended authority")
     expected_transitions = _transition_rows(original, expected_members)
@@ -503,6 +529,329 @@ def verify_native_ui_gateway(library, binary, exported, here, android_inputs):
         "transitions": sorted(transitions),
         "category_pairs": len(LEVELS) ** 2,
         "effective_vectors_checked": len(vectors),
+        "effective_matrix_sha256": hashlib.sha256(
+            json.dumps(vectors, separators=(",", ":")).encode()).hexdigest(),
+        "guest_capabilities": [], "private_app_data_bodies_allowed": False,
+        "runtime_qualified": False, "production_ready": False,
+    }
+
+
+# These are the two already maintained, read-only InputBridge operations.
+# They have their own complete proof; extending the UI table would mix duties.
+ACCOUNT_QUERY = "droidloom_account_read"
+APPOPS_QUERY = "droidloom_appops_read"
+APPLICATION_QUERY_ACTORS = (ACCOUNT_QUERY, APPOPS_QUERY)
+APPLICATION_QUERY_TEMP = {
+    ACCOUNT_QUERY: "droidloom_account_tmpfs",
+    APPOPS_QUERY: "droidloom_appops_tmpfs",
+}
+APPLICATION_QUERY_NEW = frozenset((*APPLICATION_QUERY_ACTORS,
+                                  *APPLICATION_QUERY_TEMP.values()))
+APPLICATION_QUERY_SOURCE_PATHS = (
+    "runtime/droidloom-supervisor/src/production_application.rs",
+    "runtime/droidloom-supervisor/src/production_application_operation.rs",
+    "runtime/droidloom-supervisor/src/production_application_protocol.rs",
+    "runtime/droidloom-supervisor/src/production_application_worker.rs",
+    "runtime/droidloom-supervisor/src/production_application_factory_query.rs",
+    "runtime/droidloom-supervisor/src/production_application_query_io.rs",
+    "runtime/droidloom-supervisor/src/production_application_exec_stop.rs",
+    "runtime/droidloom-supervisor/src/production_application_executable.rs",
+    "runtime/droidloom-supervisor/src/production_application_account_state.rs",
+    "runtime/droidloom-supervisor/src/production_application_appops_state.rs",
+    "runtime/droidloom-supervisor/src/production_application_account_secret.rs",
+    "runtime/droidloom-supervisor/src/application_account_state.rs",
+    "runtime/droidloom-supervisor/src/application_appops_state.rs",
+    "runtime/droidloom-supervisor/src/production_query_input_profile.rs",
+    "runtime/droidloom-supervisor/src/production_metadata_observer.rs",
+    "runtime/droidloom-supervisor/src/production_early_query_assets.rs",
+    "runtime/droidloom-supervisor/src/production_runtime_query_assets.rs",
+    "runtime/droidloom-supervisor/src/production_early_application.rs",
+    "runtime/droidloom-supervisor/src/production_mac_self_attr.rs",
+    "runtime/droidloom-supervisor/src/engine_custody.rs",
+    "runtime/droidloom-early-boot/instance_query.c",
+    "runtime/droidloom-early-boot/instance_query.h",
+    "android/framework/droidloom-input-bridge/Android.bp",
+    "android/framework/droidloom-input-bridge/src/com/android/droidloom/catalog/AccountState.java",
+    "android/framework/droidloom-input-bridge/src/com/android/droidloom/catalog/ApplicationAppOpsState.java",
+    "android/framework/droidloom-input-bridge/src/com/android/droidloom/catalog/ApplicationCatalog.java",
+)
+APPLICATION_QUERY_POLICY_PATHS = (
+    "derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json",
+    "linux-install-catalog.cil", "linux-application-roles.cil",
+    "linux-query-owner.cil", "linux-fixed-metadata-observer.cil",
+    "ubuntu-dbus.cil", "ubuntu-systemd-unit-status.cil",
+    "apparmor/droidloom-production-android",
+    "apparmor/droidloom-production-broker",
+    "apparmor/droidloom-instance-factory",
+)
+
+
+def application_state_source_inputs(here):
+    return [*(here.parents[3] / p for p in APPLICATION_QUERY_SOURCE_PATHS),
+            *(here / p for p in APPLICATION_QUERY_POLICY_PATHS)]
+
+
+def application_state_source_contract(here):
+    # Local import avoids the normal Calendar -> UI source-reader dependency.
+    from verify_native_calendar_counts import (
+        _require_fixed_dbus_helpers, _require_fixed_native_classes,
+    )
+    _require_fixed_dbus_helpers(here)
+    _require_fixed_native_classes(here)
+    paths = application_state_source_inputs(here)
+    if any(not p.is_file() or p.is_symlink() for p in paths):
+        raise ValueError("Application state normal source is missing or indirect")
+    root = here.parents[3]
+    factory = (root / "runtime/droidloom-early-boot/instance_query.c").read_text()
+    operation = (root / "runtime/droidloom-supervisor/src/production_application_operation.rs").read_text()
+    for selector, role, enum in ((8, APPOPS_QUERY, "AppOpsRead"),
+                                  (9, ACCOUNT_QUERY, "AccountRead")):
+        wanted = r'case\s+' + str(selector) + r'\s*:\s*return\s+"u:r:' + role + r':s0"\s*;'
+        if len(re.findall(wanted, factory)) != 1:
+            raise ValueError("Application state fixed factory selector differs")
+        if ('Self::' + enum + ' => "u:r:' + role + ':s0"') not in operation:
+            raise ValueError("Application state Rust role differs")
+    if ("q->domain==9?1000U:2000U" not in factory or
+            "Self::AccountRead => 1000" not in operation):
+        raise ValueError("Application state fixed Android identity differs")
+    for name, cls in (
+        ("account", "AccountState"),
+        ("appops", "ApplicationAppOpsState"),
+    ):
+        source = (root / ("runtime/droidloom-supervisor/src/"
+                          "production_application_" + name + "_state.rs")).read_text()
+        if ('const CLASS: &str = "com.android.droidloom.catalog.' + cls + '";') not in source:
+            raise ValueError("Application state fixed Java class differs")
+        if ('["/system/bin/app_process64","-Xint","-Xusejit:false",'
+                '"/system/bin",CLASS,&self.package]') not in source:
+            raise ValueError("Application state fixed original argv differs")
+    return {
+        "schema": "droidloom.application-state-query-policy-sources.v1",
+        "files": {str(p.relative_to(root)): pin(p) for p in paths},
+        "fixed_roles": {ACCOUNT_QUERY: {"uid": 1000, "factory_selector": 9},
+                        APPOPS_QUERY: {"uid": 2000, "factory_selector": 8}},
+        "original_binary": "/system/bin/app_process64",
+        "classpath": "/system/system_ext/framework/droidloom-input-bridge.jar",
+        "fixed_classes": ["com.android.droidloom.catalog.AccountState",
+                          "com.android.droidloom.catalog.ApplicationAppOpsState"],
+        "account_stdin": "independent query_io-origin 32-byte anonymity key followed by EOF",
+        "appops_stdin": "original guest null",
+        "stdio_creator": "droidloom_query_io",
+        "metadata_observer": "droidloom_metadata_observer",
+        "account_names_types_exported": False,
+        "capabilities": [],
+        "caller_selected_argv_uid_label_or_account": False,
+        "runtime_qualified": False,
+    }
+
+
+def _application_query_membership(original, final):
+    initial = Membership(original)
+    sets = ConcreteSets(final)
+    if not APPLICATION_QUERY_NEW <= final.types:
+        raise ValueError("Application state concrete type roster is incomplete")
+    lines = [original]
+    lines += ["(type " + t + ")" for t in sorted(final.types - initial.types)]
+    for attribute in sorted(initial.attributes & final.attributes):
+        other = sets.members(attribute) - initial.types - APPLICATION_QUERY_NEW
+        if other:
+            lines.append("(typeattributeset " + attribute + " (" +
+                         " ".join(sorted(other)) + "))")
+    for attribute in ("domain", "coredomain"):
+        lines.append("(typeattributeset " + attribute + " (" +
+                     " ".join(APPLICATION_QUERY_ACTORS) + "))")
+    lines.append("(typeattributeset file_type (" +
+                 " ".join(APPLICATION_QUERY_TEMP.values()) + "))")
+    expected = Membership("\n".join(lines))
+    for attribute in sorted(initial.attributes & final.attributes):
+        for selected in APPLICATION_QUERY_NEW:
+            if expected.member(attribute, selected) != final.member(attribute, selected):
+                raise ValueError("Application state original-attribute inheritance differs: " +
+                                 repr((attribute, selected)))
+    # The mandatory normal original proof has already preserved these old
+    # Catalog types and every used old membership. The new CIL deliberately
+    # declares the same finite board groups, without Catalog's permissions.
+    # This comparison never learns an expected AV or membership from a new row.
+    refs = {actor: "droidloom_catalog_read" for actor in APPLICATION_QUERY_ACTORS}
+    refs.update({temp: "droidloom_catalog_tmpfs"
+                 for temp in APPLICATION_QUERY_TEMP.values()})
+    if not set(refs.values()) <= final.types:
+        raise ValueError("Application state normal Catalog reference disappeared")
+    for attribute in sorted(final.attributes - initial.attributes):
+        for selected, reference in refs.items():
+            if final.member(attribute, selected) != final.member(attribute, reference):
+                raise ValueError("Application state board membership differs: " +
+                                 repr((attribute, selected)))
+    return expected, initial
+
+
+def _application_query_board():
+    result = {}
+    def add(s, t, cls, names):
+        _merge(result, ("allow", s, t, cls, ""), set(names.split()))
+    for actor in APPLICATION_QUERY_ACTORS:
+        add("droidloom_query_birth", actor, "process", "transition")
+        add("droidloom_query_birth", actor, "process2", "nnp_transition nosuid_transition")
+        add("kernel", actor, "process", "getattr ptrace sigkill sigstop")
+        add(actor, "kernel", "fd", "use")
+        add(actor, "kernel", "process", "sigchld")
+        add(actor, "droidloom_query_io", "fd", "use")
+        add(actor, "droidloom_query_io", "fifo_file", "getattr write")
+        add(actor, "null_device", "chr_file", "getattr read")
+        add(actor, actor, "process", "fork sigchld getcap")
+        add(actor, actor, "dir", "getattr search")
+        add(actor, actor, "file", "getattr open read")
+        add(actor, actor, "lnk_file", "getattr read")
+        for target in ("proc", "device", "p4_linux_query_mount_t",
+                       "droidloom_query_tmpfs_t", *ORIGINAL_DIRS):
+            add(actor, target, "dir", "getattr search")
+        for target in ("proc", "rootfs", "system_file", "apex_mnt_dir"):
+            add(actor, target, "lnk_file", "getattr read")
+        for target in ("droidloom_query_tmpfs_t", "labeledfs"):
+            add(actor, target, "filesystem", "getattr")
+        for target in ("system_file", "system_lib_file", "system_linker_exec"):
+            add(actor, target, "file", "getattr open read map execute")
+        add(actor, "droidloom_provider_exec", "file", "getattr open read map execute entrypoint")
+        for target in ("droidloom_input_bridge_jar", "linkerconfig_file",
+                       "properties_serial", "default_prop", "exported_default_prop",
+                       "servicemanager_prop", "dalvik_prop", "apk_data_file"):
+            add(actor, target, "file", "getattr open read map")
+        add(actor, "apex_info_file", "file", "getattr open read")
+        add(actor, "properties_device", "dir", "getattr search")
+        add(actor, "binder_device", "chr_file", "getattr open read write map ioctl")
+        add(actor, "servicemanager", "binder", "call transfer")
+        add("servicemanager", actor, "binder", "transfer")
+        add(actor, "system_server", "binder", "call transfer")
+        add("system_server", actor, "binder", "call transfer")
+        add(actor, "package_service", "service_manager", "find")
+        add("droidloom_metadata_observer", actor, "process", "getattr")
+        add("droidloom_metadata_observer", actor, "dir", "getattr search open read")
+        add("droidloom_metadata_observer", actor, "file", "getattr open read")
+        add("droidloom_metadata_observer", actor, "lnk_file", "getattr read")
+        temp = APPLICATION_QUERY_TEMP[actor]
+        add(temp, "tmpfs", "filesystem", "associate")
+        for cls in ("file", "memfd_file"):
+            add(actor, temp, cls, "create getattr open read write map")
+    add(APPOPS_QUERY, "appops_service", "service_manager", "find")
+    add(ACCOUNT_QUERY, "account_service", "service_manager", "find")
+    # This is the actual secret input pipe, independently retired by query_io.
+    # AppOps receives guest null and does not receive this read permission.
+    add(ACCOUNT_QUERY, "droidloom_query_io", "fifo_file", "getattr read")
+    return result
+
+
+def _application_query_shape(text, membership, initial):
+    roles = set(re.findall(r"^\(roletype ([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\)$",
+                           text, re.MULTILINE))
+    for selected in APPLICATION_QUERY_NEW:
+        wanted = {("object_r", selected)}
+        if selected in APPLICATION_QUERY_ACTORS:
+            wanted.add(("r", selected))
+        if {(r, t) for r, t in roles if t == selected} != wanted:
+            raise ValueError("Application state acquired an unreviewed role: " + selected)
+    sets = ConcreteSets(membership)
+    from verify_native_original_projection import atoms
+    tags = {"genfscon", "filecon", "portcon", "nodecon", "netifcon", "fsuse",
+            "pirqcon", "iomemcon", "ioportcon", "pcidevicecon", "devicetreecon", "sidcontext"}
+    for form in forms(text):
+        op, names = form[0], atoms(form)
+        indirect = any(sets.members(n) & APPLICATION_QUERY_NEW
+                       for n in names & membership.attributes)
+        if op in ("booleanif", "tunableif"):
+            raise ValueError("Conditional application state authority is unmodeled")
+        if op in tags | {"typepermissive", "typebounds", "typealias", "typealiasactual"}:
+            if names & APPLICATION_QUERY_NEW or indirect:
+                raise ValueError("Application state acquired an alias, context or unconfined role")
+        if op in ("constrain", "mlsconstrain", "validatetrans", "mlsvalidatetrans"):
+            unknown = names & (membership.attributes - initial.attributes)
+            if names & APPLICATION_QUERY_NEW or any(
+                    sets.members(n) & APPLICATION_QUERY_NEW for n in unknown):
+                raise ValueError("Application state introduced a constraint exception")
+    return roles
+
+
+def verify_application_state_queries(library, binary, exported, here, android_inputs):
+    """Verify the two fixed normal PM-bound Account/AppOps readers."""
+    from verify_native_tcgets2_audit import verify_reviewed_original_authority
+    from verify_native_calendar_counts import _classes_after_normal_inputs
+    source = application_state_source_contract(here)
+    text = exported.read_text()
+    members = Membership(text)
+    # This is the existing normal TCGETS2/native-grant proof, not the raw export
+    # projection. It preserves all five original commitments unchanged.
+    original_proof = verify_reviewed_original_authority(text)
+    original, original_pins = _original_inputs(here, android_inputs)
+    expected_members, initial = _application_query_membership(original, members)
+    classes = _classes_after_normal_inputs(original, text)
+    roles = _application_query_shape(text, members, initial)
+    expected = _raw(original, expected_members, classes, APPLICATION_QUERY_NEW)
+    inherited_rows = _table_rows(expected)
+    for key, rights in _application_query_board().items():
+        _merge(expected, key, rights)
+    _add_aliases(expected, here, APPLICATION_QUERY_ACTORS)
+    _add_fixed_device_views(expected, here, APPLICATION_QUERY_ACTORS)
+    actual = _raw(text, members, classes, APPLICATION_QUERY_NEW)
+    _compare(actual, expected, "application state raw/audit/extended authority")
+    transitions = _transition_rows(text, members, APPLICATION_QUERY_NEW)
+    wanted = _transition_rows(original, expected_members, APPLICATION_QUERY_NEW)
+    for actor, temp in APPLICATION_QUERY_TEMP.items():
+        for cls in ("file", "memfd_file"):
+            wanted.add(("typetransition", actor, "tmpfs", canonical([cls, temp])))
+    if transitions != wanted:
+        raise ValueError("Application state complete transition closure differs")
+    process_roles = {}
+    for role, target in roles:
+        if role != "object_r":
+            process_roles[target] = "r" if ("r", target) in roles else role
+    process_roles.update({t: "r" for t in APPLICATION_QUERY_ACTORS})
+    policy = ContextPolicy(library, binary)
+    def context(target, level):
+        return _context(process_roles.get(target, "object_r"), target, level)
+    vectors = []
+    def check(s, t, cls, sl, tl, rights, exact):
+        vocabulary = classes[cls]
+        _, bits = policy.permissions(cls, vocabulary)
+        desired = sum(bits[x] for x in rights)
+        actual_bits = policy.context_av(context(s, sl), context(t, tl), cls, vocabulary)
+        if actual_bits & ~desired or (exact and actual_bits != desired):
+            raise ValueError("Application state effective MLS boundary differs: " +
+                             repr((s, t, cls, sl, tl, actual_bits, desired, exact)))
+        vectors.append([s, t, cls, sl, tl, actual_bits])
+    allowed = {(s, t, cls): rights for (op, s, t, cls, kind), rights in expected.items()
+               if op == "allow"}
+    for sl in LEVELS:
+        for tl in LEVELS:
+            for (s, t, cls), rights in sorted(allowed.items()):
+                check(s, t, cls, sl, tl, rights, sl == tl == "s0")
+            for actor in APPLICATION_QUERY_ACTORS:
+                for cls in sorted(classes):
+                    if (actor, actor, cls) not in allowed:
+                        check(actor, actor, cls, sl, tl, set(), True)
+                for cls in ("capability", "capability2", "cap_userns", "cap2_userns"):
+                    check(actor, actor, cls, sl, tl, set(), True)
+                for target in ("app_data_file", "privapp_data_file", "system_app_data_file",
+                               "appdomain_tmpfs"):
+                    rights = sorted(set(classes["file"]) - {"getattr", "audit_access"})
+                    got = policy.context_av(context(actor, sl), context(target, tl), "file", rights)
+                    if got:
+                        raise ValueError("Application state acquired private or provider body access")
+                    vectors.append([actor, target, "private-file-complement", sl, tl, got])
+    return {
+        "schema": "droidloom.application-state-query-policy-proof.v1",
+        "source": source, "original_android_inputs": original_pins,
+        "original_authority_projection": original_proof,
+        "new_types": sorted(APPLICATION_QUERY_NEW),
+        "expected_inheritance": "nine pinned original inputs plus independent literal board table",
+        "candidate_new_role_rows_used_as_expected": False,
+        "original_inherited_raw_and_extended_vectors": len(inherited_rows),
+        "original_inherited_raw_and_extended_sha256": hashlib.sha256(
+            json.dumps(inherited_rows, separators=(",", ":")).encode()).hexdigest(),
+        "nonzero_raw_and_extended_vectors": len(actual),
+        "raw_and_extended_sha256": hashlib.sha256(
+            json.dumps(_table_rows(actual), separators=(",", ":")).encode()).hexdigest(),
+        "complete_raw_vectors": len(APPLICATION_QUERY_NEW) * len(members.types) * len(classes) * 2,
+        "transitions": sorted(transitions),
+        "category_pairs": len(LEVELS) ** 2, "effective_vectors_checked": len(vectors),
         "effective_matrix_sha256": hashlib.sha256(
             json.dumps(vectors, separators=(",", ":")).encode()).hexdigest(),
         "guest_capabilities": [], "private_app_data_bodies_allowed": False,

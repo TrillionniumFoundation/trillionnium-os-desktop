@@ -252,3 +252,47 @@ int droidloom_factory_calendar_bootstrap(uint32_t purpose,int parent,int channel
        prctl(PR_SET_SECCOMP,SECCOMP_MODE_FILTER,filter))return -1;
     return 0;
 }
+
+/* Original factory only; no new executable or namespace is entered. The
+   inherited address space is used only after every unrelated FD is closed.
+   In particular there is no standard-I/O, Android-root or application FD. */
+int droidloom_factory_leaf_metadata_bootstrap(int parent,int channel,
+        int client_pidfd,uint64_t deadline,const struct sock_fprog *filter) {
+    static const char context[]="u:r:droidloom_native_leaf_metadata:s0:c0.c1023";
+    if(parent<=1||channel<3||client_pidfd<3||channel==client_pidfd||
+       !filter||!filter->len||!filter->filter||now_ns()>=deadline||
+       getppid()!=parent||getuid()!=0||geteuid()!=0||getgid()!=0||getegid()!=0||
+       prctl(PR_GET_NO_NEW_PRIVS,0,0,0,0)!=0||prctl(PR_GET_SECCOMP,0,0,0,0)!=0||
+       label(LSM_ID_SELINUX,"u:r:kernel:s0")||
+       label(LSM_ID_APPARMOR,"droidloom-instance-factory (enforce)"))
+        return fail(EACCES);
+    int socket=fcntl(channel,F_DUPFD_CLOEXEC,64);
+    int peer=fcntl(client_pidfd,F_DUPFD_CLOEXEC,64);
+    if(socket<0||peer<0)return -1;
+    if(dup3(socket,3,O_CLOEXEC)!=3||dup3(peer,5,O_CLOEXEC)!=5||
+       syscall(SYS_close_range,6U,~0U,0)<0)return -1;
+    for(int fd=0;fd<=4;fd++) {
+        if(fd==3)continue;
+        if(close(fd)&&errno!=EBADF)return -1;
+    }
+    struct sigaction reset;
+    memset(&reset,0,sizeof(reset));reset.sa_handler=SIG_DFL;
+    if(sigemptyset(&reset.sa_mask))return -1;
+    for(int signal=1;signal<NSIG;signal++) {
+        if(signal==SIGKILL||signal==SIGSTOP)continue;
+        if(sigaction(signal,&reset,NULL)&&errno!=EINVAL)return -1;
+    }
+    sigset_t mask;
+    if(sigemptyset(&mask)||sigprocmask(SIG_SETMASK,&mask,NULL)||
+       prctl(PR_SET_PDEATHSIG,SIGKILL)||getppid()!=parent||
+       syscall(SYS_setgroups,0,NULL)||current(LSM_ID_SELINUX,context))return -1;
+    struct __user_cap_header_struct h={.version=_LINUX_CAPABILITY_VERSION_3,.pid=0};
+    struct __user_cap_data_struct caps[2]={{0},{0}};
+    if(label(LSM_ID_SELINUX,context)||
+       label(LSM_ID_APPARMOR,"droidloom-instance-factory (enforce)")||
+       syscall(SYS_capset,&h,caps)||prctl(PR_CAP_AMBIENT,PR_CAP_AMBIENT_CLEAR_ALL,0,0,0)||
+       prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)||prctl(PR_SET_DUMPABLE,0,0,0,0)||
+       prctl(PR_SET_PDEATHSIG,SIGKILL)||getppid()!=parent||now_ns()>=deadline||
+       prctl(PR_SET_SECCOMP,SECCOMP_MODE_FILTER,filter))return -1;
+    return 0;
+}

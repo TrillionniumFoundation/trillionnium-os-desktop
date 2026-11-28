@@ -590,7 +590,7 @@ impl NativeLeafChannel {
     }
 
     fn serve_fixture(&mut self,opcode:u8,observation:&NativeLeafBaselineObservation<'_>,
-        inspector:&crate::control::NativeApplicationInspector,business:bool)->Result<(),String>{
+        inspector:&mut crate::control::NativeApplicationInspector,business:bool)->Result<(),String>{
         use crate::native_leaf_fixture::{self as wire,FixtureAction};
         receive_fixed_opcode(&self.server,opcode).map_err(|e|e.to_string())?;
         if self.checks>=MAX_CHECKS || Instant::now()>=self.deadline {

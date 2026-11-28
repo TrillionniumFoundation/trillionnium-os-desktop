@@ -21,7 +21,8 @@ class LogindStateContract(unittest.TestCase):
         for name in ("native-logind-state-source.json", "native-update-done-source.json",
                      "ubuntu-native-file_contexts",
                      "ubuntu-real-root-file_contexts", "linux-service-file_contexts",
-                     "linux-initial-calibration-file_contexts"):
+                     "linux-initial-calibration-file_contexts",
+                     "linux-production-commit-file_contexts"):
             shutil.copyfile(HERE / name, self.here / name)
 
     def edit(self, fn):

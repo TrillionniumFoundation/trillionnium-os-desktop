@@ -83,13 +83,14 @@ def verify_native_maintenance(library, binary, export, export_binary_policy):
                 n=line[len(prefix):-1]
                 if not n or any(x.isspace() for x in n) or "(" in n:raise ValueError("Nonconcrete maintenance role")
                 c=f"u:{role}:{n}:s0";sources.append(c)
-                for target,allowed in [(maint,{sudo,context("p4_linux_once_return_t")}),(journal,{maint})]:
+                for target,allowed in [(maint,{sudo,context("p4_linux_once_return_t"),context("p4_linux_working_return_t")}),(journal,{maint})]:
                     exact(c,target,"process",["transition","dyntransition"],["transition"] if c in allowed else [])
     transitions=(
       "(typetransition p4_linux_user_session_t p4_linux_sudo_exec_t process p4_linux_sudo_t)",
       "(typetransition p4_linux_sudo_t p4_linux_maintenance_exec_t process p4_linux_maintenance_t)",
       "(typetransition p4_linux_maintenance_t p4_linux_journalctl_exec_t process p4_linux_maintenance_journal_t)",
       "(typetransition p4_linux_once_return_t p4_linux_maintenance_exec_t process p4_linux_maintenance_t)",
+      "(typetransition p4_linux_working_return_t p4_linux_maintenance_exec_t process p4_linux_maintenance_t)",
     )
     missing=[t for t in transitions if t not in lines]
     if missing:raise ValueError("Maintenance binary transitions missing: "+repr(missing))

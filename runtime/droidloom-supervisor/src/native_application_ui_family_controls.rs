@@ -555,6 +555,52 @@ mod tests {
         json!({"matches":[n],"window_context":{"selected_window":{"window_id":7}}})
     }
     #[test]
+    fn zhubajie_common_controls_use_actual_source_roles_and_never_submit_existing_text() {
+        let p=all_plans().unwrap().into_iter().find(|p|p.package=="com.zhubajie.client").unwrap();
+        assert_eq!(p.editor_ids,vec!["com.zhubajie.client:id/et_search"]);
+        assert!(p.editor_hints.is_empty()&&p.opener_labels.is_empty());
+        let input=node(&p,"existing user query");
+        assert_eq!(editor(&tree(&p,vec![input.clone()]),&p).unwrap().unwrap().value,"existing user query");
+        let mut home=node(&p,"");
+        home["editable"]=false.into();
+        home["class"]="android.widget.RelativeLayout".into();
+        home["resource-id"]=p.opener_ids[0].clone().into();
+        assert!(opener(&tree(&p,vec![home.clone()]),&p,&[]).unwrap().is_some());
+        assert!(opener(&tree(&p,vec![home.clone(),home.clone()]),&p,&[]).is_err());
+        assert!(opener(&tree(&p,vec![input.clone(),home.clone()]),&p,&[]).unwrap().is_none());
+        home["clickable"]=false.into();
+        assert!(opener(&tree(&p,vec![home.clone()]),&p,&[]).unwrap().is_none());
+        home["clickable"]=true.into();
+        home["resource-id"]="com.zhubajie.client:id/tv_search".into();
+        home["text"]="搜索".into();
+        assert!(opener(&tree(&p,vec![home]),&p,&[]).unwrap().is_none());
+        let mut old=input;
+        old["resource-id"]="com.zhubajie.client:id/search_src_text".into();
+        old["hint"]="Search".into();
+        assert!(editor(&tree(&p,vec![old]),&p).unwrap().is_none());
+    }
+    #[test]
+    fn bilibili_common_controls_bind_original_editor_and_home_not_game_or_submit() {
+        let p=all_plans().unwrap().into_iter().find(|p|p.package=="tv.danmaku.bili").unwrap();
+        assert_eq!(p.editor_ids,vec!["tv.danmaku.bili:id/search_src_text"]);
+        assert_eq!(p.opener_ids,vec!["tv.danmaku.bili:id/expand_search"]);
+        assert!(p.editor_hints.is_empty()&&p.opener_labels.is_empty());
+        let input=node(&p,"existing query");
+        assert_eq!(editor(&tree(&p,vec![input.clone()]),&p).unwrap().unwrap().value,"existing query");
+        let mut home=node(&p,"");home["editable"]=false.into();
+        home["class"]="com.bilibili.magicasakura.widgets.TintLinearLayout".into();
+        home["resource-id"]=p.opener_ids[0].clone().into();
+        assert!(opener(&tree(&p,vec![home.clone()]),&p,&[]).unwrap().is_some());
+        assert!(opener(&tree(&p,vec![home.clone(),home.clone()]),&p,&[]).is_err());
+        assert!(opener(&tree(&p,vec![input.clone(),home.clone()]),&p,&[]).unwrap().is_none());
+        for id in ["action_search","search_button","search_mag_icon","ll_search_box"]{
+            home["resource-id"]=format!("tv.danmaku.bili:id/{id}").into();
+            assert!(opener(&tree(&p,vec![home.clone()]),&p,&[]).unwrap().is_none());
+        }
+        let mut old=input;old["resource-id"]="tv.danmaku.bili:id/search_bar_input".into();
+        old["hint"]="Search".into();assert!(editor(&tree(&p,vec![old]),&p).unwrap().is_none());
+    }
+    #[test]
     fn family_controls_compiled_roster_is_selected_exact_and_non_transactional() {
         let rows = all_plans().unwrap();
         assert_eq!(rows.len(), 33);

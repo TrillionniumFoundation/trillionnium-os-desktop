@@ -298,9 +298,17 @@ pub(super) struct CurrentBefore {
     held: Held,
 }
 impl CurrentBefore {
-    pub(super) fn capture() -> Result<Self, String> {
+    pub(super) fn capture(locks: &super::source_locks::WorkingSourceLocks) -> Result<Self, String> {
+        let current = locks.capture_current().map_err(|e| e.to_string())?;
         Ok(Self {
-            held: Held::open(Path::new(CURRENT), 2 * 1024 * 1024, Rule::Current)?,
+            held: Held {
+                path: Path::new(CURRENT).into(),
+                file: current.held_file().try_clone().map_err(|e| e.to_string())?,
+                pin: current.file_identity(),
+                raw: current.bytes().to_vec(),
+                parents: Vec::new(),
+                current: Some(current),
+            },
         })
     }
     pub(super) fn guard(&self) -> Result<(), String> {
@@ -312,12 +320,12 @@ impl CurrentBefore {
         release_sha256: &str,
         end: std::time::Instant,
         renamed: &mut bool,
-    ) -> Result<[u64; 9], String> {
+    ) -> Result<crate::native_source_files::WorkingCurrentCas<'_>, String> {
         self.held
             .current
             .as_ref()
             .ok_or("actual CURRENT custody absent")?
-            .replace(after, release_sha256, Some(end), renamed)
+            .replace_working(after, release_sha256, end, renamed)
             .map_err(|e| e.to_string())
     }
     pub(super) fn raw(&self) -> &[u8] {

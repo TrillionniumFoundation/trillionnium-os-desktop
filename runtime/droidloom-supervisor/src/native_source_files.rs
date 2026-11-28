@@ -26,6 +26,12 @@ const LOCK_NAMES: [&CStr; 2] = [
 ];
 const LIMIT: u64 = 2 * 1024 * 1024;
 const FLAGS: i32 = libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK;
+#[path = "../../../packaging/ubuntu/production/native_current_layout.rs"]
+#[allow(dead_code)]
+mod layout;
+#[path = "native_source_files_working.rs"]
+mod working;
+pub(crate) use working::WorkingCurrentCas;
 
 fn deny(s: &str) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, s)
@@ -167,6 +173,100 @@ fn parent_ok(p: &[u64; 6]) -> bool {
         && p[2] & 0o022 == 0
         && (p[3..5] == [0, 0] || p[3..5] == [1000, 1000])
 }
+fn directory_identity(file: &File) -> io::Result<[u64; 9]> {
+    let flags = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETFL) };
+    need(
+        flags >= 0 && flags & libc::O_PATH != 0,
+        "CURRENT directory attributes require the actual retained O_PATH handle",
+    )?;
+    let held = identity(&file.metadata()?)?;
+    need(
+        held[2] & 0o170000 == 0o040000 && named(file.as_raw_fd(), c".")? == held,
+        "fixed dot must resolve to the same held directory and complete metadata",
+    )?;
+    Ok(held)
+}
+#[repr(C)]
+struct XattrArgs {
+    value: u64,
+    size: u32,
+    flags: u32,
+}
+const _: () = assert!(std::mem::size_of::<XattrArgs>() == 16);
+fn directory_acl(file: &File, name: &CStr) -> io::Result<Option<Vec<u8>>> {
+    let before = directory_identity(file)?;
+    let mut bytes = [0_u8; 45];
+    let args = XattrArgs {
+        value: bytes.as_mut_ptr() as u64,
+        size: bytes.len() as u32,
+        flags: 0,
+    };
+    // Selected x86-64 getxattrat. "." resolves relative to the original O_PATH
+    // directory. AT_EMPTY_PATH would take fdget and reject O_PATH; no procfd
+    // magic link and no ordinary directory open/read is substituted.
+    let n = unsafe {
+        libc::syscall(
+            464,
+            file.as_raw_fd(),
+            c".".as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW,
+            name.as_ptr(),
+            &args,
+            std::mem::size_of::<XattrArgs>(),
+        )
+    };
+    if n < 0 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() == Some(libc::ENODATA) {
+            need(
+                directory_identity(file)? == before,
+                "held O_PATH ACL directory changed",
+            )?;
+            return Ok(None);
+        }
+        return Err(error);
+    }
+    need(
+        n as usize <= bytes.len(),
+        "fixed CURRENT ACL result overflow",
+    )?;
+    need(
+        directory_identity(file)? == before,
+        "held O_PATH ACL directory changed",
+    )?;
+    Ok(Some(bytes[..n as usize].to_vec()))
+}
+fn require_working_directory(file: &File) -> io::Result<()> {
+    let before = identity(&file.metadata()?)?;
+    need(
+        before[2..5] == [0o041770, 0, 0],
+        "normal root-owned sticky CURRENT directory required",
+    )?;
+    let access = directory_acl(file, c"system.posix_acl_access")?
+        .ok_or_else(|| deny("normal CURRENT named-user ACL absent"))?;
+    let default_absent = directory_acl(file, c"system.posix_acl_default")?.is_none();
+    need(
+        layout::working_directory(
+            before[2] as u32,
+            before[3] as u32,
+            before[4] as u32,
+            &access,
+            default_absent,
+        ) && identity(&file.metadata()?)? == before,
+        "normal CURRENT ACL/owner/sticky layout changed",
+    )
+}
+fn parent_admitted(file: &File, pin: &[u64; 6], index: usize) -> io::Result<()> {
+    if parent_ok(pin) {
+        return Ok(());
+    }
+    need(
+        index == 4 && pin[2..5] == [0o041770, 0, 0],
+        "native source parent is writable by another owner",
+    )?;
+    require_working_directory(file)
+}
+
 struct Parent {
     file: File,
     pin: [u64; 6],
@@ -197,10 +297,7 @@ impl Parents {
                 0,
             )?;
             let pin: [u64; 6] = identity(&file.metadata()?)?[..6].try_into().unwrap();
-            need(
-                parent_ok(&pin),
-                "native source parent is writable by another owner",
-            )?;
+            parent_admitted(&file, &pin, value.rows.len())?;
             value.rows.push(Parent { file, pin });
         }
         value.guard()?;
@@ -219,8 +316,9 @@ impl Parents {
             "complete native source parent walk required",
         )?;
         for (i, row) in self.rows.iter().enumerate() {
+            parent_admitted(&row.file, &row.pin, i)?;
             need(
-                parent_ok(&row.pin) && identity(&row.file.metadata()?)?[..6] == row.pin,
+                identity(&row.file.metadata()?)?[..6] == row.pin,
                 "held native source parent changed",
             )?;
             let actual = if i == 0 {
@@ -302,7 +400,9 @@ impl NativeCurrent {
         worker(|| user_files(|| self.guard_user()))
     }
     /// Counts the fixed held root/ancestor/file OFDs; it grants no source authority.
-    pub const fn retained_descriptor_bound() -> usize { PARENTS.len() + 2 }
+    pub const fn retained_descriptor_bound() -> usize {
+        PARENTS.len() + 2
+    }
     pub fn bytes(&self) -> &[u8] {
         &self.raw
     }
@@ -566,7 +666,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod descriptor_budget_tests {
     use super::*;
@@ -574,6 +673,8 @@ mod descriptor_budget_tests {
     fn fixed_native_current_and_lock_parent_chain_matches_whole_suite_budget() {
         assert_eq!(NativeCurrent::retained_descriptor_bound(),
             crate::control::physical_qualification_channel::budget::resources::SOURCE_CHAIN_DESCRIPTORS);
-        assert_eq!(LOCK_NAMES.len(),2);
+        assert_eq!(WorkingCurrentCas::additional_descriptor_bound(),
+            crate::control::physical_qualification_channel::budget::resources::SOURCE_CAS_SUCCESSOR_DESCRIPTORS);
+        assert_eq!(LOCK_NAMES.len(), 2);
     }
 }

@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 pub const SYSTEM_SHA256: &str = "dc781249bb4724b7a0777e5077321b84576db46f61abb4b9086b81077bfd0ab4";
 /// Per-cell writable copies originate from this read-only factory device template.
-pub const DEVICE_SOURCE_SHA256: &str = "b5b7ee1522f87c6fafb668d671ff028685db9e8e346564b1edda1f7ef867d5f7";
+pub const DEVICE_SOURCE_SHA256: &str =
+    "b5b7ee1522f87c6fafb668d671ff028685db9e8e346564b1edda1f7ef867d5f7";
 pub const DEVICE_SOURCE_BYTES: u64 = 8 * 1024 * 1024;
 pub const TARGET: &str = "/system/system_ext/lib64";
 pub const FILE: &str = "system_ext_lib64.img";
@@ -83,7 +84,10 @@ pub const READINESS_SOURCES: [&str; 3] = ["/bin", "/etc/init", "/framework"];
 pub const SHUTDOWN_PROPERTY_SOURCE: &str = "/etc/selinux/system_ext_property_contexts";
 
 /// Source path inside the one carrier and whether this mount must be noexec.
-pub fn readiness_mount_source(index: usize, shutdown_property: bool) -> Option<(&'static str, bool)> {
+pub fn readiness_mount_source(
+    index: usize,
+    shutdown_property: bool,
+) -> Option<(&'static str, bool)> {
     if let Some(source) = READINESS_SOURCES.get(index) {
         Some((source, false))
     } else if index == READINESS_TARGETS.len() && shutdown_property {
@@ -105,8 +109,44 @@ pub struct CameraDeclaration {
 }
 impl CameraDeclaration {
     pub fn valid(&self) -> bool {
-        [&self.jar_sha256, &self.init_rc_sha256, &self.provider_sha256,
-         &self.provider_init_rc_sha256].iter().all(|value| sha256(value))
+        [
+            &self.jar_sha256,
+            &self.init_rc_sha256,
+            &self.provider_sha256,
+            &self.provider_init_rc_sha256,
+        ]
+        .iter()
+        .all(|value| sha256(value))
+    }
+}
+
+/// The fixed vendor Audio APEX and its activated service are from one normal
+/// selected vendor image. No caller-selected path, identity or capability exists.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AudioDeclaration {
+    pub apex_bytes: u64,
+    pub apex_sha256: String,
+    pub service_bytes: u64,
+    pub service_sha256: String,
+    pub init_rc_bytes: u64,
+    pub init_rc_sha256: String,
+}
+impl AudioDeclaration {
+    pub fn valid(&self) -> bool {
+        (4096..=32 * 1024 * 1024).contains(&self.apex_bytes)
+            && (64..=16 * 1024 * 1024).contains(&self.service_bytes)
+            && (64..=4096).contains(&self.init_rc_bytes)
+            && [
+                &self.apex_sha256,
+                &self.service_sha256,
+                &self.init_rc_sha256,
+            ]
+            .iter()
+            .all(|value| sha256(value))
+            && self.apex_sha256 != self.service_sha256
+            && self.apex_sha256 != self.init_rc_sha256
+            && self.service_sha256 != self.init_rc_sha256
     }
 }
 
@@ -120,6 +160,8 @@ pub struct FrontendDeclaration {
     pub task_launcher_sha256: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera: Option<CameraDeclaration>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioDeclaration>,
 }
 
 impl FrontendDeclaration {
@@ -133,6 +175,7 @@ impl FrontendDeclaration {
         .iter()
         .all(|value| sha256(value))
             && self.camera.as_ref().is_none_or(CameraDeclaration::valid)
+            && self.audio.as_ref().is_none_or(AudioDeclaration::valid)
     }
 }
 
@@ -229,20 +272,79 @@ mod tests {
     use super::*;
 
     #[test]
+    fn audio_declaration_requires_the_complete_fixed_payload_and_limits() {
+        let good = AudioDeclaration {
+            apex_bytes: 8_000_000,
+            apex_sha256: "a".repeat(64),
+            service_bytes: 1_000_000,
+            service_sha256: "b".repeat(64),
+            init_rc_bytes: 850,
+            init_rc_sha256: "c".repeat(64),
+        };
+        assert!(good.valid());
+        let json = serde_json::to_value(&good).unwrap();
+        for field in [
+            "apex_bytes",
+            "apex_sha256",
+            "service_bytes",
+            "service_sha256",
+            "init_rc_bytes",
+            "init_rc_sha256",
+        ] {
+            let mut missing = json.clone();
+            missing.as_object_mut().unwrap().remove(field);
+            assert!(serde_json::from_value::<AudioDeclaration>(missing).is_err());
+        }
+        for field in ["apex_bytes", "service_bytes", "init_rc_bytes"] {
+            let mut zero = json.clone();
+            zero[field] = serde_json::json!(0);
+            assert!(
+                !serde_json::from_value::<AudioDeclaration>(zero)
+                    .unwrap()
+                    .valid()
+            );
+            let mut huge = json.clone();
+            huge[field] = serde_json::json!(u64::MAX);
+            assert!(
+                !serde_json::from_value::<AudioDeclaration>(huge)
+                    .unwrap()
+                    .valid()
+            );
+        }
+        let mut extra = json;
+        extra["path"] = serde_json::json!("/another/apex");
+        assert!(serde_json::from_value::<AudioDeclaration>(extra).is_err());
+        let mut alias = good;
+        alias.service_sha256 = alias.apex_sha256.clone();
+        assert!(!alias.valid());
+    }
+
+    #[test]
     fn camera_declaration_requires_all_four_closed_digest_roles() {
         let valid = CameraDeclaration {
-            jar_sha256: "1".repeat(64), init_rc_sha256: "2".repeat(64),
-            provider_sha256: "3".repeat(64), provider_init_rc_sha256: "4".repeat(64),
+            jar_sha256: "1".repeat(64),
+            init_rc_sha256: "2".repeat(64),
+            provider_sha256: "3".repeat(64),
+            provider_init_rc_sha256: "4".repeat(64),
         };
         assert!(valid.valid());
         let raw = serde_json::to_value(&valid).unwrap();
-        for role in ["jar_sha256", "init_rc_sha256", "provider_sha256", "provider_init_rc_sha256"] {
+        for role in [
+            "jar_sha256",
+            "init_rc_sha256",
+            "provider_sha256",
+            "provider_init_rc_sha256",
+        ] {
             let mut missing = raw.clone();
             missing.as_object_mut().unwrap().remove(role);
             assert!(serde_json::from_value::<CameraDeclaration>(missing).is_err());
             let mut changed = raw.clone();
             changed[role] = serde_json::json!("z".repeat(64));
-            assert!(!serde_json::from_value::<CameraDeclaration>(changed).unwrap().valid());
+            assert!(
+                !serde_json::from_value::<CameraDeclaration>(changed)
+                    .unwrap()
+                    .valid()
+            );
         }
         let mut extra = raw;
         extra["path"] = serde_json::json!("/unselected");
@@ -265,9 +367,15 @@ mod tests {
         assert_eq!(READINESS_TARGETS.len(), READINESS_SOURCES.len());
         assert_eq!(readiness_mount_source(0, false), Some(("/bin", false)));
         assert_eq!(readiness_mount_source(1, true), Some(("/etc/init", false)));
-        assert_eq!(readiness_mount_source(2, false), Some(("/framework", false)));
+        assert_eq!(
+            readiness_mount_source(2, false),
+            Some(("/framework", false))
+        );
         assert_eq!(readiness_mount_source(3, false), None);
-        assert_eq!(readiness_mount_source(3, true), Some((SHUTDOWN_PROPERTY_SOURCE, true)));
+        assert_eq!(
+            readiness_mount_source(3, true),
+            Some((SHUTDOWN_PROPERTY_SOURCE, true))
+        );
         assert_eq!(readiness_mount_source(4, true), None);
     }
 
@@ -290,6 +398,7 @@ mod tests {
                 input_bridge_init_rc_sha256: "5".repeat(64),
                 task_launcher_sha256: "6".repeat(64),
                 camera: None,
+                audio: None,
             },
             shutdown_property_contexts_sha256: None,
         };

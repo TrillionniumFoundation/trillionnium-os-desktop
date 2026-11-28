@@ -412,6 +412,67 @@ fn fetch_locked_project_blobs(checkout: &Path, project: &PlannedProject, ordinal
     Ok(())
 }
 
+/// Complete a newly fetched project through the same bounded promised-blob
+/// protocol as the resumable materializer. This is not an existing-checkout
+/// repair API: the ordinary caller has just initialized and fetched this
+/// project's exact commit in its own staging directory.
+pub(crate) fn materialize_checkout(
+    checkout: &Path,
+    project: &PlannedProject,
+) -> Result<(), SourceError> {
+    if !is_commit(&project.commit) {
+        return Err(invalid("fresh materialization requires an exact commit"));
+    }
+    let owner = fs::symlink_metadata(checkout)
+        .map_err(|error| io_error("stat fresh project checkout", error))?
+        .uid();
+    real_directory(checkout, owner)?;
+    let git_directory = checkout.join(".git");
+    real_directory(&git_directory, owner)?;
+    // Git metadata is outside the tracked source inventory. Keeping this
+    // create-only journal there gives every fresh project its own record and
+    // cannot make an untracked working-tree file appear clean.
+    let mut progress = Progress::create(
+        &git_directory.join("droidloom-materialize-progress.jsonl"),
+        owner,
+    )?;
+    progress.record("MATERIALIZE_LOCKED_CHECKOUT_BEGIN", json!({
+        "path": project.path,
+        "commit": project.commit,
+        "promisor_batch_bound": PROMISOR_BATCH_SIZE,
+    }))?;
+    exact_origin(checkout, project, &progress)?;
+    sparse_matches(checkout, project, &progress)?;
+    let object_type = git(
+        checkout,
+        &arguments(&["cat-file", "-t", &project.commit]),
+        &progress,
+        false,
+    )?;
+    if object_type != b"commit\n" {
+        return Err(invalid("fresh project's locked object is not a commit"));
+    }
+    fetch_locked_project_blobs(checkout, project, 1, &mut progress)?;
+    progress.record("MATERIALIZE_LOCKED_CHECKOUT_OFFLINE", json!({
+        "path": project.path,
+        "commit": project.commit,
+    }))?;
+    // This command inherits neither HTTPS permission nor lazy fetching. A
+    // missing promised object must fail here instead of creating one giant
+    // implicit request after the bounded batches have completed.
+    git(
+        checkout,
+        &arguments(&["checkout", "--quiet", "--detach", &project.commit]),
+        &progress,
+        false,
+    )?;
+    verify_project(checkout, project, &progress, owner)?;
+    progress.record("MATERIALIZE_LOCKED_CHECKOUT_VERIFIED", json!({
+        "path": project.path,
+        "commit": project.commit,
+    }))
+}
+
 fn resume_project(root: &Path, project: &PlannedProject, ordinal: usize,
                   progress: &mut Progress, owner: u32, recovery: &Path) -> Result<(), SourceError> {
     let checkout = root.join(&project.path);
@@ -787,6 +848,101 @@ mod tests {
             fs::read_to_string(&self.progress).unwrap().lines()
                 .map(|line| serde_json::from_str(line).unwrap()).collect()
         }
+    }
+
+    #[test]
+    fn materialize_checkout_uses_cached_commit_and_offline_checkout() {
+        let fixture = Fixture::cached(false);
+        let project = build_plan(&fixture.lock).unwrap().projects.remove(0);
+        materialize_checkout(&fixture.checkout, &project).unwrap();
+        assert_eq!(fs::read(fixture.checkout.join("marker")).unwrap(), b"locked bytes\n");
+        super::super::verify_materialized_project(&fixture.checkout, &project).unwrap();
+        let path = fixture.checkout.join(".git/droidloom-materialize-progress.jsonl");
+        let records = fs::read_to_string(path).unwrap().lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(records.last().unwrap()["state"], "MATERIALIZE_LOCKED_CHECKOUT_VERIFIED");
+        assert!(records.iter().any(|row| row["state"] == "MATERIALIZE_LOCKED_CHECKOUT_OFFLINE"));
+        assert!(!records.iter().any(|row| row["state"] == "PROJECT_FETCH_LOCKED_BLOB_BATCH"));
+        assert!(records.iter().all(|row| row["build_or_runtime_qualified"] == false));
+    }
+
+    #[test]
+    fn materialize_checkout_rejects_wrong_origin_before_checkout() {
+        let fixture = Fixture::cached(false);
+        let project = build_plan(&fixture.lock).unwrap().projects.remove(0);
+        local_git(&fixture.checkout, &arguments(&[
+            "remote", "set-url", "origin", "https://example.invalid/unrelated",
+        ]));
+        assert!(materialize_checkout(&fixture.checkout, &project).is_err());
+        assert!(!fixture.checkout.join("marker").exists());
+        let records = fs::read_to_string(
+            fixture.checkout.join(".git/droidloom-materialize-progress.jsonl"),
+        ).unwrap();
+        assert!(!records.contains("PROJECT_FETCH_LOCKED_BLOB_BATCH"));
+        assert!(!records.contains("MATERIALIZE_LOCKED_CHECKOUT_OFFLINE"));
+    }
+
+    #[test]
+    fn materialize_checkout_rejects_unprepared_sparse_scope() {
+        let fixture = Fixture::cached(false);
+        let mut project = build_plan(&fixture.lock).unwrap().projects.remove(0);
+        project.sparse_paths = vec!["selected".into()];
+        assert!(materialize_checkout(&fixture.checkout, &project).is_err());
+        assert!(!fixture.checkout.join("marker").exists());
+        let records = fs::read_to_string(
+            fixture.checkout.join(".git/droidloom-materialize-progress.jsonl"),
+        ).unwrap();
+        assert!(!records.contains("PROJECT_FETCH_LOCKED_BLOB_BATCH"));
+        assert!(!records.contains("MATERIALIZE_LOCKED_CHECKOUT_OFFLINE"));
+    }
+
+    #[test]
+    fn materialize_checkout_preserves_create_only_journal_on_repeat() {
+        let fixture = Fixture::cached(false);
+        let project = build_plan(&fixture.lock).unwrap().projects.remove(0);
+        materialize_checkout(&fixture.checkout, &project).unwrap();
+        let path = fixture.checkout.join(".git/droidloom-materialize-progress.jsonl");
+        let original = fs::read(&path).unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        assert!(materialize_checkout(&fixture.checkout, &project).is_err());
+        let after = fs::symlink_metadata(&path).unwrap();
+        assert_eq!(identity(&before), identity(&after));
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert_eq!(fs::read(fixture.checkout.join("marker")).unwrap(), b"locked bytes\n");
+    }
+
+    #[test]
+    fn materialize_checkout_cannot_hide_missing_blobs_in_lazy_fetch() {
+        let fixture = Fixture::cached(false);
+        let origin = fixture.root.join("fixture-origin");
+        fs::write(origin.join("not-cached"), b"must be fetched explicitly\n").unwrap();
+        local_git(&origin, &arguments(&["add", "not-cached"]));
+        local_git(&origin, &arguments(&[
+            "-c", "user.name=Control", "-c", "user.email=git@example.invalid",
+            "commit", "--quiet", "-m", "new uncached blob",
+        ]));
+        local_git(&origin, &arguments(&["config", "uploadpack.allowFilter", "true"]));
+        let commit = String::from_utf8(local_git(
+            &origin, &arguments(&["rev-parse", "HEAD"]),
+        )).unwrap().trim().to_owned();
+        local_git(&fixture.checkout, &arguments(&[
+            "-c", "protocol.file.allow=always", "fetch", "--depth=1", "--filter=blob:none",
+            &format!("file://{}", origin.display()), &commit,
+        ]));
+        let mut project = build_plan(&fixture.lock).unwrap().projects.remove(0);
+        project.commit = commit;
+        // Test-only protocol.https.allow=never forbids actual network access.
+        // The required uncached blob therefore rejects before checkout.
+        assert!(materialize_checkout(&fixture.checkout, &project).is_err());
+        assert!(!fixture.checkout.join("not-cached").exists());
+        assert!(!fixture.checkout.join("marker").exists());
+        let records = fs::read_to_string(
+            fixture.checkout.join(".git/droidloom-materialize-progress.jsonl"),
+        ).unwrap();
+        assert!(records.contains("PROJECT_FETCH_LOCKED_BLOB_BATCH"));
+        assert!(!records.contains("MATERIALIZE_LOCKED_CHECKOUT_OFFLINE"));
+        assert!(!records.contains("MATERIALIZE_LOCKED_CHECKOUT_VERIFIED"));
     }
 
     #[test]

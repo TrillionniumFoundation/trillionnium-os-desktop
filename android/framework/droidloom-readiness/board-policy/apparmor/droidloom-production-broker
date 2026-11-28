@@ -291,4 +291,19 @@ profile droidloom-production-broker flags=(attach_disconnected.path=/.droidloom-
   ptrace (readby) peer=droidloom-production-verify,
   unix (send, receive) type=stream peer=(label=droidloom-production-verify),
   # END fixed production verifier peer
+
+  # BEGIN fixed normal audio source/descriptor lane
+  ptrace (read) peer=droidloom-audio-output,
+  /usr/bin/droidloom-audio-output r,
+  /run/droidloom-frontend/audio.sock rw,
+  /run/droidloom-frontend/android/audio rw,
+  /{vendor,run/droidloom-early-slot/rootfs/vendor,.droidloom-kernel-apparmorfs/vendor}/apex/{,com.android.hardware.audio.droidloom.apex} r,
+  /{apex,run/droidloom-early-slot/rootfs/apex,.droidloom-kernel-apparmorfs/apex}/ r,
+  /{apex,run/droidloom-early-slot/rootfs/apex,.droidloom-kernel-apparmorfs/apex}/com.android.hardware.audio.droidloom{,@1}/ r,
+  /{apex,run/droidloom-early-slot/rootfs/apex,.droidloom-kernel-apparmorfs/apex}/com.android.hardware.audio.droidloom{,@1}/{bin/,bin/hw/,etc/} r,
+  /{apex,run/droidloom-early-slot/rootfs/apex,.droidloom-kernel-apparmorfs/apex}/com.android.hardware.audio.droidloom{,@1}/bin/hw/android.hardware.audio.service-aidl.droidloom r,
+  /{apex,run/droidloom-early-slot/rootfs/apex,.droidloom-kernel-apparmorfs/apex}/com.android.hardware.audio.droidloom{,@1}/etc/droidloom.audio.service.rc r,
+  unix (send, receive) type=seqpacket peer=(label=droidloom-audio-output),
+  unix (send, receive) type=seqpacket peer=(label=unconfined),
+  # END fixed normal audio source/descriptor lane
 }

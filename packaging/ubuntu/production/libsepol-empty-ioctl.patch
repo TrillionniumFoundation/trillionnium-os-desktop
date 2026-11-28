@@ -1,0 +1,46 @@
+--- a/libsepol/cil/src/cil_binary.c
++++ b/libsepol/cil/src/cil_binary.c
+@@ -1785,6 +1785,19 @@
+ 	rc = __cil_permx_bitmap_to_sepol_xperms_list(xperm_kind, datum, &xperms_list);
+ 	if (rc != SEPOL_OK) {
+ 		goto exit;
++	}
++
++	/* An absent ioctl allowx entry leaves the base ioctl allow unfiltered.
++	 * Preserve an explicit empty ALLOWED bitmap as a zero-driver entry:
++	 * the kernel then has xperms, with no permitted driver or function.
++	 * Empty audit/dontaudit and non-ioctl rules retain their old behavior.
++	 */
++	if (xperm_kind == CIL_PERMX_KIND_IOCTL &&
++	    avtab_key->specified == AVTAB_XPERMS_ALLOWED &&
++	    xperms_list->head == NULL) {
++		struct avtab_extended_perms *empty = cil_calloc(1, sizeof(*empty));
++		empty->specified = AVTAB_XPERMS_IOCTLDRIVER;
++		cil_list_append(xperms_list, CIL_NONE, empty);
+ 	}
+ 
+ 	cil_list_for_each(item, xperms_list) {
+--- a/libsepol/src/kernel_to_cil.c
++++ b/libsepol/src/kernel_to_cil.c
+@@ -1792,6 +1792,21 @@
+ 				  flavor, src, tgt, class, perms+1);
+ 		free(perms);
+ 	} else if (key->specified & AVTAB_XPERMS) {
++		/* The explicit empty ioctl allowx has a real zero-driver node.
++		 * Export a legal empty expression, preserving that restriction
++		 * through CIL round trips without inventing an ioctl command.
++		 */
++		if ((0xFFF & key->specified) == AVTAB_XPERMS_ALLOWED &&
++		    datum->xperms->specified == AVTAB_XPERMS_IOCTLDRIVER) {
++			unsigned int i;
++			for (i = 0; i < sizeof(datum->xperms->perms) / sizeof(datum->xperms->perms[0]); i++) {
++				if (datum->xperms->perms[i] != 0)
++					break;
++			}
++			if (i == sizeof(datum->xperms->perms) / sizeof(datum->xperms->perms[0]))
++				return create_str("(allowx %s %s (ioctl %s (not (range 0x0 0xffff))))",
++						  src, tgt, class);
++		}
+ 		perms = xperms_to_str(datum->xperms);
+ 		if (perms == NULL) {
+ 			ERR(NULL, "Failed to generate extended permission string");

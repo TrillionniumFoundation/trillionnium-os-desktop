@@ -280,6 +280,7 @@ mod tests {
                 bytes: 2048,
                 sha256: "e".repeat(64),
             },
+            audio_output: None,
         }
     }
     fn original() -> Value {

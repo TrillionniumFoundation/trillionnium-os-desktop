@@ -17,6 +17,8 @@ use std::{
 
 #[path = "../../../runtime/droidloom-supervisor/src/native_working_contract.rs"]
 pub(super) mod contract;
+#[path = "cold_working_current_evidence.rs"]
+pub(crate) mod current_evidence;
 use contract::{
     CONFIG_SHA, EARLY_CONFIG, EARLY_EXECUTABLE, KERNEL, KERNEL_SHA, MODULE_BYTES, MODULE_REL,
     MODULE_SHA, ROOT_UUID, boot_arguments,

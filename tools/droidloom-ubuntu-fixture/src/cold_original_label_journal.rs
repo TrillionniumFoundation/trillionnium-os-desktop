@@ -23,7 +23,9 @@ pub(crate) use working_writer::{
 mod returned_proof;
 #[path = "cold_working_return_label_writer.rs"]
 mod returned_writer;
-pub(crate) use returned_writer::{WorkingReturnedLabelHistory, WorkingReturnedLabelTransaction, WorkingReturnedLabels};
+pub(crate) use returned_writer::{
+    WorkingReturnedLabelHistory, WorkingReturnedLabelTransaction, WorkingReturnedLabels,
+};
 #[path = "cold_original_label_runtime.rs"]
 mod runtime;
 pub(crate) use returned_proof::WorkingReturnedLabelRestoration;
@@ -45,6 +47,21 @@ use batch::{BATCH_LIMIT, RecordBatch, sync_targets};
 #[cfg(test)]
 #[path = "cold_original_label_directory_tests.rs"]
 mod directory_tests;
+
+#[path = "cold_working_current_labels.rs"]
+pub(super) mod current_labels;
+#[path = "cold_working_current_metadata.rs"]
+pub(super) mod current_metadata;
+pub(crate) use current_labels::{
+    WorkingCurrentLabelDerivation, WorkingCurrentLabelMigration, WorkingCurrentLabelRollback,
+};
+pub(crate) use current_metadata::{WorkingCurrentMetadata, WorkingCurrentMetadataDerivation};
+
+#[path = "cold_working_current_return.rs"]
+mod current_return;
+pub(crate) use current_return::{WorkingCurrentReturnObservation, WorkingCurrentReturned};
+#[path = "cold_working_leaf_directory_return.rs"]
+mod leaf_directory_return;
 
 const LIMIT: u64 = 32 * 1024 * 1024;
 

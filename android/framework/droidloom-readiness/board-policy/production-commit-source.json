@@ -1,5 +1,5 @@
 {
-  "apparmor_compilation": "normal_182_rebuild_required",
+  "apparmor_compilation": "normal_183_rebuild_required",
   "apparmor_profiles": {
     "droidloom-production-commit": {
       "bytes": 4266,
@@ -10,8 +10,8 @@
       "sha256": "bed1337fc1f6d40e106f34f75d93c8ce7cbabf8e8a68390122b5530c97d60d00"
     }
   },
-  "normal_apparmor_profiles": 182,
-  "normal_board_profiles": 17,
+  "normal_apparmor_profiles": 183,
+  "normal_board_profiles": 18,
   "notes": [
     "The private commit role consumes a live Complete; saved records cannot construct that authority.",
     "Kernel SCM_SECURITY carries its captured provider; current working and ordinary LSM order is separately source-bound.",
@@ -39,8 +39,8 @@
   },
   "source_pins": {
     "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-broker": {
-      "bytes": 22138,
-      "sha256": "f574dd2033a602bb36258a767405e280a8f10de450598c1ac8031316000137b4"
+      "bytes": 23380,
+      "sha256": "551d93ffdb9648ab4022757f1c70223417d1d949d539091ecf7b1088ef1dcb74"
     },
     "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-commit": {
       "bytes": 4266,
@@ -51,8 +51,8 @@
       "sha256": "bed1337fc1f6d40e106f34f75d93c8ce7cbabf8e8a68390122b5530c97d60d00"
     },
     "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-ubuntu-journald": {
-      "bytes": 5491,
-      "sha256": "bf98918c2b4af4b5167d508477b2c40804f925a054f74ca4ee9d1e65a2bc382e"
+      "bytes": 5713,
+      "sha256": "8c4aab13c3514df061b6f2c6cd04a249bc43b2006baf0b3ed6d5e4d58e68736d"
     },
     "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification": {
       "bytes": 8428,
@@ -63,8 +63,8 @@
       "sha256": "b57d65339ade865eb6efd4944e25047d53bf5a9720d50a20e57852305c484128"
     },
     "android/framework/droidloom-readiness/board-policy/pack_pocket4_ubuntu_apparmor.py": {
-      "bytes": 4895,
-      "sha256": "a1903925fe94c0122db3ed1e345fb6b911f88c7dfa31d3acba3a882f8d0d6bb4"
+      "bytes": 4920,
+      "sha256": "46c96860aa51f1e3cf0bf67bf4a7c9cdf4c46655536cd5e49ed5d5cdd2c0c450"
     },
     "android/framework/droidloom-readiness/board-policy/ubuntu-production-commit.cil": {
       "bytes": 18356,
@@ -84,7 +84,15 @@
     },
     "packaging/systemd/system/droidloom-working-qualification.service": {
       "bytes": 1170,
-      "sha256": "7722518edaa13638b917184d225bbf7c8be9139c24a08188aee78cd96fb66dc9"
+      "sha256": "d465dd9af0a3f46eb4c46c9068c970d5ee18413ebe55f9192c07b6771c64a542"
+    },
+    "packaging/ubuntu/production/native_current_layout.rs": {
+      "bytes": 4487,
+      "sha256": "a6f010198e2e3708c8be825504008831373dd13dd51cb113b6976c334ab7aad3"
+    },
+    "packaging/ubuntu/production/native_current_qualification.rs": {
+      "bytes": 15460,
+      "sha256": "8bdaaa9330c88f6a03c1061a241ddeed960014a52344871e7bc3ac5ec87759b1"
     },
     "runtime/droidloom-applications/src/main.rs": {
       "bytes": 30219,
@@ -95,8 +103,8 @@
       "sha256": "4e533582a778a7e33ae36719ad730cf2f931de8d0f74043bed16584d31875f93"
     },
     "runtime/droidloom-supervisor/src/control_identity.rs": {
-      "bytes": 78826,
-      "sha256": "efb785cb00ec07bcae0408414cfd312d35a37206452b7907027fa1f951d5b540"
+      "bytes": 78971,
+      "sha256": "7161079646dfaf7049a926669b52064e697d7b1eaec0e585202372512acc522e"
     },
     "runtime/droidloom-supervisor/src/droidloom-early-observer.service": {
       "bytes": 587,
@@ -119,8 +127,12 @@
       "sha256": "f8bf590dfefd0f516f829a99def3950901d9767970c0e31344f7404e57f15ade"
     },
     "runtime/droidloom-supervisor/src/lib.rs": {
-      "bytes": 40834,
-      "sha256": "70602402d16f67c8960d5de0f7d8a12a59dd01d3ca5bca6abe251160497ccd77"
+      "bytes": 40972,
+      "sha256": "c4011a854dc9d2f87801d8227a2652026b18705f35f07fe9903a73986bcdc747"
+    },
+    "runtime/droidloom-supervisor/src/native_feishu_readonly_contract.rs": {
+      "bytes": 6712,
+      "sha256": "83c7093557bab3512e6fbd42cce42872cbad5cd35982ac822ca9ad1bf05638ee"
     },
     "runtime/droidloom-supervisor/src/native_hardware_label.rs": {
       "bytes": 29489,
@@ -130,21 +142,37 @@
       "bytes": 12295,
       "sha256": "57906347e349b6b89e3f5c657c17982ccfada9bf994f270e2eeb428c11b1e8d9"
     },
+    "runtime/droidloom-supervisor/src/native_source_files.rs": {
+      "bytes": 23997,
+      "sha256": "be41b3b2283854747d8e941458cfe714da0b2346e8982da4c77eaa17d71be361"
+    },
+    "runtime/droidloom-supervisor/src/native_source_files_working.rs": {
+      "bytes": 23434,
+      "sha256": "137443094fc80f21db73ebec56488f0ca2bc3ef3bda58c29ba80bbd431ba99d7"
+    },
     "runtime/droidloom-supervisor/src/native_working_contract.rs": {
-      "bytes": 23284,
-      "sha256": "874033cacb571fc1e41289dc8cd03defb0d596075b3718cbd9a691c109f275f4"
+      "bytes": 23686,
+      "sha256": "0003aafe316709275784720882bd524c7543d738bc737760c209b21596291ad7"
+    },
+    "runtime/droidloom-supervisor/src/physical_qualification_budget.rs": {
+      "bytes": 12456,
+      "sha256": "a2c2d72763c315c14c7d6bce6ab3bf59e954f7efd7959e7d3b91b671fbda7290"
     },
     "runtime/droidloom-supervisor/src/physical_qualification_capture.rs": {
       "bytes": 41489,
       "sha256": "cc19c172f516dea43a15480d1587e88e6f7a50464baf8f6c74c978e7f715e8a2"
     },
     "runtime/droidloom-supervisor/src/physical_qualification_channel.rs": {
-      "bytes": 35316,
-      "sha256": "86cce9f071642e7b6402a4438b7c0811ba2bf03b713a67a6246496ab4dc61fd3"
+      "bytes": 36090,
+      "sha256": "13828e047cff5310d51d783683b97af1341ef113918bce7b6be2453b94bade2a"
     },
     "runtime/droidloom-supervisor/src/physical_qualification_owner.rs": {
       "bytes": 48270,
       "sha256": "ba10079c91a9153a8cd6979e1739904f6cbcc3617ee3e3311cde0e336e0c1dfb"
+    },
+    "runtime/droidloom-supervisor/src/physical_qualification_resources.rs": {
+      "bytes": 4833,
+      "sha256": "681e9efaa35259e41e0fc6f656c10847f37540f0fb96456d7f8c83cfac72e3e5"
     },
     "runtime/droidloom-supervisor/src/production_commit.rs": {
       "bytes": 20030,
@@ -174,13 +202,29 @@
       "bytes": 11858,
       "sha256": "4b09da80158464f3d6c1e07304795c02e0d865f9a435f0a87daabc63ec402adc"
     },
+    "runtime/droidloom-supervisor/src/working_preparation_budget.rs": {
+      "bytes": 2948,
+      "sha256": "e778e4170844f6c63c5993cf4b7e5a3d93f6c7e61441eaff00d1046a6c195ff0"
+    },
     "runtime/droidloom-supervisor/src/working_qualification.rs": {
-      "bytes": 22975,
-      "sha256": "1c680e97b64af7182f00bfd9e3f9bd8b0a8f99a273393f61060f03d5de8081e3"
+      "bytes": 23333,
+      "sha256": "e6ec71ad2923b3e95db86e28ebbb966edcb53547a860d91e4ce9e14b8243b857"
     },
     "runtime/droidloom-supervisor/src/working_qualification_child_exec.rs": {
       "bytes": 4052,
       "sha256": "ecbc1ebb6bcef94c611c181fefc0f742a7fd08053a8431a99a988fbcd38d60d1"
+    },
+    "runtime/droidloom-supervisor/src/working_qualification_publication.rs": {
+      "bytes": 19176,
+      "sha256": "c085a125d3a3df79247a4decb56665aa00a87d29cc7ae41bf4b241ce11d9dfca"
+    },
+    "runtime/droidloom-supervisor/src/working_qualification_source.rs": {
+      "bytes": 16209,
+      "sha256": "32e842775660ab42eaee9b97b23b6a0947fd69077c683986ff6109eaffca41dd"
+    },
+    "runtime/droidloom-supervisor/src/working_qualification_source_locks.rs": {
+      "bytes": 3628,
+      "sha256": "8f49d83d0f954178848b482fd97b226b4a6e27e09b9e3cb4ef6e5927c4009a19"
     }
   }
 }

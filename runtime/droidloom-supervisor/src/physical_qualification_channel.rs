@@ -254,6 +254,10 @@ impl QualificationCase {
             budget::NEWS_CASE_SECONDS
         } else if matches!(self, Self::FamilyBeike | Self::FamilyStreetEasy) {
             budget::HOUSING_CASE_SECONDS
+        } else if self == Self::FamilyZhubajie {
+            budget::SERVICES_CASE_SECONDS
+        } else if self == Self::FamilyBilibili {
+            budget::VIDEO_SEARCH_CASE_SECONDS
         } else if matches!(self, Self::FamilyAmazon | Self::FamilyBestBuy
             | Self::FamilyJingdong | Self::FamilyTaobao | Self::FamilyPinduoduo) {
             budget::RETAIL_CASE_SECONDS
@@ -741,7 +745,7 @@ mod tests {
         assert_eq!(total + budget::FAMILY_SECONDS
             + budget::CAMERA_PHOTO_CASE_SECONDS + budget::SETTINGS_PERMISSION_CASE_SECONDS
             + 140 + 120, SUITE_SECONDS);
-        assert_eq!(SUITE_SECONDS, 620_357);
+        assert_eq!(SUITE_SECONDS, 629_237);
         assert_eq!(budget::TRAVEL_CASE_COUNT,11);
         assert_eq!(budget::CTRIP_CASE_COUNT,1);
         assert_eq!(budget::TRAVEL_ADDITIONAL_SECONDS,18_330);
@@ -757,6 +761,12 @@ mod tests {
         assert_eq!(budget::NEWS_CASE_COUNT, 1);
         assert_eq!(budget::NEWS_ADDITIONAL_SECONDS, 10_540);
         assert_eq!(QualificationCase::FamilyToutiao.window_seconds(), 17_700);
+        assert_eq!(budget::VIDEO_SEARCH_CASE_COUNT,1);
+        assert_eq!(budget::VIDEO_SEARCH_ADDITIONAL_SECONDS,3_955);
+        assert_eq!(QualificationCase::FamilyBilibili.window_seconds(),11_115);
+        assert_eq!(budget::SERVICES_CASE_COUNT,1);
+        assert_eq!(budget::SERVICES_ADDITIONAL_SECONDS,4_925);
+        assert_eq!(QualificationCase::FamilyZhubajie.window_seconds(),12_085);
         assert_eq!(budget::HOUSING_CASE_COUNT,2);
         assert_eq!(budget::HOUSING_ADDITIONAL_SECONDS,12_170);
         assert_eq!(QualificationCase::FamilyBeike.window_seconds(),19_330);
@@ -827,6 +837,10 @@ mod tests {
                     17_700
                 } else if matches!(case, QualificationCase::FamilyBeike | QualificationCase::FamilyStreetEasy) {
                     19_330
+                } else if case == QualificationCase::FamilyZhubajie {
+                    12_085
+                } else if case == QualificationCase::FamilyBilibili {
+                    11_115
                 } else {
                     7_160
                 }
@@ -868,7 +882,7 @@ mod tests {
             assert!(lines.contains(line.as_str()), "{line}");
         }
         assert_eq!(NOFILE_LIMIT, 262_144);
-        assert_eq!(SERVICE_SECONDS, 620_537);
+        assert_eq!(SERVICE_SECONDS, 629_417);
         assert!(lines.contains("MemoryMax=2147483648"));
         assert!(lines.contains("MemorySwapMax=0"));
         assert!(lines.contains("CPUQuota=200%"));

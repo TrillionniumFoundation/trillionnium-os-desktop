@@ -28,6 +28,20 @@ pub(super) struct FactoryHelperRetirement {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "phase", deny_unknown_fields)]
 pub(super) enum Message {
+    FactoryLeafDirectoryRequest {
+        begin: crate::native_leaf_directory_metadata::Begin,
+        client_pid: u32,
+    },
+    FactoryLeafDirectoryReply {
+        reply: crate::native_leaf_directory_metadata::ServerFrame,
+    },
+    LeafDirectoryChildReady {
+        nonce: [u8; 16],
+    },
+    LeafDirectoryChildObserved {
+        nonce: [u8; 16],
+        observed_sha256: String,
+    },
     FactoryRequest {
         nonce: [u8; 16],
         query: ApplicationOperation,

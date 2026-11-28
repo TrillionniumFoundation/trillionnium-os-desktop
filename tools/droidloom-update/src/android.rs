@@ -211,6 +211,10 @@ const AUDIO_APEX_PCM_PATCHES: &[(&str, &str)] = &[
         "",
         "android/aosp-patches/0017-droidloom-real-pcm-input.patch",
     ),
+    (
+        "",
+        "android/aosp-patches/0018-droidloom-output-readonly-memory.patch",
+    ),
 ];
 
 const PROJECTION_JOURNAL_SCHEMA: u32 = 2;
@@ -30239,6 +30243,10 @@ java_library {{}}
                 (
                     "",
                     "android/aosp-patches/0017-droidloom-real-pcm-input.patch"
+                ),
+                (
+                    "",
+                    "android/aosp-patches/0018-droidloom-output-readonly-memory.patch"
                 ),
             ],
         );

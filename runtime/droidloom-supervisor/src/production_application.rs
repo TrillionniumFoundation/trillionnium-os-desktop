@@ -171,7 +171,12 @@ pub(crate) use engine_observer::{EngineSample, EngineTarget, observe as observe_
 pub(crate) fn metadata_retirement_failed() -> bool {
     metadata_observer::retirement_failed() || engine_observer::retirement_failed() || apk_reader::retirement_failed()
         || working_payload::retirement_failed() || working_payload_birth::retirement_failed()
+        || leaf_directory_metadata::retirement_failed()
 }
+#[path = "production_leaf_directory_metadata.rs"]
+mod leaf_directory_metadata;
+#[path = "production_leaf_directory_metadata_server.rs"]
+pub(crate) mod leaf_directory_metadata_server;
 #[path = "production_application_engine.rs"]
 mod engine;
 pub(crate) use engine::observe_running_engine;

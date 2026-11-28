@@ -495,7 +495,8 @@ impl RuntimeEngineObservation {
                 && p.host_pid != main.framework.host_pid
                 && p.host_pid != main.zygote.host_pid
                 && p.host_parent_pid == main.zygote.host_pid
-                && p.start_ticks > main.zygote.start_ticks
+                // Birth timestamps are clock ticks, not unique process IDs.
+                && p.start_ticks >= main.zygote.start_ticks
                 && p.pidfd.device > 0
                 && p.pidfd.inode > 0
                 && p.proc.device > 0

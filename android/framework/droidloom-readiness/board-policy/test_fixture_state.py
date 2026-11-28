@@ -119,5 +119,47 @@ class FixedStateBoundaryTests(unittest.TestCase):
         self.assertEqual(table[("allow", "droidloom_metadata_observer", v.QUERY, "process", "")], {"getattr"})
 
 
+class FixtureNormalDeviceViewTests(unittest.TestCase):
+    def test_only_query_source_av_and_ioctl_are_copied(self):
+        from copy import deepcopy
+        table = {
+            ("allow", v.QUERY, "device", "dir", ""): {"getattr", "search"},
+            ("allowx", v.QUERY, "device", "dir", "ioctl"): (1 << 0x5450) | (1 << 0x5451),
+            ("allow", v.TEMP, "device", "chr_file", ""): {"getattr"},
+            ("allow", "other_query", "device", "dir", ""): {"read"},
+            ("allow", v.QUERY, "device", "file", ""): {"read"},
+        }
+        for operation in ("auditallow", "dontaudit"):
+            table[(operation, v.QUERY, "device", "dir", "")] = {"read"}
+        for operation in ("auditallowx", "dontauditx"):
+            table[(operation, v.QUERY, "device", "dir", "ioctl")] = 1 << 0x1234
+        before = deepcopy(table)
+        v._add_fixed_device_views(table, Path(__file__).parent, (v.QUERY,))
+        expected = deepcopy(before)
+        expected[("allow", v.QUERY, "p4_linux_tmpfiles_static_dir_t", "dir", "")] = {"getattr", "search"}
+        expected[("allowx", v.QUERY, "p4_linux_tmpfiles_static_dir_t", "dir", "ioctl")] = (1 << 0x5450) | (1 << 0x5451)
+        self.assertEqual(table, expected)
+        # No source chr_file vector exists for QUERY, and TEMP is not an actor.
+        self.assertFalse(any(key[2] == "p4_linux_tmpfiles_static_node_t" for key in table))
+
+    def test_normal_provider_mapping_and_source_inputs_are_bound(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        import derive_native_tmpfiles_policy as provider
+        here = Path(__file__).parent
+        paths = v.source_inputs(here)
+        for name in ("derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json"):
+            self.assertIn(here / name, paths)
+        for field, value in (("source", "rootfs"), ("target", "different_object"),
+                             ("class", "file")):
+            changed = deepcopy(provider.DEVICE_VIEWS)
+            changed[0][field] = value
+            with self.subTest(field=field), patch.object(provider, "DEVICE_VIEWS", changed):
+                with self.assertRaises(ValueError):
+                    v._add_fixed_device_views({}, here, (v.QUERY,))
+                with self.assertRaises(ValueError):
+                    v.source_contract(here)
+
+
 if __name__ == "__main__":
     unittest.main()

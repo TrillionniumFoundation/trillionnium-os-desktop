@@ -29,8 +29,11 @@ use std::{
     sync::Arc,
 };
 
+#[path = "cold_working_current_layout.rs"]
+mod current_layout;
 #[path = "cold_working_runtime_inputs.rs"]
 mod runtime_inputs;
+use current_layout::CurrentPublicationLayout;
 
 const BASE: &str = "/var/lib/droidloom-qualification";
 #[derive(Deserialize, Serialize)]
@@ -50,7 +53,9 @@ struct Plan {
     feishu_readonly_fixture: Option<FeishuReadonlyFixture>,
 }
 fn validate_plan(plan: &Plan) -> Result<()> {
-    if let Some(fixture) = &plan.feishu_readonly_fixture { fixture.validate()?; }
+    if let Some(fixture) = &plan.feishu_readonly_fixture {
+        fixture.validate()?;
+    }
     ensure(
         plan.schema == "droidloom.working-qualification-material-plan.v1"
             && fs::valid_digest(&plan.first_once_candidate)
@@ -90,6 +95,7 @@ fn same_work(before: &Identity, actual: &Identity) -> bool {
 /// freshly rerun ended-guest verifier stay owned by this one preparation.
 /// Serialized receipts describe these facts but cannot construct this type.
 pub(super) struct WorkingQualificationMaterials {
+    current_layout: RefCell<Option<CurrentPublicationLayout>>,
     returned: PreparedWorkingCopyObservation,
     feishu_readonly_fixture: Option<FeishuReadonlyFixture>,
     public_materials: CurrentPublicMaterials,
@@ -289,6 +295,7 @@ impl WorkingQualificationMaterials {
         }
         guards.push(cold_guard);
         let value = Self {
+            current_layout: RefCell::new(None),
             feishu_readonly_fixture: plan.feishu_readonly_fixture,
             returned,
             public_materials,
@@ -314,6 +321,13 @@ impl WorkingQualificationMaterials {
     }
     pub(super) fn revalidate(&self) -> Result<()> {
         self.returned.guard()?;
+        if let Some(current) = &*self
+            .current_layout
+            .try_borrow()
+            .map_err(|_| "CURRENT normal layout already borrowed")?
+        {
+            current.revalidate()?;
+        }
         let named = fs::Tree::open(&fs::absolute_string(&self.work)?, 0)?;
         let actual = fs::stat(&self.work_fd)?;
         ensure(
@@ -343,6 +357,60 @@ impl WorkingQualificationMaterials {
         self.report.revalidate()?;
         self.intent.revalidate()?;
         self.returned.guard()
+    }
+    pub(super) fn prepare_current_publication(&self) -> Result<()> {
+        self.revalidate()?;
+        ensure(
+            self.current_layout
+                .try_borrow()
+                .map_err(|_| "CURRENT layout already borrowed")?
+                .is_none(),
+            "CURRENT normal preparation may be attempted only once",
+        )?;
+        let current = CurrentPublicationLayout::prepare(
+            &self.returned,
+            &self.sources,
+            &self.candidate,
+            &self.work,
+        )?;
+        *self
+            .current_layout
+            .try_borrow_mut()
+            .map_err(|_| "CURRENT layout already borrowed")? = Some(current);
+        if let Err(error) = self.revalidate() {
+            let restore = self.restore_current_prepared();
+            return Err(format!(
+                "CURRENT post-prepare fence failed: {error}; actual inverse: {restore:?}"
+            )
+            .into());
+        }
+        Ok(())
+    }
+    pub(super) fn current_publication(
+        &self,
+    ) -> Result<crate::cold_working_recovery::contract::current_publication::Publication> {
+        self.revalidate()?;
+        self.current_layout
+            .try_borrow()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .as_ref()
+            .ok_or("CURRENT normal cold preparation has not completed")?
+            .publication()
+    }
+    pub(super) fn restore_current_prepared(&self) -> Result<Option<FilePin>> {
+        self.returned.guard()?;
+        self.sources.revalidate_custody()?;
+        match self
+            .current_layout
+            .try_borrow_mut()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .as_mut()
+        {
+            Some(current) => Ok(Some(
+                current.restore_prepared(&self.returned, &self.sources)?,
+            )),
+            None => Ok(None),
+        }
     }
     pub(super) fn admitted(&self) -> Result<Value> {
         self.revalidate()?;
@@ -422,6 +490,7 @@ impl WorkingQualificationMaterials {
 
 /// Immutable normal materials moved from the still-live cold preparation.
 pub(super) struct WorkingMaterialSources {
+    current_layout: RefCell<CurrentPublicationLayout>,
     public_materials: CurrentPublicMaterials,
     apks: RefCell<PublishedApks>,
     runtime_inputs: runtime_inputs::RuntimeInputs,
@@ -447,12 +516,20 @@ impl WorkingMaterialSources {
             batch.candidate_id() == self.candidate,
             "APK label batch is for another source owner",
         )?;
+        self.current_layout
+            .try_borrow_mut()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .accept_ancestor_labels(batch)?;
         self.apks
             .try_borrow_mut()
             .map_err(|_| "APK publication is already borrowed")?
             .accept_labels(batch)
     }
     pub(super) fn revalidate_label_custody(&self) -> Result<()> {
+        self.current_layout
+            .try_borrow()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .revalidate_custody()?;
         let named = fs::Tree::open(&fs::absolute_string(&self.work)?, 0)?;
         let actual = fs::stat(&self.work_fd)?;
         ensure(
@@ -483,6 +560,10 @@ impl WorkingMaterialSources {
     }
 
     pub(super) fn revalidate(&self) -> Result<()> {
+        self.current_layout
+            .try_borrow()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .revalidate()?;
         let named = fs::Tree::open(&fs::absolute_string(&self.work)?, 0)?;
         let actual = fs::stat(&self.work_fd)?;
         ensure(
@@ -534,6 +615,19 @@ impl WorkingMaterialSources {
         self.revalidate()?;
         Ok(pin)
     }
+    pub(super) fn restore_current_owned(
+        &self,
+        owner: &super::WorkingCurrentColdOwner<'_>,
+    ) -> Result<FilePin> {
+        ensure(
+            owner.work() == self.work,
+            "CURRENT inverse belongs to another live original owner",
+        )?;
+        self.current_layout
+            .try_borrow_mut()
+            .map_err(|_| "CURRENT layout already borrowed")?
+            .restore_owned(owner, &self.sources)
+    }
     pub(super) fn label_sources(&self) -> &Arc<OriginalLabelSources> {
         &self.sources
     }
@@ -549,6 +643,7 @@ impl WorkingQualificationMaterials {
     )> {
         self.revalidate()?;
         let Self {
+            current_layout,
             feishu_readonly_fixture: _,
             returned,
             public_materials,
@@ -571,6 +666,11 @@ impl WorkingQualificationMaterials {
         } = self;
         Ok((
             WorkingMaterialSources {
+                current_layout: RefCell::new(
+                    current_layout
+                        .into_inner()
+                        .ok_or("actual normal CURRENT layout absent")?,
+                ),
                 public_materials,
                 apks,
                 runtime_inputs,

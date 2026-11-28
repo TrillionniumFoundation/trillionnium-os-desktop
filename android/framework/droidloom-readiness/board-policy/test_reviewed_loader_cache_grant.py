@@ -212,5 +212,183 @@ class ExecutorMountDerivedGrantTests(unittest.TestCase):
             audit._split_reviewed_executor_mount_grant(forms, membership)
 
 
+class WorkingExecutorReviewedGrantTests(unittest.TestCase):
+    SOURCE = "p4_linux_service_executor_t"
+    TARGET = "droidloom_public_control_client_exec"
+    RIGHTS = frozenset(("getattr", "open", "read", "execute", "map"))
+
+    def native_fixture(self):
+        declared = [row for row in audit.REVIEWED_NATIVE_GRANTS
+                    if row[:3] == (self.SOURCE, self.TARGET, "file")]
+        self.assertEqual(len(declared), 1)
+        self.assertEqual(set(declared[0][3]), self.RIGHTS)
+        types = {value for source, target, _, _ in audit.REVIEWED_NATIVE_GRANTS
+                 for value in (source, target)}
+        types.update(("unrelated_actor", "unrelated_file"))
+        values = [["type", name] for name in sorted(types)]
+        values.extend(["allow", source, target, [kind, list(rights)]]
+                      for source, target, kind, rights in audit.REVIEWED_NATIVE_GRANTS)
+        values.append(["allowx", *audit.QUOTA_PAIR,
+                       ["ioctl", "dir", [hex(audit.QUOTA_COMMAND)]]])
+        values.append(["allow", "unrelated_actor", "unrelated_file", ["file", ["write"]]])
+        return values
+
+    def subtract(self, values):
+        membership = audit.Membership("\n".join(cil(row) for row in values))
+        restored, proof = audit._subtract_native_grants(values, membership)
+        return restored, proof, membership
+
+    def test_exact_five_bits_restore_zero_without_changing_an_unrelated_grant(self):
+        values = self.native_fixture()
+        before = copy.deepcopy(values)
+        restored, proof, membership = self.subtract(values)
+        self.assertEqual(values, before)
+        self.assertEqual(audit._base_permissions(
+            restored, membership, self.SOURCE, self.TARGET, "file"), set())
+        self.assertEqual(audit._base_permissions(
+            restored, membership, "unrelated_actor", "unrelated_file", "file"), {"write"})
+        pair = [row for row in proof if (row["source"], row["target"], row["class"]) ==
+                (self.SOURCE, self.TARGET, "file")]
+        self.assertEqual({row["permission"] for row in pair}, self.RIGHTS)
+        self.assertTrue(all(not row["baseline_raw_allowed"] and row["final_raw_allowed"]
+                            for row in pair))
+
+    def test_each_missing_source_declared_bit_is_rejected(self):
+        for permission in self.RIGHTS:
+            values = self.native_fixture()
+            row = next(row for row in values
+                       if row[:3] == ["allow", self.SOURCE, self.TARGET])
+            row[3][1].remove(permission)
+            with self.subTest(permission=permission), self.assertRaisesRegex(
+                    ValueError, "Missing reviewed native permission bit"):
+                self.subtract(values)
+
+    def test_attribute_grant_cannot_replace_the_exact_literal(self):
+        values = self.native_fixture()
+        row = next(row for row in values
+                   if row[:3] == ["allow", self.SOURCE, self.TARGET])
+        row[1] = "other_executor_group"
+        values.extend([["typeattribute", "other_executor_group"],
+                       ["typeattributeset", "other_executor_group", [self.SOURCE]]])
+        with self.assertRaisesRegex(ValueError, "Missing concrete reviewed native grant"):
+            self.subtract(values)
+
+    def test_hidden_attribute_or_conditional_regrant_is_rejected(self):
+        extras = (
+            [["typeattribute", "other_executor_group"],
+             ["typeattributeset", "other_executor_group", [self.SOURCE]],
+             ["allow", "other_executor_group", self.TARGET, ["file", ["read"]]]],
+            [["booleanif", "conditional_execution",
+              ["true", ["allow", self.SOURCE, self.TARGET, ["file", ["execute"]]]]]],
+        )
+        for extra in extras:
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "already granted"):
+                self.subtract(self.native_fixture() + extra)
+
+    def test_unreviewed_bits_audit_xperm_and_transition_remain_for_frozen_projection(self):
+        values = self.native_fixture()
+        next(row for row in values
+             if row[:3] == ["allow", self.SOURCE, self.TARGET])[3][1].append("execute_no_trans")
+        extra = [
+            ["dontaudit", self.SOURCE, self.TARGET, ["file", ["write"]]],
+            ["allowx", self.SOURCE, self.TARGET, ["ioctl", "file", ["0x1234"]]],
+            ["typetransition", self.SOURCE, self.TARGET, "process", "unrelated_actor"],
+        ]
+        values.extend(copy.deepcopy(extra))
+        restored, _, membership = self.subtract(values)
+        self.assertEqual(audit._base_permissions(
+            restored, membership, self.SOURCE, self.TARGET, "file"), {"execute_no_trans"})
+        for rule in extra:
+            self.assertIn(rule, restored)
+        self.assertNotEqual(audit._summaries(restored), audit.BASELINE_COMMITMENTS)
+
+
+
+class AudioOriginalGrantTests(unittest.TestCase):
+    SOURCE = "droidloom_broker"
+    TARGET = "hal_audio_default"
+    RIGHTS = frozenset(("getattr", "open", "read"))
+    native_fixture = WorkingExecutorReviewedGrantTests.native_fixture
+    subtract = WorkingExecutorReviewedGrantTests.subtract
+    ROWS = (
+        ("droidloom_broker", "hal_audio_default", "dir", ("getattr", "search")),
+        ("droidloom_broker", "hal_audio_default", "file", ("getattr", "open", "read")),
+        ("droidloom_broker", "hal_audio_default", "lnk_file", ("getattr", "read")),
+        ("droidloom_broker", "vendor_apex_file", "dir", ("getattr", "search")),
+        ("droidloom_broker", "vendor_apex_file", "file", ("getattr", "open", "read")),
+        ("droidloom_broker", "vendor_configs_file", "dir", ("getattr", "search")),
+        ("droidloom_broker", "vendor_configs_file", "file", ("getattr", "open", "read")),
+        ("droidloom_broker", "hal_audio_default_exec", "file", ("getattr", "open", "read")),
+        ("droidloom_broker", "apex_mnt_dir", "dir", ("getattr", "search")),
+        ("droidloom_broker", "apex_mnt_dir", "lnk_file", ("getattr", "read")),
+        ("hal_audio_default", "droidloom_frontend_android_dir", "dir", ("search",)),
+        ("hal_audio_default", "droidloom_broker", "unix_stream_socket", ("connectto",)),
+    )
+
+    def test_audio_source_delta_is_twelve_exact_rows_without_pcm_authority(self):
+        keys = {r[:3] for r in self.ROWS}
+        actual = tuple(r for r in audit.REVIEWED_NATIVE_GRANTS if r[:3] in keys)
+        self.assertEqual(actual, self.ROWS)
+        self.assertEqual(sum(len(r[3]) for r in actual), 26)
+        self.assertNotIn(("droidloom_broker", "hal_audio_default", "memfd_file"),
+                         {r[:3] for r in audit.REVIEWED_NATIVE_GRANTS})
+
+    def test_audio_exact_bits_restore_zero_and_preserve_unrelated_authority(self):
+        values = self.native_fixture()
+        before = copy.deepcopy(values)
+        restored, proof, membership = self.subtract(values)
+        self.assertEqual(values, before)
+        keys = {r[:3] for r in self.ROWS}
+        actual = [r for r in proof if (r["source"], r["target"], r["class"]) in keys]
+        self.assertEqual(len(actual), 26)
+        for source, target, kind, _ in self.ROWS:
+            self.assertEqual(audit._base_permissions(restored, membership, source, target, kind), set())
+        self.assertEqual(audit._base_permissions(restored, membership,
+                         "unrelated_actor", "unrelated_file", "file"), {"write"})
+
+    def test_audio_each_missing_permission_is_rejected(self):
+        for source, target, kind, bits in self.ROWS:
+            for bit in bits:
+                values = self.native_fixture()
+                row = next(r for r in values if r[:3] == ["allow", source, target]
+                           and r[3][0] == kind)
+                row[3][1].remove(bit)
+                with self.subTest(row=(source, target, kind, bit)), self.assertRaisesRegex(
+                        ValueError, "Missing reviewed native permission bit"):
+                    self.subtract(values)
+
+    def test_audio_attribute_and_conditional_regrants_are_rejected(self):
+        for source, target, kind, bits in self.ROWS:
+            extras = (
+                [["typeattribute", "hidden_audio_source"],
+                 ["typeattributeset", "hidden_audio_source", [source]],
+                 ["allow", "hidden_audio_source", target, [kind, [bits[0]]]]],
+                [["booleanif", "hidden_audio_switch",
+                  ["true", ["allow", source, target, [kind, [bits[0]]]]]]],
+            )
+            for extra in extras:
+                with self.subTest(source=source, target=target, kind=kind, extra=extra), self.assertRaisesRegex(
+                        ValueError, "already granted"):
+                    self.subtract(self.native_fixture() + extra)
+
+    def test_audio_unreviewed_pcm_write_audit_ioctl_and_transition_survive(self):
+        values = self.native_fixture()
+        row = next(r for r in values if r[:3] == ["allow", self.SOURCE, self.TARGET]
+                   and r[3][0] == "file")
+        row[3][1].append("write")
+        extras = [
+            ["allow", self.SOURCE, self.TARGET, ["memfd_file", ["read"]]],
+            ["dontaudit", self.SOURCE, self.TARGET, ["file", ["write"]]],
+            ["allowx", self.SOURCE, self.TARGET, ["ioctl", "file", ["0x1234"]]],
+            ["typetransition", self.SOURCE, self.TARGET, "process", "unrelated_actor"],
+        ]
+        restored, _, membership = self.subtract(values + copy.deepcopy(extras))
+        self.assertEqual(audit._base_permissions(restored, membership,
+                         self.SOURCE, self.TARGET, "file"), {"write"})
+        for row in extras:
+            self.assertIn(row, restored)
+        self.assertNotEqual(audit._summaries(restored), audit.BASELINE_COMMITMENTS)
+
+
 if __name__ == "__main__":
     unittest.main()

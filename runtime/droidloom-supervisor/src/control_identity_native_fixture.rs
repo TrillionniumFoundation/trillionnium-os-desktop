@@ -15,6 +15,7 @@ pub(crate) struct NativeFixtureObservation {
     failure: Option<String>,
     original_absence:serde_json::Value,
     data:crate::native_leaf_baseline_data::HeldLeafData,
+    helper:ActualApplicationObservation,
 }
 impl NativeFixtureObservation {
     fn require_live(&self,inspector:&NativeApplicationInspector,baseline:&NativeLeafBaselineObservation<'_>,end:Instant)->Result<(),ControlError> {
@@ -48,13 +49,13 @@ impl NativeFixtureObservation {
     {
         let result:Result<serde_json::Value,ControlError>=(|| {
             self.require_live(inspector,baseline,end)?;
-            self.data.verify().map_err(|e|io_error("fixture actual helper CE/DE guard",e))?;
+            self.data.verify(inspector,baseline.main(),&self.helper,end).map_err(|e|io_error("fixture actual helper CE/DE guard",e))?;
             let request=self.begin.request().continuation(action,end).map_err(ControlError::Invalid)?;
             let (reply,_peer)=inspector.fixture_request(baseline,&request,end)?;
             reply.validate(&request,Some(&self.begin)).map_err(ControlError::Invalid)?;
             self.require_live(inspector,baseline,end)?;
-            let absent=if action==FixtureAction::Retire {Some(baseline.fixture_absent(request.kind().map_err(ControlError::Invalid)?)?)}
-                else {self.data.verify().map_err(|e|io_error("fixture actual helper final CE/DE guard",e))?;None};
+            let absent=if action==FixtureAction::Retire {Some(baseline.fixture_absent(inspector,request.kind().map_err(ControlError::Invalid)?,end)?)}
+                else {self.data.verify(inspector,baseline.main(),&self.helper,end).map_err(|e|io_error("fixture actual helper final CE/DE guard",e))?;None};
             if let Some(state)=reply.state_value().map_err(ControlError::Invalid)? {
                 for (name,actual) in ["ce","de"].into_iter().zip(&self.data.facts().directories[2..]) {
                     if state[name][0]!=actual.device || state[name][1]!=actual.inode || state[name][2]!=actual.mode {
@@ -106,19 +107,27 @@ impl NativeApplicationInspector {
         }
         Ok((serde_json::from_str(&body)?,fd))
     }
-    pub(crate) fn begin_native_fixture_until(&self,baseline:&NativeLeafBaselineObservation<'_>,end:Instant)->Result<NativeFixtureObservation,ControlError> {
+    pub(crate) fn begin_native_fixture_until(&mut self,baseline:&NativeLeafBaselineObservation<'_>,end:Instant)->Result<NativeFixtureObservation,ControlError> {
         baseline.verify_local(self,end)?;
         let route=baseline.owned_fixture_route()?.ok_or_else(||ControlError::Invalid("this actual business scope has no fixed fixture".into()))?;
         let request=NativeFixtureRequest::begin(baseline,route,end).map_err(ControlError::Invalid)?;
         let material=NativeLeafFixtureMaterial::capture_before(request.kind().map_err(ControlError::Invalid)?,baseline.deadline(),end)
             .map_err(|e|io_error("capture fixed normal fixture source",e))?;
-        let original_absence=baseline.fixture_absent(request.kind().map_err(ControlError::Invalid)?)?;
+        let original_absence=baseline.fixture_absent(self,request.kind().map_err(ControlError::Invalid)?,end)?;
         let (begin,peer)=self.fixture_request(baseline,&request,end)?;
         begin.validate(&request,None).map_err(ControlError::Invalid)?;
         material.guard(end).map_err(|e|io_error("fixture source final installation guard",e))?;
         baseline.verify_local(self,end)?;
-        let data=crate::native_leaf_baseline_data::HeldLeafData::capture(baseline.main().facts(),begin.helper())
+        // Reuse the normal inspector's real PM constructor for this exact
+        // source-owned newly installed helper. Its comparison reply cannot
+        // manufacture the opaque token used by subsequent metadata rounds.
+        let helper=self.inspect_observed_until(&begin.helper().package,begin.helper().user,end)?;
+        if helper.facts()!=begin.helper() {
+            return Err(ControlError::Invalid("actual helper PM observation differs from its normal fixture installation".into()));
+        }
+        self.require_observations_local(baseline.main(),&helper,end)?;
+        let data=crate::native_leaf_baseline_data::HeldLeafData::capture(self,baseline.main(),&helper,end)
             .map_err(|e|io_error("capture actual newly installed helper CE/DE",e))?;
-        Ok(NativeFixtureObservation{begin,peer,material,retired:None,failure:None,original_absence,data})
+        Ok(NativeFixtureObservation{begin,peer,material,retired:None,failure:None,original_absence,data,helper})
     }
 }

@@ -25,6 +25,9 @@ mod native_leaf_apk;
 pub(crate) use native_leaf_apk::{
     FinishedNativeLeafApkCustody, NativeLeafApkCopy, NativeLeafApkCustody,
 };
+#[path = "control_identity_native_leaf_metadata.rs"]
+mod native_leaf_metadata;
+pub(crate) use native_leaf_metadata::ActualLeafDirectoryMetadata;
 
 const PROGRAM: &str = "/usr/lib/droidloom/production/current/droidloomd";
 const SO_PEERPIDFD: i32 = 77;

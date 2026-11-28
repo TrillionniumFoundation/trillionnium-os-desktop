@@ -269,7 +269,7 @@ fn advance_parent(
     Ok(())
 }
 
-fn attrs(file: &File) -> Result<BTreeMap<String, String>> {
+pub(super) fn attrs(file: &File) -> Result<BTreeMap<String, String>> {
     let before = fs::stat(file)?;
     let proc = File::open("/proc/self/fd")?;
     ensure(
@@ -462,6 +462,7 @@ fn allowed(path: &Path, candidate: &str) -> bool {
         "/var/lib/droidloom/qualification/original-once-{candidate}/runtime-evidence/owner.lock"
     ) || s
         == "/etc/systemd/user/graphical-session.target.wants/droidloom-production-desktop.service"
+        || s == "/etc/systemd/user/graphical-session.target.wants/droidloom-production-audio.service"
     {
         return true;
     }

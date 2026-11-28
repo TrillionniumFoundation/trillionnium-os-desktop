@@ -15,7 +15,7 @@ from pathlib import PurePosixPath
 from derive_shared_payload_cgroup_policy import Decision, Policy
 from verify_working_qualification import (
     _Index as CommonIndex, _forms, _atoms, _canonical, _hash, _xvalues,
-    _fixed_aliases, FLOW_TAGS, TRANSITION_TAGS, CONTEXT_TAGS,
+    _fixed_aliases, _fixed_device_views, FLOW_TAGS, TRANSITION_TAGS, CONTEXT_TAGS,
 )
 
 COMMIT = "p4_linux_production_commit_t"
@@ -25,9 +25,9 @@ SUBJECTS = frozenset((COMMIT, VERIFY))
 OWNED = frozenset(["p4_linux_production_commit_t","p4_linux_production_verify_t","p4_linux_production_config_t","p4_linux_production_record_dir_t","p4_linux_production_record_t","p4_linux_production_activation_t","p4_linux_production_verify_unit_t"])
 GROUPS = {"p4_production_commit_actors": SUBJECTS}
 MAX_MATRIX_ROWS = 250000
-CONTRACT_SHA256 = '0bd69cc3096661123034cc3bcadb5f9b1d10a41c6aa5d53503c6950f8a6edd92'
+CONTRACT_SHA256 = "175b126e7ce138d7d5d78142d4d982f397ba0521afbd69f409c2c2320cd06387"
 PROFILES = ("droidloom-production-commit", "droidloom-production-verify")
-FILES = tuple(["runtime/droidloom-supervisor/src/production_commit.rs","runtime/droidloom-supervisor/src/production_commit_contract.rs","runtime/droidloom-supervisor/src/production_commit_io.rs","runtime/droidloom-supervisor/src/production_commit_records.rs","runtime/droidloom-supervisor/src/production_commit_source.rs","runtime/droidloom-supervisor/src/production_commit_verify.rs","runtime/droidloom-applications/src/main.rs","runtime/droidloom-applications/src/working_dispatch.rs","runtime/droidloom-supervisor/src/control_identity.rs","runtime/droidloom-supervisor/src/lib.rs","runtime/droidloom-supervisor/src/native_working_contract.rs","runtime/droidloom-supervisor/src/native_once_contract.rs","runtime/droidloom-supervisor/src/physical_qualification_capture.rs","runtime/droidloom-supervisor/src/physical_qualification_channel.rs","runtime/droidloom-supervisor/src/physical_qualification_owner.rs","runtime/droidloom-supervisor/src/production_mac_self_attr.rs","runtime/droidloom-supervisor/src/native_hardware_label.rs","runtime/droidloom-supervisor/src/working_qualification.rs","runtime/droidloom-supervisor/src/working_qualification_child_exec.rs","packaging/systemd/system/droidloom-working-qualification.service","packaging/systemd/system/droidloom-production-verify.service","packaging/systemd/system/droidloom-production-verify-return.service","runtime/droidloom-supervisor/src/droidloom-production.service","runtime/droidloom-supervisor/src/droidloom-early-observer.service","runtime/droidloom-supervisor/src/droidloom-instance-launcher.service","runtime/droidloom-supervisor/src/droidloom-instance-factory.service","runtime/droidloom-supervisor/src/droidloom-manager-label.service","android/framework/droidloom-readiness/board-policy/ubuntu-production-commit.cil","android/framework/droidloom-readiness/board-policy/linux-production-commit-file_contexts","android/framework/droidloom-readiness/board-policy/ubuntu-working-qualification.cil","android/framework/droidloom-readiness/board-policy/pack_pocket4_ubuntu_apparmor.py","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-commit","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-verify","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-broker","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-ubuntu-journald"])
+FILES = tuple(["runtime/droidloom-supervisor/src/production_commit.rs","runtime/droidloom-supervisor/src/production_commit_contract.rs","runtime/droidloom-supervisor/src/production_commit_io.rs","runtime/droidloom-supervisor/src/production_commit_records.rs","runtime/droidloom-supervisor/src/production_commit_source.rs","runtime/droidloom-supervisor/src/production_commit_verify.rs","runtime/droidloom-applications/src/main.rs","runtime/droidloom-applications/src/working_dispatch.rs","runtime/droidloom-supervisor/src/control_identity.rs","runtime/droidloom-supervisor/src/lib.rs","runtime/droidloom-supervisor/src/native_working_contract.rs","runtime/droidloom-supervisor/src/native_once_contract.rs","runtime/droidloom-supervisor/src/physical_qualification_capture.rs","runtime/droidloom-supervisor/src/physical_qualification_channel.rs","runtime/droidloom-supervisor/src/physical_qualification_owner.rs","runtime/droidloom-supervisor/src/production_mac_self_attr.rs","runtime/droidloom-supervisor/src/native_hardware_label.rs","runtime/droidloom-supervisor/src/working_qualification.rs","runtime/droidloom-supervisor/src/working_qualification_child_exec.rs","packaging/systemd/system/droidloom-working-qualification.service","packaging/systemd/system/droidloom-production-verify.service","packaging/systemd/system/droidloom-production-verify-return.service","runtime/droidloom-supervisor/src/droidloom-production.service","runtime/droidloom-supervisor/src/droidloom-early-observer.service","runtime/droidloom-supervisor/src/droidloom-instance-launcher.service","runtime/droidloom-supervisor/src/droidloom-instance-factory.service","runtime/droidloom-supervisor/src/droidloom-manager-label.service","android/framework/droidloom-readiness/board-policy/ubuntu-production-commit.cil","android/framework/droidloom-readiness/board-policy/linux-production-commit-file_contexts","android/framework/droidloom-readiness/board-policy/ubuntu-working-qualification.cil","android/framework/droidloom-readiness/board-policy/pack_pocket4_ubuntu_apparmor.py","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-commit","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-verify","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-production-broker","android/framework/droidloom-readiness/board-policy/apparmor/droidloom-ubuntu-journald","packaging/ubuntu/production/native_current_layout.rs","packaging/ubuntu/production/native_current_qualification.rs","runtime/droidloom-supervisor/src/native_source_files.rs","runtime/droidloom-supervisor/src/native_source_files_working.rs","runtime/droidloom-supervisor/src/working_qualification_publication.rs","runtime/droidloom-supervisor/src/working_qualification_source.rs","runtime/droidloom-supervisor/src/working_qualification_source_locks.rs","runtime/droidloom-supervisor/src/physical_qualification_resources.rs","runtime/droidloom-supervisor/src/physical_qualification_budget.rs","runtime/droidloom-supervisor/src/working_preparation_budget.rs","runtime/droidloom-supervisor/src/native_feishu_readonly_contract.rs"])
 FILE_CONTEXTS = tuple(["/etc/droidloom/production-commit\\.json -- u:object_r:p4_linux_production_config_t:s0","/etc/droidloom/production-grub-prefix\\.cfg -- u:object_r:p4_linux_production_config_t:s0","/boot/grub/custom\\.cfg -- u:object_r:p4_linux_production_config_t:s0","/boot/droidloom/production/[0-9a-f]{64}/initrd\\.img -- u:object_r:p4_linux_production_config_t:s0","/usr/lib/systemd/system/droidloom-production-verify(-return)?\\.service -- u:object_r:p4_linux_production_verify_unit_t:s0","/usr/share/droidloom/production/droidloom-production-verify(-return)?\\.service -- u:object_r:p4_linux_production_verify_unit_t:s0","/var/lib/droidloom/qualification/production-commit-[0-9a-f]{64} -d u:object_r:p4_linux_production_record_dir_t:s0","/var/lib/droidloom/qualification/production-commit-[0-9a-f]{64}/(PLAN|SUMMARY|MAIN|COMMIT|TRIAL|REQUEST)\\.json -- u:object_r:p4_linux_production_record_t:s0","/var/lib/droidloom/qualification/production-commit-[0-9a-f]{64}/STDERR\\.log -- u:object_r:p4_linux_production_record_t:s0","/var/lib/droidloom/qualification/production-commit-[0-9a-f]{64}/ACTIVE\\.json -- u:object_r:p4_linux_production_activation_t:s0"])
 RECIPROCAL_BLOCKS = {
   "droidloom-working-qualification": "  # BEGIN fixed production Complete handoff (closed by verify_production_commit.py)\n  /etc/droidloom/production-commit.json r,\n  change_profile /usr/bin/droidloom-applications -> droidloom-production-commit,\n  ptrace (read, readby) peer=droidloom-production-commit,\n  unix (send, receive) type=seqpacket peer=(label=droidloom-production-commit),\n  signal (send, receive) peer=droidloom-production-commit,\n  /var/lib/droidloom-qualification/physical-[0-9a-f]*/{applications.stdout,applications.stderr,MAIN-BINDING.json} rw,\n  # END fixed production Complete handoff\n",
@@ -260,10 +260,10 @@ def _validate_membership(index):
             raise ValueError("Production role binding differs: " + name)
 
 
-def _expectation(index, aliases):
+def _expectation(index, aliases, device_views=()):
     matrix, transitions, contexts = _project(_forms(FIXED_ACL), index, expected=True)
     expanded = defaultdict(set, {k: set(v) for k, v in matrix.items()})
-    for row in aliases:
+    for row in [*aliases, *device_views]:
         for subject in SUBJECTS:
             values = matrix.get(("allow", subject, row["source"], row["class"]), ())
             expanded[("allow", subject, row["target"], row["class"])].update(values)
@@ -286,8 +286,8 @@ def _contract(here):
     value = json.loads(raw)
     if (value.get("schema") != "droidloom.production-commit-policy-source.v1"
             or value.get("runtime_qualified") is not False
-            or value.get("normal_apparmor_profiles") != 182
-            or value.get("normal_board_profiles") != 17
+            or value.get("normal_apparmor_profiles") != 183
+            or value.get("normal_board_profiles") != 18
             or set(value.get("source_pins", ())) != set(FILES)
             or set(value.get("apparmor_profiles", ())) != set(PROFILES)):
         raise ValueError("Production causal source or profile roster differs")
@@ -340,6 +340,7 @@ def verify_sources(here):
             raise ValueError("Production complete AppArmor profile differs: " + name)
     for name in RECIPROCAL_BLOCKS:
         _reciprocal(name, (here / "apparmor" / name).read_text())
+    _fixed_device_views(here)
     return checked
 
 
@@ -349,7 +350,7 @@ def verify(library, binary, exported, here):
     index = _Index(forms)
     _validate_membership(index)
     aliases = _fixed_aliases(here)
-    expected = _expectation(index, aliases)
+    expected = _expectation(index, aliases, _fixed_device_views(here))
     actual = _project(forms, index)
     _compare(actual, expected)
     policy = Policy(library, binary)
@@ -406,7 +407,7 @@ def verify(library, binary, exported, here):
     rows = [[*key, sorted(value)] for key, value in sorted(actual[0].items())]
     return {"schema": "droidloom.production-commit-policy-readback.v1",
             "concrete_types": 7, "fixed_actors": 2, "named_output_transitions": 8,
-            "normal_apparmor_profiles": 182, "normal_aliases": len(aliases),
+            "normal_apparmor_profiles": 183, "normal_aliases": len(aliases),
             "raw_authority_rows": len(rows), "raw_authority_sha256": _hash(rows),
             "transitions": len(actual[1]), "context_bindings": len(actual[2]),
             "constrained_vectors": len(checks), "constrained_sha256": _hash(checks),

@@ -89,6 +89,7 @@ profile droidloom-working-application flags=(attach_disconnected.path=/.droidloo
   unix (connect, send, receive) type=seqpacket peer=(label=droidloom-working-qualification),
   unix (connect, send, receive) type=seqpacket peer=(label=droidloom-working-privateprep),
   unix (connect, send, receive) type=seqpacket peer=(label=droidloom-working-application),
+  unix (send, receive) type=seqpacket peer=(label=droidloom-instance-factory),
   unix (create, getattr, getopt, setopt, shutdown) type=dgram,
   unix (connect, send, receive) type=dgram peer=(label=droidloom-working-privateprep),
   unix (connect, send, receive) type=dgram peer=(label=droidloom-working-application),

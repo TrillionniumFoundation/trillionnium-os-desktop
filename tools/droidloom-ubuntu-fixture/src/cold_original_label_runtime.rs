@@ -185,6 +185,7 @@ pub(super) enum EvolutionKind {
     WorkingReturnedBacking,
     WorkingReturnedSelection,
     WorkingReturnedGrubEnvironment,
+    WorkingReturnedLeafDirectory,
 }
 /// Private data, never mutation authority. The full restore adapter obtains
 /// these exact observations from the real retirement and completed rename
@@ -228,6 +229,10 @@ impl ExactEvolution {
                 "/etc/droidloom/production/selected.json",
             ]
             .contains(&path.to_str().unwrap_or("")),
+            EvolutionKind::WorkingReturnedLeafDirectory => {
+                crate::cold_working_recovery::current_evidence::leaf_publication::DIRECTORIES
+                    .contains(&path.to_str().unwrap_or(""))
+            }
         };
         ensure(
             allowed
@@ -261,6 +266,19 @@ impl ExactEvolution {
             32 * 1024 * 1024,
         )?)?;
         match self.kind {
+            EvolutionKind::WorkingReturnedLeafDirectory => {
+                ensure(
+                    FileType::from_raw_mode(current.identity.mode) == FileType::Directory,
+                    "source-publication evolution requires its exact original directory",
+                )?;
+                super::leaf_directory_return::validate_record(
+                    &self.evidence,
+                    original,
+                    applied,
+                    current,
+                    retirement,
+                )?;
+            }
             EvolutionKind::WorkingBacking | EvolutionKind::GrubEnvironment => {
                 ensure(
                     self.evidence.path == retirement.path

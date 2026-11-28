@@ -60,11 +60,14 @@ pub struct NativeLeafBaselineObservation<'a> {
     apk: std::cell::RefCell<apk::ApkState>,
 }
 impl<'a> NativeLeafBaselineObservation<'a> {
-    pub(crate) fn fixture_absent(&self,kind:crate::native_leaf_fixture_material::NativeLeafFixtureKind)
+    pub(crate) fn fixture_absent(&self, inspector: &NativeApplicationInspector,
+        kind:crate::native_leaf_fixture_material::NativeLeafFixtureKind, until: Instant)
         ->Result<serde_json::Value,ControlError>
     {
-        before(self.deadline)?;
-        self.data.fixture_absent(kind).map_err(|e|ControlError::Invalid(format!("actual fixed helper data absence: {e}")))
+        let end = until.min(self.deadline);
+        before(end)?;
+        self.data.fixture_absent(inspector, self.main, self.application, kind, end)
+            .map_err(|e|ControlError::Invalid(format!("actual fixed helper data absence: {e}")))
     }
     /// Consume the caller's existing actual PM and Main observations. This
     /// captures fixed target metadata and issues no additional PM/Main RPC.
@@ -84,10 +87,10 @@ impl<'a> NativeLeafBaselineObservation<'a> {
         let programs = NormalHostPrograms::capture(main, deadline).map_err(|e| {
             ControlError::Invalid(format!("native leaf normal program custody: {e}"))
         })?;
-        let data = HeldLeafData::capture(main.facts(), application.facts())
+        let data = HeldLeafData::capture(inspector, main, application, deadline)
             .map_err(|e| ControlError::Invalid(format!("native leaf actual data metadata: {e}")))?;
         inspector.require_observations_local(main, application, deadline)?;
-        data.verify()
+        data.verify(inspector, main, application, deadline)
             .map_err(|e| ControlError::Invalid(format!("native leaf data bookend: {e}")))?;
         let working_source =
             crate::working_qualification::WorkingSourceWitness::retained_for_main(main)
@@ -272,9 +275,10 @@ impl<'a> NativeLeafBaselineObservation<'a> {
         Ok(())
     }
 
-    /// G is local custody, not a new full Main/PM observation: all held/named
-    /// proc, PIDFD, namespaces, mappings and target directories are checked, as
-    /// are the normal peer and the two original opaque tokens. No RPC is sent.
+    /// G keeps the original Main/PM observations. Local proc, PIDFD, namespace,
+    /// mapping and parent-directory custody surround one bounded metadata-only
+    /// helper round for the held/named CE/DE pair. No new Main/PM query is sent,
+    /// and the helper borrows this same absolute end.
     pub fn verify_local(
         &self,
         inspector: &NativeApplicationInspector,
@@ -298,7 +302,7 @@ impl<'a> NativeLeafBaselineObservation<'a> {
             .verify(end)
             .map_err(|e| ControlError::Invalid(e.to_string()))?;
         self.data
-            .verify()
+            .verify(inspector, self.main, self.application, end)
             .map_err(|e| ControlError::Invalid(e.to_string()))?;
         inspector.require_observations_local(self.main, self.application, end)?;
         before(end)

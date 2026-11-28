@@ -160,5 +160,126 @@ class NativeMountEntry(unittest.TestCase):
         self.assertEqual(unit["sha256"], "4f3830dc0bc712375190fd80e175eafcd2f1c4b381fdd7c1563b5aa475285319")
 
 
+class NativeBootCommandlineReaders(unittest.TestCase):
+    """Keep boot observation expectations aligned with existing role factories."""
+    def source_roles(self):
+        import re
+        working = (HERE / "ubuntu-working-qualification.cil").read_text()
+        production = (HERE / "ubuntu-production-commit.cil").read_text()
+        match = re.findall(
+            r"\(typeattributeset p4_production_commit_actors \(([^()]*)\)\)",
+            production)
+        self.assertEqual(len(match), 1)
+        production_roles = set(match[0].split())
+        working_roles = set(re.findall(
+            r"\(call p4_working_base \(([^()\s]+)\)\)", working))
+        self.assertEqual(len(working_roles), 4)
+        self.assertEqual(len(production_roles), 2)
+        self.assertIn("(allow p4_production_commit_actors proc_cmdline (file (getattr open read)))",
+                      production)
+        self.assertIn("(allow subject proc_cmdline (file (getattr open read)))", working)
+        self.assertIn("(typeattributeset p4_native_boot_commandline_readers (p4_working_actors))",
+                      working)
+        return working_roles | production_roles
+
+    def observations(self, actors):
+        import compile_shared_kernel_policy as startup
+        lines = {
+            f'(genfscon cgroup2 "{path}" (u object_r {target} ((s0) (s0))))'
+            for path, target in (
+                ("/init.scope", "p4_linux_cgroup_init_scope_t"),
+                ("/init.scope/", "p4_linux_cgroup_init_scope_t"),
+                ("/init.scope/cgroup.procs", "p4_linux_cgroup_init_tasks_t"),
+                ("/init.scope/cgroup.threads", "p4_linux_cgroup_init_tasks_t"),
+            )
+        }
+        checks = []
+        result = startup.verify_native_boot_observations(
+            lines, lambda *row: checks.append(row),
+            lambda name: f"u:object_r:{name}:s0",
+            sorted(("system_r", actor) for actor in actors))
+        return result, checks
+
+    def test_existing_working_and_production_source_grants_have_exact_boot_read_expectations(self):
+        actors = self.source_roles()
+        result, checks = self.observations(actors)
+        existing = {"init_t", "p4_linux_module_loader_t", "p4_linux_generator_t",
+                    "p4_linux_setup_t", "p4_linux_udev_t", "p4_linux_remount_t",
+                    "p4_linux_once_return_t"}
+        self.assertEqual(set(result["commandline_readers"]), existing | actors)
+        actual = {(s, tuple(permissions), expected)
+                  for s, target, cls, permissions, expected in checks
+                  if target == "u:object_r:proc_cmdline:s0" and cls == "file"}
+        self.assertEqual(actual,
+            {(f"u:system_r:{actor}:s0", (permission,), True)
+             for actor in actors for permission in ("open", "read")})
+        self.assertFalse(result["runtime_qualified"])
+
+    def test_other_native_roles_stay_denied_and_added_readers_gain_no_cgroup_mutation(self):
+        readers = self.source_roles()
+        unrelated = {"p4_linux_service_executor_t", "p4_linux_user_session_t",
+                     "droidloom_public_control_client"}
+        _, checks = self.observations(readers | unrelated)
+        for subject, target, cls, permissions, expected in checks:
+            actor = subject.split(":")[2]
+            if target == "u:object_r:proc_cmdline:s0":
+                self.assertEqual(expected, actor in readers)
+                self.assertIn(permissions, (["open"], ["read"]))
+            if (actor in readers and target in {
+                    "u:object_r:p4_linux_cgroup_init_scope_t:s0",
+                    "u:object_r:p4_linux_cgroup_root_t:s0",
+                    "u:object_r:p4_linux_cgroup_init_tasks_t:s0"}):
+                self.assertFalse(expected)
+
+class NativeTimezoneLinkReaders(unittest.TestCase):
+    """The loader-link allowance does not grant fixed helpers timezone access."""
+    def closed_source_roles(self):
+        import verify_native_apk as apk
+        import verify_production_commit as production
+        import verify_working_qualification as working
+        groups = (
+            ("r", apk.SUBJECTS, "p4_native_apk_children",
+             apk.FIXED_ACL, "linux-native-apk.cil"),
+            ("system_r", production.SUBJECTS, "p4_production_commit_actors",
+             production.FIXED_ACL, "ubuntu-production-commit.cil"),
+            ("system_r", {working.BIRTH}, working.BIRTH,
+             working.PAYLOAD_BIRTH_ACL, "ubuntu-working-qualification.cil"),
+            ("system_r", {apk.AUDIO}, apk.AUDIO,
+             apk.AUDIO_FIXED_ACL, "linux-native-audio.cil"),
+        )
+        roles = set()
+        for role, actors, group, expected_acl, source in groups:
+            grant = f"(allow {group} p4_linux_usrmerge_link_t (lnk_file (getattr read)))"
+            self.assertIn(grant, expected_acl)
+            self.assertIn(grant, (HERE / source).read_text())
+            self.assertNotIn(f"(allow {group} p4_linux_timezone_link_t ", expected_acl)
+            roles.update((role, actor) for actor in actors)
+        self.assertEqual(len(roles), 6)
+        return roles
+
+    def test_fixed_loader_link_consumers_do_not_inherit_timezone_reads(self):
+        import compile_shared_kernel_policy as startup
+        for role, actor in self.closed_source_roles():
+            for prior_read_bit in (False, True):
+                with self.subTest(role=role, actor=actor, prior_read_bit=prior_read_bit):
+                    self.assertFalse(startup.native_timezone_link_read_expected(
+                        role, actor, prior_read_bit))
+
+    def test_other_public_link_readers_keep_their_independent_read_bits(self):
+        import compile_shared_kernel_policy as startup
+        readers = {
+            ("r", "kernel"), ("r", "droidloom_broker"),
+            ("system_r", "init_t"), ("system_r", "p4_linux_user_session_t"),
+            ("system_r", "p4_linux_working_qualification_t"),
+            ("system_r", "p4_linux_working_return_t"),
+        }
+        self.assertFalse(readers & self.closed_source_roles())
+        for role, actor in readers:
+            for prior_read_bit in (False, True):
+                with self.subTest(role=role, actor=actor, prior_read_bit=prior_read_bit):
+                    self.assertEqual(startup.native_timezone_link_read_expected(
+                        role, actor, prior_read_bit), prior_read_bit)
+
+
 if __name__ == "__main__":
     unittest.main()
