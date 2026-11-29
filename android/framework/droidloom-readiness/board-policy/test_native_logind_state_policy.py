@@ -178,5 +178,80 @@ class LogindStateContract(unittest.TestCase):
 
 
 
+class LogindSuccessorComposition(unittest.TestCase):
+    @staticmethod
+    def inputs():
+        from derive_native_logind_state_policy import ROLE, LEVELS
+        from derive_native_netplan_policy import ALIASES as NETPLAN
+        from derive_native_sysusers_policy import ALIASES as SYSUSERS
+        from test_observed_client_policy import ObservedClientSuccessorTests
+        observed, classes, _, initial, _ = ObservedClientSuccessorTests.inputs(ROLE)
+        objects = sorted({row[0] for row in initial} |
+                         {row[key] for row in NETPLAN + SYSUSERS for key in ("source", "target")})
+        old = {tuple(row[:3]): row[3] for row in initial}
+        before = [[target, kind, level, old.get((target, kind, level), 0)]
+                  for target in objects for kind in ("file", "dir") for level in LEVELS]
+        matrix = {tuple(row[:3]): row[3] for row in before}
+        following = dict(matrix)
+        for row in NETPLAN + SYSUSERS:
+            for level in LEVELS:
+                following[(row["target"], row["class"], level)] = (
+                    matrix[(row["source"], row["class"], level)] |
+                    matrix[(row["target"], row["class"], level)])
+        original = list(observed["transition_forms"])
+        netplan_transition = "(typetransition netplan_actor netplan_source process netplan_result)"
+        next_transitions = sorted(set(original) | {netplan_transition})
+        expected = {"classes": classes, "executor_vectors": before,
+                    "transition_forms": original, "transitions": []}
+        netplan = {"classes": classes, "aliases": NETPLAN, "transitions": [netplan_transition],
+                   "normal_native_consumers": {"init_t": {}, ROLE: {
+                       "actor": ROLE, "effective_vectors": [[*key, value]
+                                                            for key, value in following.items()]}}}
+        sysusers = {"classes": classes, "aliases": SYSUSERS,
+                    "transition_forms": next_transitions, "transitions": [],
+                    "samples": [["system_r", ROLE, row["source"], row["target"], row["class"],
+                                 [following[(row["source"], row["class"], level)] for level in LEVELS],
+                                 following[(row["target"], row["class"], LEVELS[0])]]
+                                for row in SYSUSERS]}
+        observed["transition_forms"] = next_transitions
+        return expected, netplan, sysusers, observed
+
+    def test_parallel_final_aliases_preserve_the_complete_prior_chain(self):
+        import copy
+        from derive_native_logind_state_policy import compose_successors
+        args = self.inputs()
+        before = copy.deepcopy(args)
+        result = compose_successors(*args)
+        self.assertEqual(result["proof"]["shared_final_preimage"], ["sysusers", "observed-client"])
+        self.assertEqual(result["transition_forms"],
+                         set(args[2]["transition_forms"]) | set(args[3]["transitions"]))
+        self.assertEqual(len(result["executor_vectors"]), len(args[0]["executor_vectors"]))
+        self.assertEqual(args, before)
+
+    def test_unrelated_prior_matrix_change_is_still_rejected(self):
+        from derive_native_logind_state_policy import ROLE, compose_successors
+        args = self.inputs()
+        next(row for row in args[1]["normal_native_consumers"][ROLE]["effective_vectors"]
+             if row[:2] == ["unrelated", "file"])[3] ^= 2
+        with self.assertRaisesRegex(ValueError, "unexplained executor vector"):
+            compose_successors(*args)
+
+    def test_parallel_derivations_must_share_the_actual_transition_preimage(self):
+        from derive_native_logind_state_policy import compose_successors
+        for selected in (2, 3):
+            args = self.inputs()
+            args[selected]["transition_forms"].append("(typetransition foreign object process escaped)")
+            with self.assertRaisesRegex(ValueError, "transition preimage"):
+                compose_successors(*args)
+
+    def test_both_sysusers_and_observed_actor_closures_remain_required(self):
+        from derive_native_logind_state_policy import compose_successors
+        for selected in (2, 3):
+            args = self.inputs()
+            args[selected]["samples"].pop()
+            with self.assertRaisesRegex(ValueError, "closure is incomplete"):
+                compose_successors(*args)
+
+
 if __name__ == "__main__":
     unittest.main()

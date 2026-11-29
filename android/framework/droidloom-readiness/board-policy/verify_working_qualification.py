@@ -1485,8 +1485,8 @@ SOURCE_PINS = {
         "sha256": "f55df8787c44ccfb79243949696ec6ca37c4c3b6afb50546c2da2d3659989e6a"
     },
     "compile_shared_kernel_policy.py": {
-        "bytes": 141251,
-        "sha256": "a87a421dffede9593d753cb48cd46417d41782137f3d8e220e92a1fc70d8e939"
+        "bytes": 141441,
+        "sha256": "229d74d985ee4731d8af10b8c61f0991b76ee7a135f60f7156cf4ef062333f93"
     },
     "cp3a-kernel-handle-inputs.json": {
         "bytes": 2082,

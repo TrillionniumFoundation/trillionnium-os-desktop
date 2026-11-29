@@ -225,7 +225,7 @@ def _relabel_constraints(policy, lines):
     return sorted(proof, key=lambda row: row["class"])
 
 
-def verify(library, binary, exported, here, expected, export):
+def verify(library, binary, exported, here, expected, export, *, observed_client=None):
     contract(here)
     policy = ContextPolicy(library, binary)
     lines = export(policy, binary, exported)
@@ -250,10 +250,22 @@ def verify(library, binary, exported, here, expected, export):
             actual = original_xperms([exported], [ROLE], target, class_names=(row["class"],))[row["class"]]
             if actual != expected["setup_xperms"][row["source"]]:
                 raise ValueError("Sysusers changed original ioctl filters")
+    wanted_transitions = set(expected["transition_forms"]) | set(expected["transitions"])
+    setup_vectors = expected["setup_vectors"]
+    observed = None
+    if observed_client is not None:
+        from derive_observed_client_policy import (
+            compose_actor_successor, compose_transition_successor)
+        wanted_transitions = (compose_transition_successor(
+            observed_client, expected["classes"], expected["transition_forms"]) |
+            set(expected["transitions"]))
+        observed = compose_actor_successor(
+            observed_client, expected["classes"], ROLE, setup_vectors)
+        setup_vectors = observed["effective_vectors"]
     current = {line for line in lines if line.startswith(TRANSITIONS)}
-    if current != set(expected["transition_forms"]) | set(expected["transitions"]):
+    if current != wanted_transitions:
         raise ValueError("Existing sysusers lock acquired an unrelated transition")
-    for target, cls, level, wanted in expected["setup_vectors"]:
+    for target, cls, level, wanted in setup_vectors:
         actual = policy.context_av(_context("system_r", ROLE, level),
                                    _context("object_r", target), cls, expected["classes"][cls])
         if actual != wanted:
@@ -294,7 +306,8 @@ def verify(library, binary, exported, here, expected, export):
         "setup_mcs_source_target_samples": len(expected["setup_mcs_vectors"]),
         "all_ranges_constraint_target_checks": expected["constraint_target_checks"],
         "relabel_constraints": expected["relabel_constraint_proof"],
-        "complete_setup_vectors": len(expected["setup_vectors"]),
+        "complete_setup_vectors": len(setup_vectors),
+        "observed_client_successor": observed["proof"] if observed is not None else None,
         "extra_permissions": [[*key, sorted(names)] for key, names in sorted(EXTRA.items())],
         "startup_write_vectors": startup_writes,
         "file_contexts": verify_file_contexts(here, exported.parent),

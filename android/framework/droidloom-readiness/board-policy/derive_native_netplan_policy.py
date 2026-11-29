@@ -393,15 +393,21 @@ def _preserve_actor(policy, lines, exported, classes, output, actor):
             "relabel_constraints": _relabel_constraints(policy, lines)}
 
 
-def _verify_actor(policy, lines, exported, classes, expected, actor):
+def _verify_actor(policy, lines, exported, classes, expected, actor, observed_client=None):
     if actor not in FIXED_OLD_ACTORS or expected["actor"] != actor:
         raise ValueError("Netplan changed the fixed original actor")
     if sorted(line for line in lines if line.startswith(CONSTRAINTS)) != expected["constraint_forms"]:
         raise ValueError("Netplan changed a complete existing MLS/relabel constraint")
     if _relabel_constraints(policy, lines) != expected["relabel_constraints"]:
         raise ValueError("Netplan changed the reachable relabel target predicates")
+    effective_vectors, raw_vectors = expected["effective_vectors"], expected["raw_vectors"]
+    if observed_client is not None:
+        from derive_observed_client_policy import compose_actor_successor
+        composed = compose_actor_successor(observed_client, classes, actor,
+                                            effective_vectors, raw_rows=raw_vectors)
+        effective_vectors, raw_vectors = composed["effective_vectors"], composed["raw_vectors"]
     actual_raw = _actor_raw(policy, lines, classes, actor)
-    if actual_raw != expected["raw_vectors"]:
+    if actual_raw != raw_vectors:
         raise ValueError("Netplan changed the fixed old actor complete raw TE boundary")
     raw_map = {(target, cls): set(names) for target, cls, names in actual_raw}
     additional = [[row["target"], row["class"],
@@ -416,7 +422,7 @@ def _verify_actor(policy, lines, exported, classes, expected, actor):
     if sorted(declared) != expected["declared_extra_permissions"]:
         raise ValueError("Netplan changed the declared fixed entry extras")
     checks = []
-    for target, cls, level, wanted in expected["effective_vectors"]:
+    for target, cls, level, wanted in effective_vectors:
         actual = policy.context_av(_context("system_r", actor, level),
             _context("object_r", target), cls, classes[cls])
         if actual != wanted:
@@ -481,7 +487,7 @@ def fixed_transitions():
     }
 
 
-def verify(library, binary, exported, here, expected, export):
+def verify(library, binary, exported, here, expected, export, *, observed_client=None):
     value = contract(here)
     private = private_contract(here)
     if expected["private_contract_sha256"] != hashlib.sha256((here / "native-netplan-private-source.json").read_bytes()).hexdigest():
@@ -492,14 +498,14 @@ def verify(library, binary, exported, here, expected, export):
     classes = expected["classes"]
     checks = verify_preserved_aliases(policy, exported, ALIASES, expected)
     manager_checks = _verify_actor(policy, lines, exported, classes,
-                                   expected["normal_network_manager"], NM_ROLE)
+                                   expected["normal_network_manager"], NM_ROLE, observed_client)
     checks.extend(manager_checks)
     if set(expected["normal_native_consumers"]) != {"init_t", EXECUTOR}:
         raise ValueError("Netplan fixed native consumer set changed")
     native_consumer_checks = {}
     for actor in ("init_t", EXECUTOR):
         native_consumer_checks[actor] = _verify_actor(policy, lines, exported, classes,
-            expected["normal_native_consumers"][actor], actor)
+            expected["normal_native_consumers"][actor], actor, observed_client)
         checks.extend(native_consumer_checks[actor])
     objects = sorted(set(re.findall(r"\(roletype object_r (\w+)\)", text)))
     actors = _roles(lines)
@@ -610,6 +616,9 @@ def verify(library, binary, exported, here, expected, export):
                 "declared_extra_permissions": expected["normal_native_consumers"][actor]["declared_extra_permissions"],
                 "additional_raw_permissions": expected["normal_native_consumers"][actor]["additional_raw_permissions"],
             } for actor in ("init_t", EXECUTOR)},
+        "observed_client_successor_sha256": (hashlib.sha256(json.dumps(
+            observed_client, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            if observed_client is not None else None),
         "whole_object_vector_checks": len(checks),
         "concrete_actors": len(actors), "concrete_objects": len(objects),
         "socket_classes": len(socket_classes), "elf_inputs": len(value["elf_paths"]),

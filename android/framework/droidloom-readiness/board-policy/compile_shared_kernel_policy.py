@@ -2018,11 +2018,13 @@ def main():
                                             here, timesync_contract, export_binary_policy)
         logind_access = verify_logind_state(library, linked, work / "logind-state-after.cil",
                                             here, logind_contract, export_binary_policy,
-                                            successors=(netplan_contract, sysusers_contract))
+                                            successors=(netplan_contract, sysusers_contract, observed_client_contract))
         netplan_access = verify_netplan(library, linked, work / "netplan-after.cil",
-                                       here, netplan_contract, export_binary_policy)
+                                       here, netplan_contract, export_binary_policy,
+                                       observed_client=observed_client_contract)
         sysusers_access = verify_sysusers(library, linked, work / "sysusers-after.cil",
-                                         here, sysusers_contract, export_binary_policy)
+                                         here, sysusers_contract, export_binary_policy,
+                                         observed_client=observed_client_contract)
         remount_access = verify_remount(library, linked, work / "remount-after.cil",
                                        here, remount_contract, export_binary_policy)
         journal_catalog_access = verify_journal_catalog(library, linked, work / "journal-catalog-after.cil",

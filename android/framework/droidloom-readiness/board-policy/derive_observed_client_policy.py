@@ -204,6 +204,137 @@ def _constraints(forms, index):
     return sorted(result)
 
 
+PRESERVED_NATIVE_ACTORS = frozenset((
+    "init_t", "p4_linux_service_executor_t",
+    "p4_linux_network_manager_t", "p4_linux_setup_t",
+))
+GLOBAL_TRANSITION_TAGS = frozenset((
+    "typetransition", "typechange", "typemember", "roletransition",
+))
+
+
+def _successor_contract(expected, classes):
+    """Require the one independent, source-owned client alias derivation."""
+    if (expected["aliases"] != ALIASES or expected["classes"] != classes or
+            expected["isolated_roles"] != [] or expected["mcs_aliases"] != [] or
+            expected["raw_te_samples"] != [] or expected["mcs_effective_samples"] != [] or
+            expected["extra_permissions"] != [[BROKER, TARGET, "file", sorted(READ)]]):
+        raise ValueError("Observed-client successor source/class/extra layout differs")
+    entries = {row.replace(SOURCE, TARGET) for row in SOURCE_ENTRIES}
+    if (len(expected["transitions"]) != len(entries) or
+            set(expected["transitions"]) != entries):
+        raise ValueError("Observed-client successor automatic entries differ")
+    return entries
+
+
+def compose_transition_successor(expected, classes, before):
+    """Use the independently held pre-link table, never final-binary entries."""
+    entries = _successor_contract(expected, classes)
+    rows = expected["transition_forms"]
+    if (len(rows) != len(set(rows)) or set(rows) != set(before) or
+            any(not isinstance(row, str) or
+                not row.startswith(tuple("(" + tag + " " for tag in GLOBAL_TRANSITION_TAGS))
+                for row in rows)):
+        raise ValueError("Observed-client successor complete transition preimage differs")
+    return set(before) | entries
+
+
+def compose_actor_successor(expected, classes, actor, rows, *, raw_rows=None):
+    """Compose file/dir views of four fixed existing native consumers.
+
+    The original complete matrix remains authoritative for every other object.
+    The two new rows come only from this alias's independent pre-link samples.
+    The broker's new read edge is never inherited by these native consumers.
+    """
+    from derive_native_uevent_policy import LEVELS
+
+    _successor_contract(expected, classes)
+    if actor not in PRESERVED_NATIVE_ACTORS:
+        raise ValueError("Observed-client successor needs a fixed original native actor")
+    matrix = {}
+    for target, kind, level, mask in rows:
+        key = (target, kind, level)
+        if (key in matrix or not isinstance(target, str) or not target or
+                kind not in ("file", "dir") or level not in LEVELS or
+                type(mask) is not int or not 0 <= mask <= 0xffffffff):
+            raise ValueError("Observed-client successor actor matrix is malformed")
+        matrix[key] = mask
+    objects = {key[0] for key in matrix}
+    if (not {SOURCE, TARGET} <= objects or
+            set(matrix) != {(target, kind, level) for target in objects
+                            for kind in ("file", "dir") for level in LEVELS}):
+        raise ValueError("Observed-client successor actor matrix is incomplete")
+    result = dict(matrix)
+    seen = set()
+    for role, candidate, old, new, kind, values, mask in expected["samples"]:
+        if candidate != actor:
+            continue
+        if (role != "system_r" or old != SOURCE or new != TARGET or
+                kind not in ("file", "dir") or kind in seen or
+                values != [matrix[(SOURCE, kind, level)] for level in LEVELS] or
+                any(type(value) is not int for value in values) or len(set(values)) != 1 or type(mask) is not int or mask != values[0] or
+                any(matrix[(TARGET, kind, level)] & ~mask for level in LEVELS)):
+            raise ValueError("Observed-client successor native pre-link sample differs")
+        seen.add(kind)
+        for level in LEVELS:
+            result[(TARGET, kind, level)] = mask
+    if seen != {"file", "dir"}:
+        raise ValueError("Observed-client successor native actor closure is incomplete")
+    composed = [[target, kind, level, result[(target, kind, level)]]
+                for target, kind, level, _ in rows]
+    raw_composed = None
+    if raw_rows is not None:
+        raw = {}
+        for target, kind, names in raw_rows:
+            key = (target, kind)
+            if (key in raw or target not in objects or kind not in ("file", "dir") or
+                    not isinstance(names, list) or names != sorted(set(names)) or
+                    not set(names) <= set(classes[kind])):
+                raise ValueError("Observed-client successor raw actor matrix is malformed")
+            raw[key] = set(names)
+        if set(raw) != {(target, kind) for target in objects for kind in ("file", "dir")}:
+            raise ValueError("Observed-client successor raw actor matrix is incomplete")
+
+        def authority(values):
+            result = {}
+            for operation, source, target, kind, names in values:
+                key = (operation, source, target, kind)
+                if (key in result or operation not in FLOW or kind not in classes or
+                        not isinstance(source, str) or not isinstance(target, str) or
+                        not isinstance(names, list) or not names or
+                        names != sorted(set(names))):
+                    raise ValueError("Observed-client successor complete raw table is malformed")
+                if operation.endswith("x"):
+                    if any(type(value) is not int or not 0 <= value <= 65535 for value in names):
+                        raise ValueError("Observed-client successor ioctl table is malformed")
+                elif not set(names) <= set(classes[kind]):
+                    raise ValueError("Observed-client successor raw table has unknown permissions")
+                result[key] = frozenset(names)
+            return result
+
+        original = authority(expected["complete_preimage"])
+        alias = authority(expected["complete_alias"])
+        if alias != _expected(original):
+            raise ValueError("Observed-client successor complete raw derivation differs")
+        for kind in ("file", "dir"):
+            old = set(original.get(("allow", actor, SOURCE, kind), ()))
+            new = set(alias.get(("allow", actor, TARGET, kind), ()))
+            if raw[(SOURCE, kind)] != old or new != old or not raw[(TARGET, kind)] <= new:
+                raise ValueError("Observed-client successor native raw preimage differs")
+            raw[(TARGET, kind)] = new
+        raw_composed = [[target, kind, sorted(raw[(target, kind)])]
+                        for target, kind, _ in raw_rows]
+    return {"effective_vectors": composed, "raw_vectors": raw_composed,
+            "proof": {"schema": "droidloom.observed-client-native-successor.v1",
+                      "actor": actor, "derivation_sha256": _digest(expected),
+                      "complete_effective_matrix_sha256": _digest(composed),
+                      "complete_raw_matrix_sha256": _digest(raw_composed),
+                      "changed_effective_vectors": [
+                          [*key, matrix[key], result[key]] for key in sorted(matrix)
+                          if matrix[key] != result[key]],
+                      "additional_native_permissions": []}}
+
+
 def derive(library, baseline, exported, here, output, export):
     sources = contract(here)
     expected = derive_preserved_aliases(library, baseline, exported, ALIASES, output, export,
@@ -223,7 +354,11 @@ def derive(library, baseline, exported, here, output, export):
     constraints = _constraints(forms, index)
     with output.open("a") as file:
         file.write("\n".join(_emit(wanted)) + "\n")
-    expected.update({"source_contract": sources, "complete_preimage": _rows(before),
+    expected.update({"source_contract": sources,
+        "transition_forms": sorted(line for line in exported.read_text().splitlines()
+                                   if line.startswith(tuple("(" + tag + " "
+                                       for tag in GLOBAL_TRANSITION_TAGS))),
+        "complete_preimage": _rows(before),
         "complete_alias": _rows(wanted), "all_constraints": constraints,
         "derived_sha256": hashlib.sha256(output.read_bytes()).hexdigest()})
     return expected

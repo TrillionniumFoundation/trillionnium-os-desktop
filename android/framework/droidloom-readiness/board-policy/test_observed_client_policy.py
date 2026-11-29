@@ -126,5 +126,127 @@ class ObservedClientTests(unittest.TestCase):
                     v.contract(here)
 
 
+class ObservedClientSuccessorTests(unittest.TestCase):
+    @staticmethod
+    def inputs(actor="p4_linux_service_executor_t"):
+        classes = {"file": ["getattr", "open", "read", "execute", "map", "write"],
+                   "dir": ["getattr", "search", "write"]}
+        from derive_native_uevent_policy import LEVELS
+        objects = (v.SOURCE, v.TARGET, "unrelated")
+        rows = [[target, kind, level,
+                 (7 if kind == "file" else 3) if target == v.SOURCE else
+                 (1 if kind == "file" else 0) if target == "unrelated" else 0]
+                for target in objects for kind in ("file", "dir") for level in LEVELS]
+        raw = [[target, kind,
+                (["getattr", "open", "read"] if kind == "file" else ["getattr", "search"])
+                if target == v.SOURCE else
+                ["getattr"] if (target, kind) == ("unrelated", "file") else []]
+               for target in objects for kind in ("file", "dir")]
+        old = {("allow", actor, v.SOURCE, "file"): frozenset(("getattr", "open", "read")),
+               ("allow", actor, v.SOURCE, "dir"): frozenset(("getattr", "search"))}
+        expected = {"aliases": [dict(row) for row in v.ALIASES], "classes": classes,
+                    "isolated_roles": [], "mcs_aliases": [], "raw_te_samples": [],
+                    "mcs_effective_samples": [],
+                    "extra_permissions": [[v.BROKER, v.TARGET, "file", sorted(v.READ)]],
+                    "transitions": sorted(row.replace(v.SOURCE, v.TARGET) for row in v.SOURCE_ENTRIES),
+                    "transition_forms": sorted(v.SOURCE_ENTRIES),
+                    "complete_preimage": v._rows(old), "complete_alias": v._rows(v._expected(old)),
+                    "samples": [["system_r", actor, v.SOURCE, v.TARGET, kind,
+                                 [mask for _ in LEVELS], mask]
+                                for kind, mask in (("file", 7), ("dir", 3))]}
+        return expected, classes, actor, rows, raw
+
+    def test_fixed_native_actors_keep_complete_original_and_raw_matrices(self):
+        import copy
+        for actor in v.PRESERVED_NATIVE_ACTORS:
+            with self.subTest(actor=actor):
+                expected, classes, actor, rows, raw = self.inputs(actor)
+                before = copy.deepcopy((expected, rows, raw))
+                result = v.compose_actor_successor(expected, classes, actor, rows, raw_rows=raw)
+                for target, kind, level, mask in result["effective_vectors"]:
+                    self.assertEqual(mask, (7 if kind == "file" else 3) if target == v.TARGET else
+                                     next(row[3] for row in rows if row[:3] == [target, kind, level]))
+                self.assertEqual(result["proof"]["additional_native_permissions"], [])
+                self.assertEqual(len(result["proof"]["changed_effective_vectors"]), 8)
+                self.assertEqual((expected, rows, raw), before)
+
+    def test_only_exact_two_parallel_transition_additions_are_composed(self):
+        expected, classes, _, _, _ = self.inputs()
+        self.assertEqual(v.compose_transition_successor(expected, classes, v.SOURCE_ENTRIES),
+                         set(v.SOURCE_ENTRIES) | set(expected["transitions"]))
+        for mutate in (
+                lambda e: e["transitions"].append("(typetransition unrelated other process escaped)"),
+                lambda e: e["transitions"].append(e["transitions"][0]),
+                lambda e: e["transitions"].pop(),
+                lambda e: e["transition_forms"].append("(typetransition unrelated other process escaped)"),
+                lambda e: e["transition_forms"].append(e["transition_forms"][0]),
+                lambda e: e["transition_forms"].pop()):
+            import copy
+            changed = copy.deepcopy(expected)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                v.compose_transition_successor(changed, classes, v.SOURCE_ENTRIES)
+
+    def test_missing_duplicate_or_changed_native_samples_are_rejected(self):
+        import copy
+        expected, classes, actor, rows, _ = self.inputs()
+        for mutate in (lambda e: e["samples"].pop(),
+                       lambda e: e["samples"].append(e["samples"][0]),
+                       lambda e: e["samples"][0].__setitem__(0, "r"),
+                       lambda e: e["samples"][0].__setitem__(2, "unrelated"),
+                       lambda e: e["samples"][0].__setitem__(6, 15),
+                       lambda e: e["samples"][0][5].__setitem__(1, 15)):
+            changed = copy.deepcopy(expected)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                v.compose_actor_successor(changed, classes, actor, rows)
+
+    def test_incomplete_duplicate_extra_or_changed_category_matrix_is_rejected(self):
+        import copy
+        expected, classes, actor, rows, _ = self.inputs()
+        for mutate in (lambda r: r.pop(),
+                       lambda r: r.append(r[0]),
+                       lambda r: r[0].__setitem__(2, "s0:c99"),
+                       lambda r: r[0].__setitem__(3, 15),
+                       lambda r: next(x for x in r if x[:2] == [v.TARGET, "file"]).__setitem__(3, 8)):
+            changed = copy.deepcopy(rows)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                v.compose_actor_successor(expected, classes, actor, changed)
+
+    def test_broker_extras_and_other_aliases_cannot_be_inherited(self):
+        import copy
+        expected, classes, actor, rows, _ = self.inputs()
+        for mutate in (
+                lambda e: e["extra_permissions"].append([actor, v.TARGET, "file", ["write"]]),
+                lambda e: e["aliases"][0].__setitem__("target", "unrelated"),
+                lambda e: e["aliases"].append(dict(e["aliases"][0])),
+                lambda e: e["isolated_roles"].append(actor),
+                lambda e: e["mcs_aliases"].append(dict(e["aliases"][0]))):
+            changed = copy.deepcopy(expected)
+            mutate(changed)
+            with self.assertRaises(ValueError):
+                v.compose_actor_successor(changed, classes, actor, rows)
+        with self.assertRaises(ValueError):
+            v.compose_actor_successor(expected, classes, v.BROKER, rows)
+
+    def test_raw_grants_cannot_be_filled_from_final_or_unrelated_authority(self):
+        import copy
+        expected, classes, actor, rows, raw = self.inputs()
+        changed = copy.deepcopy(expected)
+        next(x for x in changed["complete_alias"]
+             if x[:4] == ["allow", actor, v.TARGET, "file"])[4].append("write")
+        with self.assertRaises(ValueError):
+            v.compose_actor_successor(changed, classes, actor, rows, raw_rows=raw)
+        for mutate in (lambda r: r.pop(),
+                       lambda r: r.append(r[0]),
+                       lambda r: next(x for x in r if x[:2] == [v.SOURCE, "file"])[2].append("write"),
+                       lambda r: next(x for x in r if x[:2] == [v.TARGET, "file"])[2].append("write")):
+            changed_raw = copy.deepcopy(raw)
+            mutate(changed_raw)
+            with self.assertRaises(ValueError):
+                v.compose_actor_successor(expected, classes, actor, rows, raw_rows=changed_raw)
+
+
 if __name__ == "__main__":
     unittest.main()

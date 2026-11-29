@@ -374,7 +374,7 @@ AUDIO_CONTROL = "droidloom_frontend_audio_control_socket"
 AUDIO_ANDROID = "droidloom_frontend_audio_android_socket"
 AUDIO_OWNED = frozenset((AUDIO, AUDIO_EXEC, AUDIO_CONFIG, AUDIO_CONTROL, AUDIO_ANDROID))
 AUDIO_PROFILE = "droidloom-audio-output"
-AUDIO_CONTRACT_SHA256 = "71eca93a1ee69baaff724e9f6586a3f0258aa28ac2b4682c75e11b039270df16"
+AUDIO_CONTRACT_SHA256 = "e188458f63754befd80105e272fc2aee02ceed85183f660b6ab7a8b730a1bdbe"
 AUDIO_OLD_EDGES = frozenset((
     (BROKER, "hal_audio_default", "dir"),
     (BROKER, "hal_audio_default", "file"),

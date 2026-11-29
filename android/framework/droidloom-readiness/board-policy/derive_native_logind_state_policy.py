@@ -228,8 +228,8 @@ def derive(library, baseline, exported, here, output, export):
     return expected
 
 
-def compose_successors(expected, netplan, sysusers):
-    """Compose only the two following normal alias derivations.
+def compose_successors(expected, netplan, sysusers, observed_client):
+    """Compose the three exact following normal alias derivations.
 
     Every expected bit still comes from a pre-link binary. The final binary
     supplies no values to this function, including for unchanged objects.
@@ -237,6 +237,9 @@ def compose_successors(expected, netplan, sysusers):
     # Import at call time: netplan also consumes this module's parent alias.
     from derive_native_netplan_policy import ALIASES as NETPLAN_ALIASES
     from derive_native_sysusers_policy import ALIASES as SYSUSERS_ALIASES
+    from derive_observed_client_policy import (
+        ALIASES as OBSERVED_ALIASES, SOURCE as OBSERVED_SOURCE, TARGET as OBSERVED_TARGET,
+        compose_actor_successor, compose_transition_successor)
 
     if (netplan["aliases"] != NETPLAN_ALIASES or
             sysusers["aliases"] != SYSUSERS_ALIASES or
@@ -251,6 +254,8 @@ def compose_successors(expected, netplan, sysusers):
     if (len(mapping) != len(aliases) or len(targets) != len(aliases) or
             any(row["source"] in targets for row in aliases)):
         raise ValueError("Logind successor aliases are not independent and unique")
+    if {OBSERVED_SOURCE, OBSERVED_TARGET} & (targets | {row["source"] for row in aliases}):
+        raise ValueError("Logind observed-client successor overlaps an earlier alias")
 
     def vectors(rows):
         result = {}
@@ -282,7 +287,8 @@ def compose_successors(expected, netplan, sysusers):
     if following != wanted:
         raise ValueError("Logind successor changed an unexplained executor vector")
 
-    # Sysusers is linked last. Check its independently derived executor rows
+    # Sysusers and observed-client share the final pre-link binary. Check the
+    # sysusers independently derived executor rows
     # against the same composed matrix, not against a final-binary observation.
     seen = set()
     for role, actor, source, target, cls, values, mask in sysusers["samples"]:
@@ -309,9 +315,15 @@ def compose_successors(expected, netplan, sysusers):
     next_transitions = original | transitions(netplan["transitions"])
     if transitions(sysusers["transition_forms"]) != next_transitions:
         raise ValueError("Logind successor complete transition preimage differs")
-    final_transitions = next_transitions | transitions(sysusers["transitions"])
-    rows = [[target, cls, level, wanted[(target, cls, level)]]
-            for target, cls, level, _ in expected["executor_vectors"]]
+    final_transitions = (compose_transition_successor(
+        observed_client, expected["classes"], next_transitions) |
+        transitions(sysusers["transitions"]))
+    intermediate_rows = [[target, cls, level, wanted[(target, cls, level)]]
+                         for target, cls, level, _ in expected["executor_vectors"]]
+    observed = compose_actor_successor(
+        observed_client, expected["classes"], ROLE, intermediate_rows)
+    rows = observed["effective_vectors"]
+    wanted = {(target, cls, level): mask for target, cls, level, mask in rows}
     changed = [[*key, before[key], wanted[key]] for key in sorted(before)
                if before[key] != wanted[key]]
     digest = lambda value: hashlib.sha256(json.dumps(
@@ -320,9 +332,11 @@ def compose_successors(expected, netplan, sysusers):
         "executor_vectors": rows,
         "transition_forms": final_transitions,
         "proof": {
-            "schema": "droidloom.logind-successor-preservation.v1",
-            "stages": ["netplan", "sysusers"],
-            "aliases": aliases,
+            "schema": "droidloom.logind-successor-preservation.v2",
+            "stages": ["netplan", "sysusers", "observed-client"],
+            "shared_final_preimage": ["sysusers", "observed-client"],
+            "aliases": aliases + OBSERVED_ALIASES,
+            "observed_client": observed["proof"],
             "complete_executor_vectors": len(rows),
             "changed_executor_vectors": changed,
             "additional_transition_forms": sorted(final_transitions - original),
@@ -337,8 +351,8 @@ def compose_successors(expected, netplan, sysusers):
 
 def verify(library, binary, exported, here, expected, export, *, successors=()):
     contract(here)
-    if successors and len(successors) != 2:
-        raise ValueError("Logind needs both exact successor derivations")
+    if successors and len(successors) != 3:
+        raise ValueError("Logind needs all three exact successor derivations")
     composed = compose_successors(expected, *successors) if successors else None
     policy = ContextPolicy(library, binary)
     lines = export(policy, binary, exported)
