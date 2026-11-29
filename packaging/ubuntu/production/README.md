@@ -1060,8 +1060,22 @@ The fixed calibration consumer observes the original PID 1 through `/proc/1`.
 Its complete directory, regular-file and link vectors allow only directory
 metadata/traversal, the two LSM identity files and following the fixed executable
 and namespace links. Link metadata, directory enumeration, process tracing and
-all writes remain forbidden. The normal producer binds the six actual Rust/unit
+all writes remain forbidden. The normal producer binds the eight actual Rust/unit
 sources and verifies the complete permission complements and category pairs.
+The kernel's `PTRACE_MODE_READ_FSCREDS` check on the executable and namespace
+magic links also requires `CAP_SYS_PTRACE` when the loader's capability set
+does not contain every capability retained by the original PID 1. Only the
+confined loader role and its enforcing AppArmor profile receive that one
+capability. The loader still has no SELinux `process ptrace` grant, and AppArmor
+explicitly denies `ptrace (trace)` while retaining only `ptrace (read)` for the
+original unconfined manager. `CAP_PERFMON` and capabilities in child user
+namespaces remain denied. The normal compiler verifies all four complete
+capability vectors and pins the exact AppArmor profile, alongside the unchanged
+original PID 1 executable/inode/hash consumer. Focused tests compile the actual
+calibration boundary with libsepol, reject missing or extra capability grants
+(including attribute grants), and verify that adding process tracing still
+violates the retained `neverallow`. These are source/policy checks; the original
+enforcing qualification boot remains required.
 
 Normal systemd queries the logind StateDirectory project ID before checking
 whether quota accounting or enforcement is enabled. The selected executor may

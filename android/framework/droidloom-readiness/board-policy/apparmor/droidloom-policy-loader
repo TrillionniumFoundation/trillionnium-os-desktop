@@ -43,7 +43,11 @@ profile droidloom-policy-loader flags=(attach_disconnected.path=/.droidloom-kern
   network (create) unix stream,
   unix (create, getattr, getopt, setopt, shutdown) type=stream,
   /sys/fs/selinux/{create,relabel} rw,
+  # The kernel's read-only proc magic-link gate still checks CAP_SYS_PTRACE.
+  # This profile permits observation of the original manager, never tracing.
+  capability sys_ptrace,
   ptrace (read) peer=unconfined,
+  audit deny ptrace (trace),
   signal (receive) peer=unconfined,
   /etc/droidloom/setup.lock rk,
   /etc/droidloom/{production/,production/selected.json,cell.json} r,

@@ -50,6 +50,12 @@
 ; The fixed capture reads the original PID 1 identity via /proc/1: directory
 ; fstat/traversal, attr/{,apparmor/}current, and the exe/ns magic links.
 ; It does not enumerate that process or acquire process-control authority.
+; /proc/1/exe and ns links use PTRACE_MODE_READ_FSCREDS. The original PID 1
+; retains capabilities removed from the loader's unit, so commoncap requires
+; CAP_SYS_PTRACE even for this read-only identity observation. SELinux still
+; denies process ptrace, and AppArmor separately permits only read observation.
+; CAP_PERFMON does not satisfy this magic-link access check.
+(allow droidloom_policy_loader self (capability (sys_ptrace)))
 (allow droidloom_policy_loader init_t (dir (getattr search)))
 (allow droidloom_policy_loader init_t (file (getattr open read)))
 (allow droidloom_policy_loader init_t (lnk_file (read)))

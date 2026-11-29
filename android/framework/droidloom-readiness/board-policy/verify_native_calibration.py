@@ -20,6 +20,14 @@ STORE_PERMISSIONS = {
     "file": set(),
     "lnk_file": set(),
 }
+CAPABILITY_PERMISSIONS = {
+    "capability": {"sys_ptrace"},
+    "capability2": set(),
+    "cap_userns": set(),
+    "cap2_userns": set(),
+}
+LOADER_PROFILE = "apparmor/droidloom-policy-loader"
+LOADER_PROFILE_PIN = (4062, "f953d1efb6f4aa654d17be05828bbd864bcfd2cd9c6889620126e9b42162ba9b")
 SOURCE_PINS = {'runtime/droidloom-supervisor/src/production_mac.rs': (85051,
                                                         '581568c242a9cf92e4e6ecf6e3ebbaca67586fb5c731bb664fa0c8aca8726343'),
  'runtime/droidloom-supervisor/src/production_mac_release.rs': (15659,
@@ -39,7 +47,7 @@ SOURCE_PINS = {'runtime/droidloom-supervisor/src/production_mac.rs': (85051,
 
 
 def source_inputs(here):
-    return [here.parents[3] / name for name in SOURCE_PINS]
+    return [*(here.parents[3] / name for name in SOURCE_PINS), here / LOADER_PROFILE]
 
 
 def verify_sources(here):
@@ -51,6 +59,68 @@ def verify_sources(here):
             raise ValueError("Normal calibration identity consumer differs: " + name)
         result[name] = {"bytes": actual[0], "sha256": actual[1]}
     return result
+
+
+def verify_loader_profile(here):
+    """Pin the enforcing profile that separates proc reads from real tracing."""
+    body = (here / LOADER_PROFILE).read_bytes()
+    actual = (len(body), hashlib.sha256(body).hexdigest())
+    if actual != LOADER_PROFILE_PIN:
+        raise ValueError("Calibration read-only AppArmor profile differs")
+    return {"path": LOADER_PROFILE, "bytes": actual[0], "sha256": actual[1],
+            "capabilities": ["sys_ptrace"], "read_peer": "unconfined",
+            "process_trace_denied": True}
+
+
+def verify_observation_capabilities(policy, text):
+    """Read back all four capability classes, including attribute grants.
+
+    Linux's proc exe/ns magic links use PTRACE_MODE_READ_FSCREDS. Commoncap
+    requires SYS_PTRACE when the caller lacks any of PID 1's permitted caps;
+    PERFMON does not replace this check. This does not permit process tracing:
+    SELinux separately checks file read for READ, and process ptrace for ATTACH.
+    """
+    lines = text.splitlines()
+    members = Membership(text)
+    vocabulary = {kind: class_permissions(lines, kind) for kind in CAPABILITY_PERMISSIONS}
+    raw = {kind: set() for kind in CAPABILITY_PERMISSIONS}
+    for raw_line in lines:
+        # Binary export indents grants inside booleanif branches. Inspect both
+        # branches, including currently inactive ones, before claiming no trace.
+        line = raw_line.strip()
+        if not line.startswith("(allow "):
+            continue
+        form = parse_expression(line)
+        if len(form) != 4 or not isinstance(form[3], list) or len(form[3]) != 2:
+            raise ValueError("Unmodeled calibration capability rule")
+        actor, target, (kind, names) = form[1:]
+        if not members.member(actor, ROLE):
+            continue
+        if kind == "process" and "ptrace" in names:
+            raise ValueError("Calibration loader acquired process tracing")
+        if kind in raw and (target == "self" or members.member(target, ROLE)):
+            if not isinstance(names, list) or not set(names).issubset(vocabulary[kind]):
+                raise ValueError("Unknown calibration capability permission")
+            raw[kind].update(names)
+    if raw != CAPABILITY_PERMISSIONS:
+        raise ValueError("Calibration capability permission/complement differs")
+    checks = []
+    for level in LEVELS:
+        actor = f"u:r:{ROLE}:{level}"
+        for kind, allowed in CAPABILITY_PERMISSIONS.items():
+            _, bits = policy.permissions(kind, vocabulary[kind])
+            permitted = sum(bits[name] for name in allowed)
+            actual = policy.context_av(actor, actor, kind, vocabulary[kind])
+            if actual != permitted:
+                raise ValueError("Calibration effective capability vector differs")
+            checks.append([level, kind, actual])
+    return {
+        "kernel_access_mode": "PTRACE_MODE_READ_FSCREDS",
+        "raw_permissions": {kind: sorted(names) for kind, names in raw.items()},
+        "cap_sys_ptrace_granted": True, "cap_perfmon_granted": False,
+        "process_ptrace_granted": False, "effective_vectors": checks,
+        "matrix_sha256": hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest(),
+    }
 
 
 def verify_store_boundary(policy, text, exported):
@@ -100,8 +170,10 @@ def verify_store_boundary(policy, text, exported):
 
 def verify_native_calibration(library, binary, exported, here):
     sources = verify_sources(here)
+    profile = verify_loader_profile(here)
     policy = ContextPolicy(library, binary)
     text = exported.read_text()
+    capabilities = verify_observation_capabilities(policy, text)
     store = verify_store_boundary(policy, text, exported)
     lines = text.splitlines()
     members = Membership(text)
@@ -154,8 +226,10 @@ def verify_native_calibration(library, binary, exported, here):
         "fixed_links": ["/proc/1/exe", "/proc/1/ns/user", "/proc/1/ns/pid"],
         "raw_permissions": {kind: sorted(names) for kind, names in raw.items()},
         "original_process_permissions": sorted(PERMISSIONS["process"]),
-        "new_te_permission_bits": 6,
+        "new_te_permission_bits": 7,
         "ptrace_granted": False, "directory_enumeration_granted": False,
+        "identity_observation_capabilities": capabilities,
+        "loader_apparmor_profile": profile,
         "link_getattr_granted": False, "ioctls": ioctls,
         "category_pairs": len(LEVELS) ** 2,
         "full_class_permission_checks": count,
