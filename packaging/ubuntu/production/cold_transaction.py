@@ -27,6 +27,7 @@ from cold_publish import (
     ANDROID_MATERIALS_SHA, ANDROID_NORMAL_SHA, ANDROID_TERMINAL_SHA,
     ANDROID_SOURCE, ANDROID_TREE,
     QUERY_SOURCE, QUERY_TREE, QUERY, admit_query_materials, query_evidence_member,
+    CURRENT_NORMAL_RESULT, current_evidence_member, admit_current_android_result,
 )
 
 ROOT_UUID="01c27223-3933-481e-9836-7bd0ef1be8c9"
@@ -173,13 +174,27 @@ def package_control(pin,expected_name):
 def component(role,pin):
     result=json_bytes(read_pin(pin,2*1024*1024))
     expected_schema="droidloom-normal-"+role+"-deb-result-"+("v2" if role=="android" else "v1")
-    need(result.get("schema")==expected_schema and
+    expected_schemas=(expected_schema,CURRENT_NORMAL_RESULT) if role=="android" else (expected_schema,)
+    need(result.get("schema") in expected_schemas and
          result.get("normal_build_exit_code")==0 and result.get("physical_install") is False and
          result.get("runtime_qualified") is False,"completed ordinary Debian component required")
+    current_android=role=="android" and result.get("schema")==CURRENT_NORMAL_RESULT
     package=pin_shape(result["package"])
+    if current_android:
+        directory=safe_absolute(pin["path"]).parent
+        actual=file_pin(directory/"droidloom-android-cohort.deb")
+        need((actual["bytes"],actual["sha256"])==(package["bytes"],package["sha256"]),
+             "portable current Android package changed original bytes")
+        package=actual
     control=package_control(package,NAMES[role])
     inputs={role+"-result.json":pin,role+".deb":package}
-    if role=="host":
+    if current_android:
+        portable={name:file_pin(directory/current_evidence_member(name)) for name in result["normal_evidence"]}
+        inventory=file_pin(directory/"INVENTORY.json")
+        info,evidence,_=admit_current_android_result(result,portable,inventory)
+        for name,source in evidence.items():inputs[current_evidence_member(name)]=source
+        inputs["android-inventory.json"]=inventory
+    elif role=="host":
         m,rows=host_manifest(result["host_manifest"])
         need(m["commit"]==result["source_commit"] and m["tree"]==result["source_tree"],
              "normal host source binding")
@@ -390,12 +405,14 @@ def initramfs_materials(bundle,release_id,native_bundle,native_id,output):
     need(module["sha256"]==KERNEL_MODULES_SHA,"same complete shared-kernel modules")
     need(all(public_directories.get(path)==0o755 for path in ("/usr/lib/droidloom","/usr/share/droidloom")),
          "normal host/kernel archives own both fixed public namespaces")
+    android=intent["component_identity"]["android"]
+    digest(android["cohort_sha256"]);digest(android["runtime_sha256"])
     result={"schema":"droidloom.original-host-initramfs-materials.v3",
        "public_release":file_pin(bundle/"RELEASE.json"),"public_release_id":release_id,
        "deployment_id":intent["deployment_id"],"native_release":file_pin(native_bundle/"NATIVE-RELEASE.json"),
        "native_release_id":native_id,"native_closure":closure["closure_sha256"],
        "kernel_release":KERNEL,"kernel_sha256":KERNEL_SHA,"root_uuid":ROOT_UUID,
-       "original_kernel":ORIGINAL_KERNEL,"cohort_sha256":COHORT,"runtime_sha256":RUNTIME,
+       "original_kernel":ORIGINAL_KERNEL,"cohort_sha256":android["cohort_sha256"],"runtime_sha256":android["runtime_sha256"],
        "packages":rows,"required_initrd_members":required,"public_directories":public_directories,
        "module_manifest":{"path":"/"+module_path,"bytes":module["bytes"],"sha256":module["sha256"]},
        "physical_install":False,"qualification_boot_authorized":False,"production_ready":False}

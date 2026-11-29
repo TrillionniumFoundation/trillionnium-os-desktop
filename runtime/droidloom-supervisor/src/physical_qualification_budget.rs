@@ -69,23 +69,27 @@ pub const RETAIL_ADDITIONAL_SECONDS: u64 =
 pub const RETAIL_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + RETAIL_ADDITIONAL_SECONDS;
 pub const RETAIL_CASE_SECONDS: u64 = INSPECT_SECONDS + RETAIL_WORK_SECONDS;
 // Toutiao keeps the whole original common pair. The separate public news
-// executor has 48+6 bounded native requests, 8+1 decoded scoped captures,
+// executor has 96+66 bounded native requests, 26+19 decoded scoped captures,
 // two normal sessions and an independent permission/account interval.
-// Its three pending gates do not receive a pass from this source budget.
+// The readonly navigation inventory shares four actual forward/reverse pairs,
+// retains each original top, and observes actual search privacy before/after
+// and on separate reopen. Media/recovery receive no pass from this budget.
 pub const NEWS_CASE_COUNT: usize = 1;
 pub const NEWS_BUSINESS_SECONDS: u64 =
-    (48 + 6) * (15 + 70 + 15) + (8 + 1) * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
+    (96 + 66) * (15 + 70 + 15) + (26 + 19) * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
 pub const NEWS_ADDITIONAL_SECONDS: u64 =
     NEWS_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS + RETAIL_PERMISSION_SECONDS;
 pub const NEWS_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + NEWS_ADDITIONAL_SECONDS;
 pub const NEWS_CASE_SECONDS: u64 = INSPECT_SECONDS + NEWS_WORK_SECONDS;
 // Feishu keeps navigation and optionally searches one normally declared readonly
-// document. 43+2 normal requests and 12+1 real frames include query readback,
-// changed scroll/restored body/image, original-empty query cleanup and reopen.
-// No login, draft/send, document edit/upload/share, or recovery is inferred.
+// document and one declared original-empty unsent draft in an existing account.
+// 73+8 normal requests and 20+3 real frames include exact Unicode readback,
+// reversal/empty cleanup, existing message preservation and separate reopen.
+// Eight first requests/two images reserve failure-only owned cleanup. No send,
+// recipient selection, login, document edit/upload/share, or recovery is inferred.
 pub const COLLABORATION_CASE_COUNT: usize = 1;
 pub const COLLABORATION_BUSINESS_SECONDS: u64 =
-    (43 + 2) * (15 + 70 + 15) + (12 + 1) * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
+    (73 + 8) * (15 + 70 + 15) + (20 + 3) * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60);
 pub const COLLABORATION_ADDITIONAL_SECONDS: u64 =
     COLLABORATION_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS + RETAIL_PERMISSION_SECONDS;
 pub const COLLABORATION_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + COLLABORATION_ADDITIONAL_SECONDS;
@@ -137,14 +141,19 @@ pub const VIDEO_SEARCH_ADDITIONAL_SECONDS: u64 =
     VIDEO_SEARCH_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS;
 pub const VIDEO_SEARCH_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + VIDEO_SEARCH_ADDITIONAL_SECONDS;
 pub const VIDEO_SEARCH_CASE_SECONDS: u64 = INSPECT_SECONDS + VIDEO_SEARCH_WORK_SECONDS;
-// Firefox keeps the complete common pair and adds one normal implicit HTTPS
-// document session: 96 native requests, 7 real scoped captures and one closed
-// normal OpenBrowser invocation. Other browser gates retain their own requirements.
+// Firefox retains the common pair, its real document session, and an independent
+// navigation/normal-reopen pair. Return has 96/64 native requests, 7/3 captures,
+// one implicit OpenBrowser and one permission interval around both normal closes.
 pub const BROWSER_CASE_COUNT: usize = 1;
 pub const BROWSER_BUSINESS_SECONDS: u64 =
     96 * (15 + 70 + 15) + 7 * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60) + 330 + 2 * 15;
+pub const BROWSER_RETURN_BUSINESS_SECONDS: u64 =
+    (96 + 64) * (15 + 70 + 15) + (7 + 3) * (2 * 15 + 2 * 15 + 2 * 15 + 20 + 60) + 330 + 2 * 15;
+pub const BROWSER_RETURN_ADDITIONAL_SECONDS: u64 =
+    BROWSER_RETURN_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS + RETAIL_PERMISSION_SECONDS;
 pub const BROWSER_ADDITIONAL_SECONDS: u64 =
-    BROWSER_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS;
+    BROWSER_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS
+        + BROWSER_RETURN_ADDITIONAL_SECONDS;
 pub const BROWSER_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + BROWSER_ADDITIONAL_SECONDS;
 pub const BROWSER_CASE_SECONDS: u64 = INSPECT_SECONDS + BROWSER_WORK_SECONDS;
 // Dialer uses one fixed number-edit/lookup session plus a separately owned
@@ -175,6 +184,14 @@ pub const DELIVERY_START_ADDITIONAL_SECONDS: u64 =
     DELIVERY_START_BUSINESS_SECONDS + RETAIL_SESSION_SECONDS / 2 + RETAIL_PERMISSION_SECONDS;
 pub const DELIVERY_START_WORK_SECONDS: u64 = FAMILY_WORK_SECONDS + DELIVERY_START_ADDITIONAL_SECONDS;
 pub const DELIVERY_START_CASE_SECONDS: u64 = INSPECT_SECONDS + DELIVERY_START_WORK_SECONDS;
+// Fcitx keeps the common pair, adds one real normal UI session around its
+// original fixture lease, and preserves the exact six permission/account queries.
+pub const IME_CASE_COUNT:usize=1;
+pub const IME_EXERCISE_SECONDS:u64=3600;
+pub const IME_ADDITIONAL_SECONDS:u64=RETAIL_SESSION_SECONDS/2+RETAIL_PERMISSION_SECONDS
+    +NATIVE_FIXTURE_BEGIN_SECONDS+IME_EXERCISE_SECONDS+NATIVE_FIXTURE_RETIRE_SECONDS;
+pub const IME_WORK_SECONDS:u64=FAMILY_WORK_SECONDS+IME_ADDITIONAL_SECONDS;
+pub const IME_CASE_SECONDS:u64=INSPECT_SECONDS+IME_WORK_SECONDS;
 pub const FAMILY_SECONDS: u64 = (FAMILY_CASE_COUNT
     - RETAIL_CASE_COUNT
     - NEWS_CASE_COUNT
@@ -186,7 +203,8 @@ pub const FAMILY_SECONDS: u64 = (FAMILY_CASE_COUNT
     - VIDEO_SEARCH_CASE_COUNT
     - BROWSER_CASE_COUNT
     - DIALER_CASE_COUNT
-    - DELIVERY_START_CASE_COUNT) as u64
+    - DELIVERY_START_CASE_COUNT
+    - IME_CASE_COUNT) as u64
     * FAMILY_CASE_SECONDS
     + RETAIL_CASE_COUNT as u64 * RETAIL_CASE_SECONDS
     + NEWS_CASE_COUNT as u64 * NEWS_CASE_SECONDS
@@ -198,7 +216,8 @@ pub const FAMILY_SECONDS: u64 = (FAMILY_CASE_COUNT
     + VIDEO_SEARCH_CASE_COUNT as u64 * VIDEO_SEARCH_CASE_SECONDS
     + BROWSER_CASE_COUNT as u64 * BROWSER_CASE_SECONDS
     + DIALER_CASE_COUNT as u64 * DIALER_CASE_SECONDS
-    + DELIVERY_START_CASE_COUNT as u64 * DELIVERY_START_CASE_SECONDS;
+    + DELIVERY_START_CASE_COUNT as u64 * DELIVERY_START_CASE_SECONDS
+    + IME_CASE_COUNT as u64 * IME_CASE_SECONDS;
 // The supplementary real single-shutter/reopen case retains the old Camera leaf.
 // Its normal pre-inspection is separate from the two-session factory's window.
 // One intentional normal Photo0 preparation before the Camera business preimage.

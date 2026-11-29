@@ -3,7 +3,10 @@
 //! the live owner and all transaction descriptors for an exact reverse.
 #[path = "cold_working_file_custody.rs"]
 mod custody;
-use super::super::working_runtime::{WorkingOriginalCellPreimage, WorkingRuntimeSources};
+use super::super::working_runtime::{
+    SESSION_WANTS, WorkingOriginalCellPreimage, WorkingRuntimeSources, base_unit_roster,
+    session_link_roster,
+};
 use crate::{
     Result,
     boot_files::{self as files, FilePin},
@@ -17,10 +20,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CREATED_PARENTS: [&str; 3] = [
+const CREATED_PARENTS: [&str; 4] = [
     "/etc/droidloom/qualification",
     "/etc/droidloom/host-mac",
     "/etc/droidloom-maintenance",
+    SESSION_WANTS,
 ];
 
 pub(crate) fn roster() -> BTreeMap<PathBuf, u32> {
@@ -53,6 +57,7 @@ pub(crate) fn roster() -> BTreeMap<PathBuf, u32> {
     ] {
         result.insert(Path::new("/usr/lib/systemd/system").join(name), 0o444);
     }
+    result.extend(base_unit_roster());
     result
 }
 fn verify_roster<'a>(entries: impl IntoIterator<Item = (&'a Path, u32)>) -> Result<()> {
@@ -64,8 +69,8 @@ fn verify_roster<'a>(entries: impl IntoIterator<Item = (&'a Path, u32)>) -> Resu
         )?;
     }
     ensure(
-        actual.len() == 16 && actual == roster(),
-        "working runtime differs from the fixed sixteen normal target/mode pairs",
+        actual.len() == 21 && actual == roster(),
+        "working runtime differs from the fixed twenty-one normal target/mode pairs",
     )
 }
 
@@ -84,7 +89,13 @@ impl Publication {
         )?;
         self.cell.require_sources(&self.source)?;
         verify_roster(self.source.entries().iter().map(|e| (e.target(), e.mode())))?;
-        for path in ["/etc", "/etc/droidloom", "/usr/lib/systemd/system"] {
+        for path in [
+            "/etc",
+            "/etc/droidloom",
+            "/etc/systemd/system",
+            "/etc/systemd/user",
+            "/usr/lib/systemd/system",
+        ] {
             fs::Tree::open("/", 0)?.dir(path)?;
         }
         self.transaction.initialize()?;
@@ -118,6 +129,9 @@ impl Publication {
         for entry in self.source.entries() {
             self.transaction
                 .stage_file(entry.target(), entry.source_pin(), entry.mode())?;
+        }
+        for (destination, target) in session_link_roster() {
+            self.transaction.stage_symlink(&destination, &target)?;
         }
         let lookup = self
             .source
@@ -365,7 +379,7 @@ mod tests {
     #[test]
     fn fixed_working_roster_rejects_missing_duplicate_foreign_and_wrong_mode() {
         let expected = roster();
-        assert_eq!(expected.len(), 16);
+        assert_eq!(expected.len(), 21);
         assert_eq!(
             expected.get(&Path::new("/usr/lib/systemd/system").join(c::PARENT_UNIT)),
             Some(&0o444)
@@ -401,9 +415,11 @@ mod tests {
                 == 4
         );
         assert!(
-            !expected
+            expected
                 .keys()
-                .any(|p| p.starts_with("/etc/systemd/system"))
+                .filter(|p| p.starts_with("/etc/systemd/system"))
+                .count()
+                == 5
         );
     }
 }

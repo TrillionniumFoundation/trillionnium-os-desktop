@@ -8,7 +8,7 @@ use super::super::{
 use crate::{
     Result,
     boot_files::{self as files, FilePin},
-    cold_original_data::labels::{WorkingLabelBatch, WorkingLabelDerivation},
+    cold_original_data::labels::{RuntimeNodeKind, WorkingLabelBatch, WorkingLabelDerivation},
     ensure, fs,
 };
 use droidloom_descriptor_custody::Ext4Handle;
@@ -369,9 +369,9 @@ impl Transaction {
     }
     fn staging(&self) -> Result<(PathBuf, PathBuf)> {
         ensure(
-            // Three optional normal parents, three owned evidence directories,
-            // and the exact sixteen published runtime files.
-            self.steps.len() < 22,
+            // Four optional normal parents, three owned evidence directories,
+            // twenty-one runtime files, and two exact session links.
+            self.steps.len() < 30,
             "working publication staging exceeds its finite roster",
         )?;
         let record = self.work.join(format!("item-{:03}", self.steps.len()));
@@ -484,10 +484,19 @@ impl Transaction {
         });
         Ok(())
     }
-    pub(super) fn lookup_entries(&self) -> Vec<(&Path, &File, bool)> {
+    pub(super) fn lookup_entries(&self) -> Vec<(&Path, &File, RuntimeNodeKind)> {
         self.steps
             .iter()
-            .map(|s| (s.target.as_path(), &s.prepared.file, s.directory))
+            .map(|s| {
+                let kind = if s.directory {
+                    RuntimeNodeKind::Directory
+                } else if matches!(&s.payload, Payload::Symlink { .. }) {
+                    RuntimeNodeKind::Symlink
+                } else {
+                    RuntimeNodeKind::Regular
+                };
+                (s.target.as_path(), &s.prepared.file, kind)
+            })
             .collect()
     }
     pub(super) fn apply_labels(&mut self, contexts: &[Vec<u8>]) -> Result<()> {
@@ -506,13 +515,29 @@ impl Transaction {
             )?;
             step.prepared.guard(&step.pending, step.directory)?;
             let before = step.prepared.node.clone();
-            rustix::fs::fsetxattr(
-                &step.prepared.file,
-                "security.selinux",
-                context,
-                XattrFlags::empty(),
-            )?;
-            step.prepared.file.sync_all()?;
+            if matches!(&step.payload, Payload::Symlink { .. }) {
+                crate::cold_original_data::labels::set_held_runtime_link_context(
+                    &step.prepared.file,
+                    context,
+                )?;
+                // An O_PATH symlink cannot be fsynced. Synchronize its actual
+                // filesystem through the protected private parent, then fence
+                // the held link and complete metadata before any publication.
+                let (parent, _) = at(&step.pending)?;
+                ensure(
+                    fs::stat(&parent)?.dev == before.identity.dev,
+                    "staged link durability parent is on another filesystem",
+                )?;
+                rustix::fs::syncfs(&parent)?;
+            } else {
+                rustix::fs::fsetxattr(
+                    &step.prepared.file,
+                    "security.selinux",
+                    context,
+                    XattrFlags::empty(),
+                )?;
+                step.prepared.file.sync_all()?;
+            }
             let after = step.prepared.read()?;
             let mut expected = before.clone();
             expected
@@ -1230,6 +1255,183 @@ mod tests {
             // Only this test's newly created root is removed.
             let _ = std::fs::remove_dir_all(&self.root);
         }
+    }
+
+    #[test]
+    #[ignore = "root/ext4 only; private five-service/two-link publication and partial inverse"]
+    fn actual_working_activation_restores_existing_masks_links_and_absent_parents() -> Result<()> {
+        use crate::cold_original_qualification::working_runtime::{
+            base_unit_roster, session_link_roster,
+        };
+        for existing_wants in [false, true] {
+            for boundary in [0, 3, usize::MAX] {
+                let fixture = Fixture::new("activation-roundtrip")?;
+                let public = fixture.root.join("public");
+                let system = public.join("etc/systemd/system");
+                let user = public.join("etc/systemd/user");
+                std::fs::create_dir_all(&system)?;
+                std::fs::create_dir_all(&user)?;
+                let wants = user.join("graphical-session.target.wants");
+                if existing_wants {
+                    files::private_dir(&wants)?;
+                }
+                let mut transaction = fixture.transaction()?;
+                let mut before = BTreeMap::new();
+                for (index, (logical, mode)) in base_unit_roster().into_iter().enumerate() {
+                    let target = public.join(logical.strip_prefix("/")?);
+                    if index == 0 || index == 3 {
+                        files::write_new(&target, b"original service inode", 0o600)?;
+                        rustix::fs::fsetxattr(
+                            File::open(&target)?,
+                            "user.working-preserved",
+                            b"original",
+                            XattrFlags::empty(),
+                        )?;
+                    } else if index == 1 {
+                        std::os::unix::fs::symlink("/dev/null", &target)?;
+                    }
+                    before.insert(target.clone(), observe_kind(&target, false)?);
+                    transaction.stage_file(&target, &fixture.source()?, mode)?;
+                }
+                if !existing_wants {
+                    transaction.stage_directory(&wants)?;
+                }
+                for (index, (logical, literal)) in session_link_roster().into_iter().enumerate() {
+                    let target = public.join(logical.strip_prefix("/")?);
+                    if existing_wants && index == 0 {
+                        std::os::unix::fs::symlink("../old-session.service", &target)?;
+                    }
+                    let original = if existing_wants {
+                        observe_kind(&target, false)?
+                    } else {
+                        None
+                    };
+                    before.insert(target.clone(), original);
+                    transaction.stage_symlink(&target, &literal)?;
+                }
+                assert_eq!(before.len(), 7);
+                assert_eq!(transaction.len(), if existing_wants { 7 } else { 8 });
+                let contexts =
+                    vec![b"u:object_r:p4_linux_native_config_t:s0\0".to_vec(); transaction.len()];
+                transaction.apply_labels(&contexts)?;
+                for index in 0..boundary.min(transaction.len()) {
+                    transaction.publish(index)?;
+                }
+                // An interrupted forward sequence uses the same held inverse;
+                // no original bytes, link literals or labels are synthesized.
+                for index in (0..transaction.len()).rev() {
+                    transaction.restore(index)?;
+                }
+                transaction.guard()?;
+                assert!(transaction.all_restored());
+                for (target, original) in before {
+                    let current = if !existing_wants && target.starts_with(&wants) {
+                        assert!(!wants.exists());
+                        None
+                    } else {
+                        observe_kind(&target, false)?
+                    };
+                    match (original, current) {
+                        (Some(before), Some(after)) => {
+                            assert!(same_inode(&before, &after));
+                            assert!(same_except_ctime(&before, &after));
+                        }
+                        (None, None) => (),
+                        _ => panic!("working activation changed original presence"),
+                    }
+                }
+                assert_eq!(wants.exists(), existing_wants);
+                transaction.seal_summary(true)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "root/ext4 only; actual O_PATH security.selinux write without following a referent"]
+    fn actual_working_activation_link_label_preserves_held_referent() -> Result<()> {
+        let fixture = Fixture::new("activation-link-label")?;
+        let referent = fixture.root.join("public/referent");
+        files::write_new(
+            &referent,
+            b"referent metadata and content must not change",
+            0o600,
+        )?;
+        let before = observe_kind(&referent, false)?.unwrap();
+        let target = fixture.root.join("public/link");
+        let mut transaction = fixture.transaction()?;
+        transaction.stage_symlink(&target, referent.to_str().ok_or("test referent encoding")?)?;
+        assert_eq!(transaction.lookup_entries()[0].2, RuntimeNodeKind::Symlink);
+        let link_before_label = transaction.steps[0].prepared.read()?;
+        let context = b"u:object_r:p4_linux_native_config_t:s0\0".to_vec();
+        transaction.apply_labels(&[context.clone()])?;
+        assert_eq!(observe_kind(&referent, false)?, Some(before.clone()));
+        assert_eq!(
+            transaction.steps[0].prepared.node.attributes["security.selinux"],
+            hex::encode(&context)
+        );
+        let link_before = transaction.steps[0].prepared.read()?;
+        assert!(
+            crate::cold_original_data::labels::set_held_runtime_link_context(
+                &transaction.steps[0].prepared.file,
+                b"unterminated",
+            )
+            .is_err()
+        );
+        assert_eq!(transaction.steps[0].prepared.read()?, link_before);
+        assert!(
+            crate::cold_original_data::labels::set_held_runtime_link_context(
+                &File::open(&referent)?,
+                &context,
+            )
+            .is_err()
+        );
+        transaction.publish(0)?;
+        let published_link = observe_kind(&target, false)?.ok_or("published test link absent")?;
+        assert!(same_inode(&link_before_label, &published_link));
+        transaction.restore(0)?;
+        transaction.guard()?;
+        assert!(transaction.all_restored());
+        assert!(observe_kind(&target, false)?.is_none());
+        assert_eq!(observe_kind(&referent, false)?, Some(before.clone()));
+        eprintln!(
+            "ACTUAL-WORKING-LINK-LABEL {}",
+            json!({
+                "private_staged_before":link_before_label, "private_staged_labeled":link_before,
+                "same_inode_published":published_link,
+                "restored_absence":observe_kind(&target, false)?.is_none(),
+                "retained_private_candidate":transaction.steps[0].prepared.read()?,
+                "referent_before":before, "referent_after":observe_kind(&referent, false)?,
+                "physical_runtime_qualified":false,
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "root/ext4 only; reject an equal-literal foreign link before reverse"]
+    fn actual_working_activation_reverse_rejects_equal_literal_foreign_link() -> Result<()> {
+        let fixture = Fixture::new("activation-link-drift")?;
+        let target = fixture.root.join("public/link");
+        let literal = "/usr/lib/systemd/user/droidloom-production-audio.service";
+        std::os::unix::fs::symlink("../original-audio.service", &target)?;
+        let original = observe_kind(&target, false)?.unwrap();
+        let mut transaction = fixture.transaction()?;
+        transaction.stage_symlink(&target, literal)?;
+        transaction.publish(0)?;
+        std::fs::rename(&target, fixture.root.join("retained-candidate"))?;
+        std::os::unix::fs::symlink(literal, &target)?;
+        let foreign = observe_kind(&target, false)?.unwrap();
+        assert_ne!(
+            foreign.identity.ino,
+            transaction.steps[0].prepared.node.identity.ino
+        );
+        assert!(transaction.restore(0).is_err());
+        assert_eq!(observe_kind(&target, false)?, Some(foreign));
+        let held_original = transaction.steps[0].original.as_ref().unwrap().read()?;
+        assert!(same_inode(&original, &held_original));
+        assert!(same_except_ctime(&original, &held_original));
+        Ok(())
     }
 
     #[test]

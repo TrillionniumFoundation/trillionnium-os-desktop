@@ -6,6 +6,8 @@
 mod pixels;
 #[path = "family_browser_trace.rs"]
 mod trace;
+#[path = "family_browser_return.rs"]
+pub(super) mod navigation;
 use droidloom_supervisor::control::application_probe::ApplicationInspection;
 use droidloom_supervisor::control::{
     NativeApplicationInspector, NativeBrowserFixture, NativeBrowserOpen, NativeUiSession,

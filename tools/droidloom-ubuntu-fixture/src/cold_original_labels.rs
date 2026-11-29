@@ -49,20 +49,47 @@ pub(crate) use working::{WorkingLabelBatch, WorkingLabelCheckpoint, WorkingLabel
 /// Read-only normal-context lookup for source-owned staged runtime inodes.
 /// The caller retains mutation authority and its fixed target roster. Returned
 /// context bytes and log pins cannot construct a label or publication proof.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RuntimeNodeKind {
+    Regular,
+    Directory,
+    Symlink,
+}
+impl RuntimeNodeKind {
+    fn validate(self, id: &Identity) -> Result<()> {
+        let valid = match self {
+            Self::Regular => {
+                id.mode & 0o170000 == 0o100000 && id.mode & 0o7022 == 0 && id.nlink == 1
+            }
+            Self::Directory => {
+                id.mode & 0o170000 == 0o040000 && id.mode & 0o7022 == 0 && id.nlink >= 2
+            }
+            Self::Symlink => id.mode == 0o120777 && id.nlink == 1,
+        };
+        ensure(
+            valid && id.uid == 0 && id.gid == 0,
+            "runtime context inode differs from its protected staged kind",
+        )
+    }
+}
+
 pub(crate) fn lookup_held_runtime_contexts(
     sources: &OriginalLabelSources,
-    entries: &[(&std::path::Path, &std::fs::File, bool)],
+    entries: &[(&std::path::Path, &std::fs::File, RuntimeNodeKind)],
     work: &std::path::Path,
 ) -> crate::Result<(Vec<Vec<u8>>, crate::boot_files::FilePin)> {
     crate::ensure(
-        (1..=17).contains(&entries.len()),
+        // Four optional normal parents, three evidence directories, twenty-one
+        // runtime files, and two exact session links. Each caller still proves
+        // its own complete fixed roster before entering this read-only lookup.
+        (1..=30).contains(&entries.len()),
         "bounded held runtime context lookup required",
     )?;
     sources.revalidate()?;
     let mut names = std::collections::BTreeSet::new();
     let mut nodes = std::collections::BTreeSet::new();
     let mut actual = Vec::new();
-    for (path, file, directory) in entries {
+    for (path, file, kind) in entries {
         crate::ensure(
             path.is_absolute()
                 && path.components().all(|part| {
@@ -76,28 +103,16 @@ pub(crate) fn lookup_held_runtime_contexts(
         )?;
         let held = snapshot(file)?;
         let id = &held.identity;
-        let expected_kind = if *directory { 0o040000 } else { 0o100000 };
+        kind.validate(id)?;
         crate::ensure(
-            id.uid == 0
-                && id.gid == 0
-                && id.mode & 0o170000 == expected_kind
-                && id.mode & 0o7022 == 0
-                && (if *directory {
-                    id.nlink >= 2
-                } else {
-                    id.nlink == 1
-                })
-                && nodes.insert((id.dev, id.ino)),
+            nodes.insert((id.dev, id.ino)),
             "runtime context lookup requires distinct protected held inodes",
         )?;
+        let matcher_type = scope::matcher_type(id.mode)?.into();
         actual.push(scope::Entry {
             path: path.to_path_buf(),
             snapshot: held,
-            matcher_type: if *directory {
-                "dir".into()
-            } else {
-                "file".into()
-            },
+            matcher_type,
         });
     }
     let result = sources.lookup_entries(&actual, work)?;
@@ -109,6 +124,21 @@ pub(crate) fn lookup_held_runtime_contexts(
     }
     sources.revalidate()?;
     Ok(result)
+}
+
+/// Fixed-label operation for a private staged O_PATH symlink. The working
+/// transaction owns its finite roster, full before/after fences and durability;
+/// this descriptor bridge never accepts an original pathname or another xattr.
+pub(crate) fn set_held_runtime_link_context(file: &File, context: &[u8]) -> Result<()> {
+    RuntimeNodeKind::Symlink.validate(&fs::stat(file)?)?;
+    ensure(
+        !context.is_empty()
+            && context.len() <= 4096
+            && context.last() == Some(&0)
+            && !context[..context.len() - 1].contains(&0),
+        "one bounded normal SELinux link context required",
+    )?;
+    set(file, LABEL, Some(context))
 }
 
 #[cfg(test)]

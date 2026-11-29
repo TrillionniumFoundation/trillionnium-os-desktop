@@ -11,16 +11,18 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::time::Instant;
+#[path = "family_news_navigation.rs"]
+mod navigation;
 
 const PACKAGE: &str = "com.ss.android.article.news";
 const ORIGINAL_APK_SHA256: &str =
     "43436ccd57fb537a2edc4eaa4a88bed7e681901a42faf1194136d27f56b8387a";
 const ORIGINAL_APK_BYTES: u64 = 202_308_082;
 const QUERIES: [&str; 2] = ["航天", "中国航天"];
-const FIRST_REQUESTS: usize = 48;
-const SECOND_REQUESTS: usize = 6;
-const FIRST_CAPTURES: usize = 8;
-const SECOND_CAPTURES: usize = 1;
+const FIRST_REQUESTS: usize = 96;
+const SECOND_REQUESTS: usize = 66;
+const FIRST_CAPTURES: usize = 26;
+const SECOND_CAPTURES: usize = 19;
 const RETAINED_REPLY_BYTES: usize = 64 * 1024 * 1024;
 
 pub(super) fn supports(package: &str) -> bool {
@@ -38,13 +40,16 @@ pub(super) fn first_max_extra_ui_commands() -> u32 {
     FIRST_REQUESTS as u32 * 3 + FIRST_CAPTURES as u32 * 7
 }
 pub(super) fn first_max_extra_actions() -> u32 {
-    16
+    30
 }
 pub(super) fn reopen_max_ui_commands() -> u32 {
     SECOND_REQUESTS as u32 * 3 + SECOND_CAPTURES as u32 * 7
 }
 pub(super) fn reopen_max_actions() -> u32 {
-    0
+    18
+}
+pub(super) fn scoped_captures_bound() -> usize {
+    FIRST_CAPTURES + SECOND_CAPTURES
 }
 fn need(ok: bool, why: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(why.into()) }
@@ -297,6 +302,7 @@ enum Role {
     EditQuery,
     Back,
     Scroll,
+    Navigation,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 enum Operation {
@@ -528,11 +534,17 @@ impl Trace {
                 window,
             )?,
         );
-        for n in nodes(before)?.iter().filter(|n| usable(n)) {
+        for n in nodes(before)?
+            .iter()
+            .filter(|n| usable(n) || navigation::observed(n))
+        {
             let rect = Rect::parse(&n["bounds_array"])?;
             if window.contains(rect)
                 && nodes(after)?.iter().any(|v| same_node(n, v))
-                && (image(n) || !text(n, "text").is_empty() || n["scrollable"] == true)
+                && (image(n)
+                    || !text(n, "text").is_empty()
+                    || n["scrollable"] == true
+                    || navigation::structural(n))
             {
                 if let Ok(p) = patch(
                     pixels.rgb(),
@@ -758,7 +770,7 @@ fn one_control(
                             || ["返回", "back", "navigate up", "上一页"].contains(&d.as_str()))
                 }
                 Role::Scroll => n["scrollable"] == true,
-                Role::Story => false,
+                Role::Story | Role::Navigation => false,
             }
         })
         .collect();
@@ -1039,6 +1051,7 @@ struct ArticleFlow {
 }
 struct SearchFlow {
     entry: usize,
+    input_frame: usize,
     input: usize,
     typed: [usize; 2],
     readback: [usize; 2],
@@ -1046,11 +1059,13 @@ struct SearchFlow {
     results: [usize; 2],
     cleared: usize,
     clear_readback: usize,
+    clear_frame: usize,
     back: usize,
     returned: usize,
 }
 struct Phase {
     trace: Trace,
+    navigation: Option<navigation::Snapshot>,
     article: Option<ArticleFlow>,
     search: Option<SearchFlow>,
     stop: &'static str,
@@ -1059,6 +1074,7 @@ impl Phase {
     fn new(second: bool) -> Self {
         Self {
             trace: Trace::new(second),
+            navigation: None,
             article: None,
             search: None,
             stop: "not_observed",
@@ -1069,6 +1085,8 @@ struct Reopen {
     trace: Trace,
     frame: usize,
     feed_titles_preserved: bool,
+    navigation: Option<navigation::Snapshot>,
+    private_search: Option<navigation::PrivateSearchReopen>,
 }
 pub(super) struct NewsExecution {
     first: Phase,
@@ -1080,9 +1098,9 @@ fn article_flow(
     p: &mut Phase,
     s: &mut NativeUiSession<'_, '_>,
     i: &NativeApplicationInspector,
+    feed: usize,
     end: Instant,
 ) -> Result<(), String> {
-    let feed = p.trace.frame(s, i, end)?;
     let rows = stories(&p.trace, feed, None)?;
     if rows.len() < 2 {
         p.stop = "public_feed_has_no_two_unambiguous_rendered_article_cards";
@@ -1148,7 +1166,9 @@ fn article_flow(
             }
         }
     }
-    let origin = p.trace.dump(s, i, end)?;
+    let last = p.article.as_ref().unwrap();
+    let actual_frame = last.restored.or(last.scrolled).unwrap_or(last.opened);
+    let origin = p.trace.frames[actual_frame].after;
     let Some(back) = click_back(&mut p.trace, s, i, origin, end)? else {
         p.stop = "actual_owned_article_back_control_unavailable";
         return Ok(());
@@ -1183,7 +1203,12 @@ fn search_flow(
         return Ok(());
     };
     let entry = p.trace.perform(s, i, entry, Operation::Click, None, end)?;
-    let input = p.trace.dump(s, i, end)?;
+    let input_frame = p.trace.frame(s, i, end)?;
+    let input = p.trace.frames[input_frame].after;
+    if !navigation::private_search_mode(&p.trace, input_frame)? {
+        p.stop = "existing_search_history_retention_mode_is_not_positive_private_search";
+        return Ok(());
+    }
     let mut current = input;
     let mut typed = Vec::new();
     let mut readbacks = Vec::new();
@@ -1242,8 +1267,11 @@ fn search_flow(
     let cleared = p
         .trace
         .perform(s, i, clear, Operation::SetText, Some(""), end)?;
-    let clear_readback = p.trace.dump(s, i, end)?;
-    if !query_visible(p.trace.body(clear_readback)?, "")? {
+    let clear_frame = p.trace.frame(s, i, end)?;
+    let clear_readback = p.trace.frames[clear_frame].after;
+    if !query_visible(p.trace.body(clear_readback)?, "")?
+        || !navigation::private_search_mode(&p.trace, clear_frame)?
+    {
         p.stop = "original_empty_query_not_actually_restored";
         return Ok(());
     }
@@ -1258,6 +1286,7 @@ fn search_flow(
     }
     p.search = Some(SearchFlow {
         entry,
+        input_frame,
         input,
         typed: [typed[0], typed[1]],
         readback: [readbacks[0], readbacks[1]],
@@ -1265,6 +1294,7 @@ fn search_flow(
         results: [frames[0], frames[1]],
         cleared,
         clear_readback,
+        clear_frame,
         back,
         returned,
     });
@@ -1375,16 +1405,37 @@ impl NewsExecution {
         let feed_titles_preserved = prior.len() >= 2
             && after.len() >= 2
             && prior.iter().all(|a| after.iter().any(|b| same_story(a, b)));
+        let navigation = if self.first.navigation.is_some() && after.len() >= 2 {
+            navigation::observe(&mut trace, s, i, frame, end)?
+        } else {
+            None
+        };
+        let private_search = if let Some(state) = &navigation {
+            navigation::observe_private_search_reopen(&mut trace, s, i, state.final_frame(), end)?
+        } else {
+            None
+        };
         self.reopened = Some(Reopen {
             trace,
             frame,
             feed_titles_preserved,
+            navigation,
+            private_search,
         });
         before(end)
     }
     fn guard_first(&self, t: &NativeUiTranscript) -> Result<(), String> {
         let p = &self.first;
         p.trace.guard(t)?;
+        if let Some(navigation) = &p.navigation {
+            navigation.guard(&p.trace)?;
+            if let Some(article) = &p.article {
+                need(
+                    navigation.final_frame() == article.feed,
+                    "news private preimage must precede the actual first article read",
+                )?;
+            }
+        }
         if let Some(a) = &p.article {
             need(
                 stories(&p.trace, a.feed, None)?.len() >= 2
@@ -1407,7 +1458,9 @@ impl NewsExecution {
             need(
                 p.article.as_ref().and_then(|a| a.returned).is_some()
                     && p.trace.steps[search.entry].op == Operation::Click
-                    && search.entry < search.input,
+                    && search.entry < p.trace.frames[search.input_frame].before
+                    && p.trace.frames[search.input_frame].after == search.input
+                    && navigation::private_search_mode(&p.trace, search.input_frame)?,
                 "news search lacks actual owned entry",
             )?;
             let first_input = p.trace.steps[search.typed[0]]
@@ -1448,6 +1501,8 @@ impl NewsExecution {
                     && search.typed[1] < search.cleared
                     && p.trace.steps[search.cleared].written.as_deref() == Some("")
                     && query_visible(p.trace.body(search.clear_readback)?, "")?
+                    && p.trace.frames[search.clear_frame].after == search.clear_readback
+                    && navigation::private_search_mode(&p.trace, search.clear_frame)?
                     && search.cleared < search.clear_readback
                     && search.clear_readback < search.back
                     && p.trace.steps[search.back].op == Operation::Click
@@ -1489,7 +1544,24 @@ impl NewsExecution {
                                 .iter()
                                 .all(|a| after.iter().any(|b| same_story(a, b)))),
                     "news real reopen feed comparison changed",
-                )
+                )?;
+                match (&self.first.navigation, &r.navigation) {
+                    (Some(_), Some(after)) => after.guard(&r.trace)?,
+                    (None, Some(_)) => {
+                        return Err(
+                            "news reopened private inventory has no original preimage".into()
+                        );
+                    }
+                    _ => {}
+                }
+                if let Some(private_search) = &r.private_search {
+                    need(
+                        r.navigation.is_some(),
+                        "reopened private search lacks its real navigation inventory",
+                    )?;
+                    private_search.guard(&r.trace)?;
+                }
+                Ok(())
             }
             _ => Err(
                 "news saved second observations cannot replace an actual finished second history"
@@ -1508,9 +1580,21 @@ impl NewsExecution {
         if self.first.search.is_some() {
             out.push("news.search");
         }
-        // Navigation additionally requires preservation of preexisting private
-        // history/bookmarks/preferences (or genuine positive fresh absence).
-        // This actual UI flow does not manufacture either authority.
+        if let (Some(before), Some(article), Some(reopened)) =
+            (&self.first.navigation, &self.first.article, &self.reopened)
+        {
+            if self.first.search.is_some()
+                && scrolling_proved(&self.first.trace, article) == Ok(true)
+                && reopened.feed_titles_preserved
+                && reopened.private_search.is_some()
+                && reopened
+                    .navigation
+                    .as_ref()
+                    .is_some_and(|after| before.preserved_by(after, &article.selected))
+            {
+                out.push("news.navigation");
+            }
+        }
         out
     }
     pub(super) fn comparison(&self) -> Result<Value, String> {
@@ -1531,7 +1615,15 @@ impl NewsExecution {
             "selected_article":self.first.article.as_ref().map(|a|json!({"title_sha256":digest(a.selected.title.as_bytes()),
                 "publisher_sha256":digest(a.selected.publisher.as_bytes()),"real_two_direction_scroll_and_return":scrolling_proved(&self.first.trace,a).unwrap_or(false)})),
             "completed_business_gates":self.completed_gates(),
-            "navigation_pending":"actual_complete_preexisting_history_bookmarks_preferences_or_positive_fresh_absence",
+            "private_state_before":self.first.navigation.as_ref().map(navigation::Snapshot::comparison),
+            "private_state_reopened":self.reopened.as_ref().and_then(|r|r.navigation.as_ref()).map(navigation::Snapshot::comparison),
+            "navigation_pending":if self.completed_gates().contains(&"news.navigation") { None }
+                else { Some("actual_complete_history_bookmarks_preferences_home_default_back_refresh_and_private_search") },
+            "original_and_reopened_private_search_observed":self.first.search.is_some()
+                && self.reopened.as_ref().is_some_and(|r|r.private_search.is_some()),
+            "legacy_search_history_contents_enumerated":false,
+            "queries_submitted_only_with_positive_original_private_mode":self.first.search.is_some(),
+            "back_path":"actual_owned_toolbar_control","android_back_key_refresh_branch_exercised":false,
             "media_pending":"same_news_item_advancing_frames_actual_output_audio_pause_resume_seek_stop",
             "recovery_pending":"source_owned_scoped_failure_prerequisite_restore_and_actual_successful_retry",
             "login_post_comment_order_payment_or_account_change_attempted":false,
@@ -1549,7 +1641,15 @@ pub(super) fn run(
     need(supports(package), "news executor package differs")?;
     before(end)?;
     let mut first = Phase::new(false);
-    article_flow(&mut first, s, i, end)?;
+    let initial = first.trace.frame(s, i, end)?;
+    if stories(&first.trace, initial, None)?.len() >= 2 {
+        first.navigation = navigation::observe(&mut first.trace, s, i, initial, end)?;
+    }
+    let feed = first
+        .navigation
+        .as_ref()
+        .map_or(initial, navigation::Snapshot::final_frame);
+    article_flow(&mut first, s, i, feed, end)?;
     search_flow(&mut first, s, i, end)?;
     before(end)?;
     Ok(NewsExecution {
@@ -1677,11 +1777,13 @@ mod tests {
     }
     #[test]
     fn news_source_bounds_leave_existing_family_contracts_and_original_deadline_intact() {
-        assert_eq!(additional_window_seconds(), 6930);
-        assert_eq!(second_business_seconds(), 770);
-        assert_eq!(first_max_extra_ui_commands(), 200);
-        assert_eq!(reopen_max_ui_commands(), 25);
+        assert_eq!(additional_window_seconds(), 23850);
+        assert_eq!(second_business_seconds(), 9830);
+        assert_eq!(first_max_extra_ui_commands(), 470);
+        assert_eq!(reopen_max_ui_commands(), 331);
+        assert_eq!(scoped_captures_bound(), 45);
         assert!(first_max_extra_ui_commands() + 39 < 512);
+        assert!(reopen_max_ui_commands() + 39 < 512);
         assert!(RETAINED_REPLY_BYTES * 2 < 2_147_483_648);
         assert!(before(Instant::now()).is_err());
         assert!(!supports("com.ss.android.article.lite"));

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ControlError, ControlRequest, ControlResponse, MAX_MESSAGE_BYTES, MAX_RESPONSE_BYTES, apk,
-    io_error,
+    apk, io_error, ControlError, ControlRequest, ControlResponse, MAX_MESSAGE_BYTES,
+    MAX_RESPONSE_BYTES,
 };
 
 pub(super) const LOG_HINT: &str = "Check the logs with:\n  journalctl -b -u droidloomd.service -n 200 --no-pager\n  journalctl --user -b -u droidloom.service -n 100 --no-pager";
@@ -53,7 +53,9 @@ pub(super) fn response_timeout(request: &ControlRequest) -> Duration {
         }
         ControlRequest::ObservePackageHelp { .. } => crate::native_package_help::COMMAND_LIMIT,
         ControlRequest::InstallIhgHelper { .. } => crate::native_ihg_helper::INSTALL_LIMIT,
-        ControlRequest::InstallWorkingOriginals { .. } => crate::native_working_install::PACKAGE_LIMIT,
+        ControlRequest::InstallWorkingOriginals { .. } => {
+            crate::native_working_install::PACKAGE_LIMIT
+        }
         ControlRequest::InstallEmptyMeituan { .. } => crate::native_empty_meituan_install::LIMIT,
         ControlRequest::ObserveIhgHelperState { .. } => crate::native_ihg_helper::STATE_LIMIT,
         #[cfg(target_os = "linux")]
@@ -71,7 +73,13 @@ fn response_limit(request: &ControlRequest) -> u64 {
             crate::native_application_ui_gateway::MAX_RESPONSE_BYTES as u64
         }
         #[cfg(target_os = "linux")]
-        ControlRequest::NativeFixture { .. } => crate::native_leaf_fixture::MAX_RESPONSE_BYTES as u64,
+        ControlRequest::NativeFixture { request } => {
+            if request.action() == crate::native_leaf_fixture::FixtureAction::ImeExercise {
+                (2 * request.response_limit() + 65536) as u64
+            } else {
+                crate::native_leaf_fixture::MAX_RESPONSE_BYTES as u64
+            }
+        }
         _ => MAX_RESPONSE_BYTES,
     }
 }
@@ -208,12 +216,15 @@ pub(super) fn request_on_with_file_until(
         ));
     }
     let mut pending = if let Some(file) = file {
-        stream.set_write_timeout(Some(remaining()?.min(Duration::from_secs(2))))
+        stream
+            .set_write_timeout(Some(remaining()?.min(Duration::from_secs(2))))
             .map_err(|e| io_error("bound original descriptor handoff", e))?;
         apk::send_file(&stream, encoded[0], file)?;
         remaining()?;
         &encoded[1..]
-    } else { encoded.as_slice() };
+    } else {
+        encoded.as_slice()
+    };
     while !pending.is_empty() {
         stream
             .set_write_timeout(Some(remaining()?.min(Duration::from_secs(2))))
@@ -431,28 +442,24 @@ mod tests {
             thread::sleep(Duration::from_millis(200));
         });
         let started = Instant::now();
-        assert!(
-            request_on_until(
-                client,
-                &ControlRequest::Status,
-                started + Duration::from_millis(40)
-            )
-            .is_err()
-        );
+        assert!(request_on_until(
+            client,
+            &ControlRequest::Status,
+            started + Duration::from_millis(40)
+        )
+        .is_err());
         assert!(started.elapsed() < Duration::from_secs(1));
         worker.join().unwrap();
     }
     #[test]
     fn native_leaf_expired_budget_sends_nothing_and_live_budget_reads_real_response() {
         let (client, mut server) = UnixStream::pair().unwrap();
-        assert!(
-            request_on_until(
-                client,
-                &ControlRequest::Status,
-                Instant::now() - Duration::from_millis(1)
-            )
-            .is_err()
-        );
+        assert!(request_on_until(
+            client,
+            &ControlRequest::Status,
+            Instant::now() - Duration::from_millis(1)
+        )
+        .is_err());
         let mut raw = Vec::new();
         server.read_to_end(&mut raw).unwrap();
         assert!(raw.is_empty());
@@ -478,19 +485,31 @@ mod tests {
     fn normal_user_zero_firefox_wait_covers_the_existing_three_hundred_second_owner() {
         use super::super::application_probe::{ApplicationInspection, RuntimeEpoch};
         let mut app = ApplicationInspection {
-            package: "org.mozilla.firefox".into(), user: 0, uid: 10_123, version_code: 1,
+            package: "org.mozilla.firefox".into(),
+            user: 0,
+            uid: 10_123,
+            version_code: 1,
             epoch: RuntimeEpoch {
-                boot_id: "comparison-only".into(), cell_host_pid: 1,
-                framework_host_pid: 2, framework_start_ticks: 3,
+                boot_id: "comparison-only".into(),
+                cell_host_pid: 1,
+                framework_host_pid: 2,
+                framework_start_ticks: 3,
             },
             apks: vec![],
         };
         let request = |expected| ControlRequest::OpenBrowser {
-            expected, url: "https://www.selenium.dev/selenium/web/formPage.html".into(),
+            expected,
+            url: "https://www.selenium.dev/selenium/web/formPage.html".into(),
         };
-        assert_eq!(response_timeout(&request(app.clone())), Duration::from_secs(330));
+        assert_eq!(
+            response_timeout(&request(app.clone())),
+            Duration::from_secs(330)
+        );
         app.user = 1;
-        assert_eq!(response_timeout(&request(app.clone())), Duration::from_secs(250));
+        assert_eq!(
+            response_timeout(&request(app.clone())),
+            Duration::from_secs(250)
+        );
         app.user = 0;
         app.package.push_str(".other");
         assert_eq!(response_timeout(&request(app)), Duration::from_secs(250));
@@ -624,11 +643,9 @@ mod tests {
         )
         .unwrap();
         assert!(response.ok);
-        assert!(
-            messages
-                .iter()
-                .any(|message| message == "Android boot phase: input service")
-        );
+        assert!(messages
+            .iter()
+            .any(|message| message == "Android boot phase: input service"));
         worker.join().unwrap();
     }
 
@@ -683,11 +700,9 @@ mod tests {
             assert!(error.contains("journalctl -b -u droidloomd.service"));
             assert!(error.contains("may still finish in the background"));
             if !chatty {
-                assert!(
-                    messages
-                        .iter()
-                        .any(|message| message.contains("seconds remaining"))
-                );
+                assert!(messages
+                    .iter()
+                    .any(|message| message.contains("seconds remaining")));
             }
             drop(client);
             worker.join().unwrap();
@@ -700,16 +715,14 @@ mod tests {
             let (mut client, mut server) = UnixStream::pair().unwrap();
             server.write_all(bytes).unwrap();
             drop(server);
-            assert!(
-                read_response(
-                    &mut client,
-                    Instant::now(),
-                    Duration::from_secs(1),
-                    UPDATE_INTERVAL,
-                    None
-                )
-                .is_err()
-            );
+            assert!(read_response(
+                &mut client,
+                Instant::now(),
+                Duration::from_secs(1),
+                UPDATE_INTERVAL,
+                None
+            )
+            .is_err());
         }
     }
 
@@ -729,7 +742,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod original_fd_deadline_tests {
     use super::*;
@@ -742,23 +754,52 @@ mod original_fd_deadline_tests {
             let (first, received) = apk::receive_file(&receiver).unwrap();
             let file = received.unwrap();
             super::super::apk_payload::validate(&file, &[12]).unwrap();
-            let mut raw = [0; 12]; file.read_exact_at(&mut raw, 0).unwrap();
+            let mut raw = [0; 12];
+            file.read_exact_at(&mut raw, 0).unwrap();
             assert_eq!(&raw, b"PK\x03\x04original");
-            let mut wire = vec![first]; receiver.read_to_end(&mut wire).unwrap();
-            assert_eq!(serde_json::from_slice::<ControlRequest>(&wire).unwrap(), ControlRequest::Install { user: 0 });
-            let response = ControlResponse { ok: true, state: super::super::CellState::Running,
-                message: "test transport only".into(), host_pid: None, launch: None,
-                applications: None, application_icon: None, diagnostics: None,
-                inspection: None, image_custody: None, runtime_vintf: None };
-            let raw = serde_json::to_vec(&response).unwrap(); receiver.write_all(&raw).unwrap();
+            let mut wire = vec![first];
+            receiver.read_to_end(&mut wire).unwrap();
+            assert_eq!(
+                serde_json::from_slice::<ControlRequest>(&wire).unwrap(),
+                ControlRequest::Install { user: 0 }
+            );
+            let response = ControlResponse {
+                ok: true,
+                state: super::super::CellState::Running,
+                message: "test transport only".into(),
+                host_pid: None,
+                launch: None,
+                applications: None,
+                application_icon: None,
+                diagnostics: None,
+                inspection: None,
+                image_custody: None,
+                runtime_vintf: None,
+            };
+            let raw = serde_json::to_vec(&response).unwrap();
+            receiver.write_all(&raw).unwrap();
         });
         let end = Instant::now() + Duration::from_secs(3);
-        let response = request_on_with_file_until(sender, &ControlRequest::Install { user: 0 }, Some(&payload), end).unwrap();
-        assert!(response.ok); assert!(Instant::now() < end); worker.join().unwrap();
+        let response = request_on_with_file_until(
+            sender,
+            &ControlRequest::Install { user: 0 },
+            Some(&payload),
+            end,
+        )
+        .unwrap();
+        assert!(response.ok);
+        assert!(Instant::now() < end);
+        worker.join().unwrap();
         let (sender, mut receiver) = UnixStream::pair().unwrap();
-        assert!(request_on_with_file_until(sender, &ControlRequest::Install { user: 0 },
-            Some(&payload), Instant::now()).is_err());
+        assert!(request_on_with_file_until(
+            sender,
+            &ControlRequest::Install { user: 0 },
+            Some(&payload),
+            Instant::now()
+        )
+        .is_err());
         // An expired caller cannot transmit even the SCM_RIGHTS first byte.
-        let mut one = [0]; assert_eq!(receiver.read(&mut one).unwrap(), 0);
+        let mut one = [0];
+        assert_eq!(receiver.read(&mut one).unwrap(), 0);
     }
 }

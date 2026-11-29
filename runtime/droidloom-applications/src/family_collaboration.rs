@@ -1,4 +1,4 @@
-//! Read-only explicitly authorized collaboration observations from the actual owned session.
+//! Explicitly authorized collaboration observations from the actual owned session.
 //! The selected original APK, native replies, decoded window pixels and finished
 //! histories remain bound together. Static resource names and an observed login never mint a gate.
 use droidloom_supervisor::control::application_probe::ApplicationInspection;
@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 #[path = "family_collaboration_document.rs"]
 mod document;
+#[path = "family_collaboration_draft.rs"]
+mod draft;
 
 const PACKAGE: &str = "com.ss.android.lark";
 const ORIGINAL_APK_SHA256: &str =
@@ -21,11 +23,14 @@ const ORIGINAL_APK_SHA256: &str =
 const ORIGINAL_APK_BYTES: u64 = 397_857_672;
 // The maximal normal route includes four navigation clicks and a declared
 // readonly document: seven more image frames, nine actions (four double-request
-// text/scroll operations), plus two explicit post-text dumps. No retries.
-const FIRST_REQUESTS: usize = 2 * 12 + 13 + 4 + 2;
-const SECOND_REQUESTS: usize = 2;
-const FIRST_CAPTURES: usize = 12;
-const SECOND_CAPTURES: usize = 1;
+// text/scroll operations), plus two explicit post-text dumps. A declared owned
+// empty draft adds 22 requests/six images; eight requests/two images remain
+// reserved for failed-draft cleanup. The separate reopen adds six requests/two
+// images and never writes. Failure cleanup does not retry or accept a gate.
+const FIRST_REQUESTS: usize = 43 + 22 + 8;
+const SECOND_REQUESTS: usize = 2 + 6;
+const FIRST_CAPTURES: usize = 12 + 6 + 2;
+const SECOND_CAPTURES: usize = 1 + 2;
 const RETAINED_REPLY_BYTES: usize = 64 * 1024 * 1024;
 pub(super) fn supports(package: &str) -> bool {
     package == PACKAGE
@@ -42,13 +47,16 @@ pub(super) fn first_max_extra_ui_commands() -> u32 {
     FIRST_REQUESTS as u32 * 3 + FIRST_CAPTURES as u32 * 7
 }
 pub(super) fn first_max_extra_actions() -> u32 {
-    13
+    13 + 6 + 2
 }
 pub(super) fn reopen_max_ui_commands() -> u32 {
     SECOND_REQUESTS as u32 * 3 + SECOND_CAPTURES as u32 * 7
 }
 pub(super) fn reopen_max_actions() -> u32 {
-    0
+    2
+}
+pub(super) fn scoped_captures_bound() -> usize {
+    FIRST_CAPTURES + SECOND_CAPTURES
 }
 fn need(ok: bool, why: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(why.into()) }
@@ -239,6 +247,8 @@ enum Role {
     Document,
     Back,
     Scroll,
+    Conversation,
+    DraftInput,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 enum Operation {
@@ -268,12 +278,13 @@ impl Operation {
 }
 fn allowed_operation(role: Role, op: Operation, written: Option<&str>) -> bool {
     match (role, op, written) {
+        (Role::DraftInput, Operation::SetText, Some(value)) => draft::allowed_text(value),
         (Role::Input, Operation::SetText, Some(value)) => {
             value.len() <= 256 && !value.chars().any(char::is_control)
         }
         (Role::Scroll, Operation::Forward | Operation::Backward, None) => true,
         (
-            Role::Page | Role::SearchEntry | Role::Submit | Role::Document | Role::Back,
+            Role::Page | Role::SearchEntry | Role::Submit | Role::Document | Role::Back | Role::Conversation,
             Operation::Click,
             None,
         ) => true,
@@ -398,7 +409,7 @@ impl Trace {
     ) -> Result<usize, String> {
         need(
             allowed_operation(target.role, op, written),
-            "collaboration operation is outside fixed readonly search/document controls",
+            "collaboration operation is outside fixed navigation/document/owned-draft controls",
         )?;
         self.reserve(op.requests(), true, end)?;
         let reply = match op {
@@ -683,7 +694,7 @@ fn resource(n: &Value, suffix: &str) -> bool {
     text(n, "resource-id") == format!("{PACKAGE}:id/{suffix}")
 }
 fn structural_region(n: &Value) -> bool {
-    resource(n, NAV_BAR) || PAGE_ROOTS.iter().any(|name| resource(n, name))
+    resource(n, NAV_BAR) || PAGE_ROOTS.iter().any(|name| resource(n, name)) || draft::structural(n)
 }
 fn bounded_identity(value: &str) -> bool {
     let count = value.chars().count();
@@ -960,6 +971,7 @@ struct Reopen {
     frame: usize,
     workspace: Option<WorkspaceIdentity>,
     login: bool,
+    draft: Option<draft::DraftReopen>,
 }
 pub(super) struct CollaborationExecution {
     first: Trace,
@@ -969,6 +981,7 @@ pub(super) struct CollaborationExecution {
     target_owned_accounts: usize,
     navigation: Vec<Navigation>,
     document: Option<document::DocumentExecution>,
+    draft: Option<draft::DraftExecution>,
     stop: &'static str,
     reopened: Option<Reopen>,
     original_end: Instant,
@@ -1002,11 +1015,16 @@ impl CollaborationExecution {
         let frame = trace.frame(s, i, end)?;
         let identity = workspace(&trace, frame)?;
         let login = authentication_surface(trace.body(trace.frames[frame].after)?)?;
+        let draft = if let Some(draft) = &self.draft {
+            need(!login && identity == self.workspace, "owned draft reopen changed its authorized account")?;
+            Some(draft.reopen(&mut trace, s, i, frame, end)?)
+        } else { None };
         self.reopened = Some(Reopen {
             trace,
             frame,
             workspace: identity,
             login,
+            draft,
         });
         before(end)
     }
@@ -1064,11 +1082,20 @@ impl CollaborationExecution {
                     .as_ref()
                     .ok_or("document has no actual workspace")?,
             )?;
+            prior = document.final_frame();
+        }
+        if let Some(draft) = &self.draft {
+            need(self.navigation.len() == ROUTE.len() && draft.origin() == prior,
+                "owned draft did not begin after its original completed workspace route")?;
+            draft.guard(&self.first, self.workspace.as_ref().ok_or("owned draft lacks actual workspace")?)?;
+            prior = draft.final_frame();
         }
         need(
             self.first.actions()
-                == self.navigation.len() as u32 + self.document.as_ref().map_or(0, |v| v.actions()),
-            "collaboration readonly route contains an extra mutation",
+                == self.navigation.len() as u32 + self.document.as_ref().map_or(0, |v| v.actions())
+                    + self.draft.as_ref().map_or(0, |v|v.actions())
+                && prior + 1 == self.first.frames.len(),
+            "collaboration route contains an extra mutation or unowned image frame",
         )?;
         Ok(())
     }
@@ -1092,9 +1119,14 @@ impl CollaborationExecution {
                             == authentication_surface(
                                 r.trace.body(r.trace.frames[r.frame].after)?,
                             )?
-                        && r.trace.actions() == 0,
+                        && r.trace.actions() == if r.draft.is_some() { 2 } else { 0 },
                     "collaboration actual distinct reopen or readonly identity differs",
                 )?;
+                match (&self.draft, &r.draft) {
+                    (Some(draft), Some(reopened)) => draft.guard_reopen(&r.trace, reopened)?,
+                    (None, None) => need(r.trace.frames.len() == 1, "readonly reopen has extra image frames")?,
+                    _ => return Err("owned draft separate reopen is incomplete".into()),
+                }
             }
             _ => return Err(
                 "collaboration saved comparisons cannot replace its retained actual second history"
@@ -1134,6 +1166,9 @@ impl CollaborationExecution {
                 out.push("collaboration.search");
                 out.push("collaboration.documents");
             }
+            if self.draft.is_some() && self.reopened.as_ref().is_some_and(|r|r.draft.is_some()) {
+                out.push("collaboration.compose");
+            }
         }
         out
     }
@@ -1158,7 +1193,10 @@ impl CollaborationExecution {
             "declared_readonly_document":self.document.as_ref().map(|v|v.comparison()),
             "search_document_pending":self.document.is_none(),
             "missing_document_condition":"normally_declared_document_fixture_and_matching_actual_authorized_workspace_body_image_scroll_return",
-            "compose_pending":"uniquely_owned_unsent_local_draft_with_actual_reversible_restore",
+            "owned_unsent_draft":self.draft.as_ref().map(|v|v.comparison()),
+            "owned_draft_reopened_empty":self.reopened.as_ref().is_some_and(|r|r.draft.is_some()),
+            "compose_pending":self.draft.is_none() || !self.reopened.as_ref().is_some_and(|r|r.draft.is_some()),
+            "missing_draft_condition":"normally_declared_existing_authorized_conversation_exact_identity_original_empty_editor_reversible_owned_unicode_and_actual_empty_separate_reopen",
             "recovery_pending":"declared_owned_denial_or_unavailable_resource_and_normal_prerequisite_restore",
             "message_invite_post_upload_order_payment_otp_login_or_account_change_attempted":false,
             "host_network_or_permission_state_changed":false,"runtime_qualified":false,"production_ready":false,"comparison_only":true}),
@@ -1191,6 +1229,7 @@ pub(super) fn run(
         target_owned_accounts: count,
         navigation: vec![],
         document: None,
+        draft: None,
         stop: "workspace_surface_or_account_source_not_observed",
         reopened: None,
         original_end: end,
@@ -1248,8 +1287,16 @@ pub(super) fn run(
             previous,
             end,
         )?;
+        if let Some(document) = &out.document {
+            previous = document.final_frame();
+        }
+        scope.require_readonly_subject(main, application, end)?;
+        out.draft = draft::run(&mut out.first, s, i, fixture,
+            out.workspace.as_ref().ok_or("owned draft missing actual workspace")?, previous, end)?;
     }
-    out.stop = if out.document.is_some() {
+    out.stop = if out.draft.is_some() {
+        "owned_unsent_draft_reversible_restoration_observed_separate_reopen_and_recovery_pending"
+    } else if out.document.is_some() {
         "readonly_navigation_search_document_observed_owned_draft_and_recovery_prerequisites_pending"
     } else {
         "readonly_navigation_observed_declared_document_or_matching_actual_workspace_pending"
@@ -1344,6 +1391,7 @@ mod tests {
                     target_owned_accounts: count,
                     navigation: vec![],
                     document: None,
+                    draft: None,
                     stop: "test",
                     reopened: None,
                     original_end: end,
@@ -1359,6 +1407,7 @@ mod tests {
                     frame: 0,
                     workspace: None,
                     login: true,
+                    draft: None,
                 });
                 assert!(e.completed_gates().is_empty());
             }
@@ -1397,16 +1446,18 @@ mod tests {
     }
     #[test]
     fn collaboration_maximal_readonly_document_route_preserves_exact_navigation_and_reopen() {
-        assert_eq!(FIRST_REQUESTS, 43);
-        assert_eq!(SECOND_REQUESTS, 2);
-        assert_eq!(FIRST_CAPTURES, 12);
-        assert_eq!(SECOND_CAPTURES, 1);
-        assert_eq!(first_max_extra_actions(), 13);
-        assert_eq!(reopen_max_actions(), 0);
-        assert_eq!(first_max_extra_ui_commands(), 213);
-        assert_eq!(reopen_max_ui_commands(), 13);
-        assert_eq!(additional_window_seconds(), 6710);
-        assert_eq!(second_business_seconds(), 370);
+        assert_eq!(FIRST_REQUESTS, 73);
+        assert_eq!(SECOND_REQUESTS, 8);
+        assert_eq!(FIRST_CAPTURES, 20);
+        assert_eq!(SECOND_CAPTURES, 3);
+        assert_eq!(first_max_extra_actions(), 21);
+        assert_eq!(reopen_max_actions(), 2);
+        assert_eq!(first_max_extra_ui_commands(), 359);
+        assert_eq!(reopen_max_ui_commands(), 45);
+        assert_eq!(additional_window_seconds(), 12010);
+        assert_eq!(second_business_seconds(), 1310);
+        assert!(first_max_extra_ui_commands() + 39 < 512);
+        assert_eq!(scoped_captures_bound(), 23);
         assert!(!supports("com.larksuite.suite"));
         assert!(!supports("com.ss.android.article.news"));
         assert_eq!(

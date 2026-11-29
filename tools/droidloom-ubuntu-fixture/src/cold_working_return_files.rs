@@ -86,13 +86,31 @@ impl WorkingReturnedFiles {
                     );
                 }
                 ensure(
-                    required.len() == 16,
-                    "returned runtime lost its exact sixteen source files",
+                    required.len() == 21,
+                    "returned runtime lost its exact twenty-one source files",
+                )?;
+                for (destination, target) in sources.runtime_links() {
+                    ensure(
+                        required
+                            .insert(
+                                destination.clone(),
+                                Payload::Symlink {
+                                    target: target.clone(),
+                                },
+                            )
+                            .is_none(),
+                        "returned working session link collides with a runtime file",
+                    )?;
+                }
+                ensure(
+                    required.len() == 23,
+                    "returned runtime lost its two exact session links",
                 )?;
                 for name in [
                     "/etc/droidloom/qualification",
                     "/etc/droidloom/host-mac",
                     "/etc/droidloom-maintenance",
+                    super::super::working_runtime::SESSION_WANTS,
                 ] {
                     optional.insert(PathBuf::from(name));
                 }

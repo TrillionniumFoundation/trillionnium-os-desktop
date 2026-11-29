@@ -9,12 +9,15 @@
 
 use thiserror::Error;
 
+/// Fixed receiver-only IME records; decoded values grant no live authority.
+pub mod ime_fixture;
+
 /// Protocol marker at the start of each sequenced-packet record.
 pub const MAGIC: [u8; 4] = *b"DLTC";
 /// Supported protocol major.
 pub const PROTOCOL_MAJOR: u16 = 3;
 /// Supported protocol minor.
-pub const PROTOCOL_MINOR: u16 = 0;
+pub const PROTOCOL_MINOR: u16 = 1;
 /// Fixed bytes before the opcode-specific payload.
 pub const HEADER_BYTES: usize = 24;
 /// Maximum complete task-control record.

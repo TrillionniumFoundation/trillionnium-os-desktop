@@ -7,8 +7,8 @@ use crate::production_selection::early_generation::{
     EarlyApplicationAuthority, EarlyTaskControlEndpoint, EarlyTaskControlPeer,
 };
 use droidloom_task_control::{
-    ControlRequest, ControlResponse, MAX_RECORD_BYTES, PROTOCOL_MAJOR, decode_response,
-    encode_request,
+    decode_response, encode_request, ControlRequest, ControlResponse, MAX_RECORD_BYTES,
+    PROTOCOL_MAJOR,
 };
 use std::mem;
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
@@ -29,6 +29,7 @@ pub(crate) struct ApplicationTaskControl {
     socket: File,
     endpoint: Endpoint,
     composer: Option<Peer>,
+    binding: Option<(u64, u64)>,
     package: String,
     deadline: Instant,
     phase: Phase,
@@ -314,6 +315,7 @@ fn connect_owned(
         socket: connection.socket,
         endpoint,
         composer: None,
+        binding: None,
         package: package.into(),
         deadline,
         phase: Phase::Hello,
@@ -323,11 +325,36 @@ fn connect_owned(
     Ok(value)
 }
 
+fn ime_launch_window(
+    package: &str,
+    held: Instant,
+    launch: Instant,
+    original: Instant,
+    now: Instant,
+) -> Result<()> {
+    require(
+        package == crate::native_ime_contract::RECEIVER_PACKAGE
+            && original == held
+            && launch <= held
+            && launch.checked_duration_since(now).is_some_and(|left| {
+                !left.is_zero() && left <= droidloom_task_launcher::effects::LAUNCH_LIMIT
+            }),
+        "IME launch cap is outside the original held channel lifetime",
+    )
+}
+
 impl ApplicationTaskControl {
     fn revalidate_owned(&self, authority: Authority<'_, '_>, deadline: Instant) -> Result<()> {
         require(
-            deadline == self.deadline && Instant::now() < deadline,
+            deadline == self.deadline,
             "task-control fixed deadline changed or expired",
+        )?;
+        self.revalidate_io_before(authority, deadline)
+    }
+    fn revalidate_io_before(&self, authority: Authority<'_, '_>, deadline: Instant) -> Result<()> {
+        require(
+            deadline <= self.deadline && Instant::now() < deadline,
+            "task-control I/O exceeded the immutable original lifetime",
         )?;
         self.endpoint
             .revalidate_connection(authority, &self.socket, deadline)
@@ -344,11 +371,11 @@ impl ApplicationTaskControl {
     }
 
     fn wait(&self, authority: Authority<'_, '_>, event: i16, deadline: Instant) -> Result<()> {
-        self.revalidate_owned(authority, deadline)?;
+        self.revalidate_io_before(authority, deadline)?;
         authority
             .progress_inherited_native(deadline)
             .map_err(external)?;
-        self.revalidate_owned(authority, deadline)?;
+        self.revalidate_io_before(authority, deadline)?;
         let mut poll = libc::pollfd {
             fd: self.socket.as_raw_fd(),
             events: event,
@@ -371,7 +398,7 @@ impl ApplicationTaskControl {
             poll.revents & (libc::POLLNVAL | libc::POLLERR | libc::POLLHUP) == 0,
             "task-control connection failed",
         )?;
-        self.revalidate_owned(authority, deadline)
+        self.revalidate_io_before(authority, deadline)
     }
 
     fn exchange_owned(
@@ -381,6 +408,15 @@ impl ApplicationTaskControl {
         deadline: Instant,
     ) -> Result<ControlResponse> {
         self.revalidate_owned(authority, deadline)?;
+        self.exchange_before(authority, request, deadline)
+    }
+    fn exchange_before(
+        &mut self,
+        authority: Authority<'_, '_>,
+        request: &ControlRequest,
+        deadline: Instant,
+    ) -> Result<ControlResponse> {
+        self.revalidate_io_before(authority, deadline)?;
         let expected = requested_phase(self.phase, request, &self.package)?;
         let bytes = encode_request(request).map_err(external)?;
         require(
@@ -390,8 +426,53 @@ impl ApplicationTaskControl {
         // Even a partial/ambiguous failure consumes this session. No repeated
         // Hello, re-registration or new connection can hide a side effect.
         self.phase = Phase::Failed;
+        let raw = self.exchange_record_owned(authority, &bytes, deadline)?;
+        let response = decode_response(&raw).map_err(external)?;
+        if let ControlResponse::Error {
+            request_id,
+            code,
+            message,
+        } = &response
+        {
+            let expected_id = match request {
+                ControlRequest::Hello { .. } => 0,
+                ControlRequest::RegisterDirect { request_id, .. } => *request_id,
+                _ => return Err(reject("task-control error for a forbidden operation")),
+            };
+            require(
+                *request_id == expected_id,
+                "task-control error correlation differs",
+            )?;
+            self.revalidate_io_before(authority, deadline)?;
+            return Err(reject(format!(
+                "task-control server error {code:?}: {message}"
+            )));
+        }
+        require(
+            matching_response(request, &response),
+            "task-control response correlation differs",
+        )?;
+        self.revalidate_io_before(authority, deadline)?;
+        if let ControlResponse::Bound { object, task, .. } = &response {
+            self.binding = Some((*object, *task));
+        }
+        self.phase = expected;
+        Ok(response)
+    }
+
+    fn exchange_record_owned(
+        &mut self,
+        authority: Authority<'_, '_>,
+        bytes: &[u8],
+        deadline: Instant,
+    ) -> Result<Vec<u8>> {
+        self.revalidate_io_before(authority, deadline)?;
+        require(
+            !bytes.is_empty() && bytes.len() <= MAX_RECORD_BYTES,
+            "task-control request bound",
+        )?;
         loop {
-            self.revalidate_owned(authority, deadline)?;
+            self.revalidate_io_before(authority, deadline)?;
             let sent = unsafe {
                 libc::send(
                     self.socket.as_raw_fd(),
@@ -417,7 +498,7 @@ impl ApplicationTaskControl {
             self.wait(authority, libc::POLLOUT, deadline)?;
         }
         let received = loop {
-            self.revalidate_owned(authority, deadline)?;
+            self.revalidate_io_before(authority, deadline)?;
             match receive_record(&self.socket)? {
                 Some(value) => break value,
                 None => self.wait(authority, libc::POLLIN, deadline)?,
@@ -435,34 +516,29 @@ impl ApplicationTaskControl {
         } else {
             self.composer = Some(peer);
         }
-        let response = decode_response(&received.body).map_err(external)?;
-        if let ControlResponse::Error {
-            request_id,
-            code,
-            message,
-        } = &response
-        {
-            let expected_id = match request {
-                ControlRequest::Hello { .. } => 0,
-                ControlRequest::RegisterDirect { request_id, .. } => *request_id,
-                _ => return Err(reject("task-control error for a forbidden operation")),
-            };
-            require(
-                *request_id == expected_id,
-                "task-control error correlation differs",
-            )?;
-            self.revalidate_owned(authority, deadline)?;
-            return Err(reject(format!(
-                "task-control server error {code:?}: {message}"
-            )));
-        }
-        require(
-            matching_response(request, &response),
-            "task-control response correlation differs",
+
+        self.revalidate_io_before(authority, deadline)?;
+        Ok(received.body)
+    }
+
+    /// Only the fixed newly-born IME receiver may borrow a shorter initial
+    /// launch window. The socket retains its original immutable lifetime;
+    /// poll/send/receive use this earlier end and never extend that lifetime.
+    pub(super) fn exchange_ime_launch_before(
+        &mut self,
+        owner: &EarlyApplicationAuthority<'_>,
+        request: &ControlRequest,
+        launch_end: Instant,
+        original_end: Instant,
+    ) -> Result<ControlResponse> {
+        ime_launch_window(
+            &self.package,
+            self.deadline,
+            launch_end,
+            original_end,
+            Instant::now(),
         )?;
-        self.revalidate_owned(authority, deadline)?;
-        self.phase = expected;
-        Ok(response)
+        self.exchange_before(Authority::Early(owner), request, launch_end)
     }
 
     pub(crate) fn complete(&self) -> Result<()> {
@@ -679,3 +755,43 @@ fn receive_record(socket: &File) -> Result<Option<Received>> {
 #[cfg(test)]
 #[path = "production_application_task_control_tests.rs"]
 mod tests;
+
+#[path = "production_application_task_ime.rs"]
+mod ime;
+pub(super) use ime::{validate_lifetime as validate_ime_lifetime, ImeTask};
+
+#[cfg(test)]
+mod ime_window_tests {
+    use super::*;
+    #[test]
+    fn ime_launch_io_uses_an_earlier_window_without_renewing_the_held_socket() {
+        let now = Instant::now();
+        let held = now + std::time::Duration::from_secs(900);
+        let launch = now + droidloom_task_launcher::effects::LAUNCH_LIMIT;
+        ime_launch_window(
+            crate::native_ime_contract::RECEIVER_PACKAGE,
+            held,
+            launch,
+            held,
+            now,
+        )
+        .unwrap();
+        for (package, deadline, end) in [
+            ("com.example.app", held, launch),
+            (
+                crate::native_ime_contract::RECEIVER_PACKAGE,
+                held + std::time::Duration::from_nanos(1),
+                launch,
+            ),
+            (crate::native_ime_contract::RECEIVER_PACKAGE, held, held),
+            (
+                crate::native_ime_contract::RECEIVER_PACKAGE,
+                held,
+                held + std::time::Duration::from_nanos(1),
+            ),
+            (crate::native_ime_contract::RECEIVER_PACKAGE, held, now),
+        ] {
+            assert!(ime_launch_window(package, held, end, deadline, now).is_err());
+        }
+    }
+}

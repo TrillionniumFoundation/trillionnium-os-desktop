@@ -47,6 +47,7 @@ mod travel_case;
 mod video_search_case;
 use droidloom_supervisor::control::application_probe::ApplicationInspection;
 use droidloom_supervisor::control::{
+    NativeImeCaseObservation, native_ime_case_window_seconds, native_ime_case_retained_journal_members_bound, observe_native_ime_case,
     NativeApplicationInspector, NativeFamilyUiEvidence, NativeGmsIdentityEvidence,
     NativeUiPermissionPreservation, NativeUiPermissionWindow, NativeUiStabilityEvidence,
     family_ui_retained_members_bound, family_ui_window_seconds, observe_native_family_ui,
@@ -95,6 +96,8 @@ fn business_window_seconds(package: &str) -> u64 {
         dialer_case::window_seconds()
     } else if delivery_start_case::supports(package) {
         delivery_start_case::window_seconds()
+    } else if NativeImeCaseObservation::supports(package){
+        native_ime_case_window_seconds()
     } else {
         0
     }
@@ -151,6 +154,7 @@ fn retained_journal_members_bound_for(package: &str) -> usize {
         } else {
             0
         }
+        + if NativeImeCaseObservation::supports(package){native_ime_case_retained_journal_members_bound()}else{0}
 }
 fn ordered_completed(
     row: &'static roster::PackageGates,
@@ -314,6 +318,7 @@ pub(super) struct FamilyObservation {
     browser: Option<browser_case::BrowserCaseObservation>,
     dialer: Option<dialer_case::DialerCaseObservation>,
     delivery_start: Option<delivery_start_case::DeliveryStartCaseObservation>,
+    ime:Option<NativeImeCaseObservation>,
     // Joins existing retained common owners; no additional query/FD/window.
     gms_identity: Option<NativeGmsIdentityEvidence>,
     business_facts: Vec<FamilyBusinessFact>,
@@ -364,8 +369,9 @@ impl FamilyObservation {
             &self.browser,
             &self.dialer,
             &self.delivery_start,
+            &self.ime,
         ) {
-            (Some(value), None, None, None, None, None, None, None, None, None) => {
+            (Some(value), None, None, None, None, None, None, None, None, None, None) => {
                 require(
                     retail_case::supports(row.package),
                     "retail history selected a different family contract",
@@ -375,7 +381,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates().to_vec(), value.comparison()?)
             }
-            (None, Some(value), None, None, None, None, None, None, None, None) => {
+            (None, Some(value), None, None, None, None, None, None, None, None, None) => {
                 require(
                     news_case::supports(row.package),
                     "news history selected another family contract",
@@ -385,7 +391,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, Some(value), None, None, None, None, None, None, None) => {
+            (None, None, Some(value), None, None, None, None, None, None, None, None) => {
                 require(
                     collaboration_case::supports(row.package),
                     "collaboration history selected another family contract",
@@ -395,7 +401,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, Some(value), None, None, None, None, None, None) => {
+            (None, None, None, Some(value), None, None, None, None, None, None, None) => {
                 require(
                     travel_case::supports(row.package),
                     "travel history selected another family contract",
@@ -405,7 +411,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, Some(value), None, None, None, None, None) => {
+            (None, None, None, None, Some(value), None, None, None, None, None, None) => {
                 require(
                     housing_case::supports(row.package),
                     "housing history selected another family contract",
@@ -415,7 +421,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, Some(value), None, None, None, None) => {
+            (None, None, None, None, None, Some(value), None, None, None, None, None) => {
                 require(
                     services_case::supports(row.package),
                     "services history selected another source contract",
@@ -425,7 +431,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, None, Some(value), None, None, None) => {
+            (None, None, None, None, None, None, Some(value), None, None, None, None) => {
                 require(
                     video_search_case::supports(row.package),
                     "video search history selected another source contract",
@@ -435,7 +441,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, None, None, Some(value), None, None) => {
+            (None, None, None, None, None, None, None, Some(value), None, None, None) => {
                 require(
                     browser_case::supports(row.package),
                     "browser history selected another source contract",
@@ -445,7 +451,7 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, None, None, None, Some(value), None) => {
+            (None, None, None, None, None, None, None, None, Some(value), None, None) => {
                 require(
                     dialer_case::supports(row.package),
                     "Dialer history selected another source contract",
@@ -455,14 +461,20 @@ impl FamilyObservation {
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, None, None, None, None, Some(value)) => {
+            (None, None, None, None, None, None, None, None, None, Some(value), None) => {
                 require(delivery_start_case::supports(row.package),
                     "delivery home history selected another source contract")?;
                 value.require_subject(&first.engine().facts().main, first.engine().application())?;
                 self.permissions.require_continuation(value.permissions())?;
                 (value.completed_gates(), value.comparison()?)
             }
-            (None, None, None, None, None, None, None, None, None, None) => {
+            (None,None,None,None,None,None,None,None,None,None,Some(value))=>{
+                require(NativeImeCaseObservation::supports(row.package),"IME history selected another family")?;
+                value.require_subject(&first.engine().facts().main,first.engine().application())?;
+                self.permissions.require_continuation(value.permissions())?;
+                (value.completed_gates(),value.comparison()?)
+            }
+            (None, None, None, None, None, None, None, None, None, None, None) => {
                 require(
                     !retail_case::supports(row.package)
                         && !news_case::supports(row.package)
@@ -473,7 +485,8 @@ impl FamilyObservation {
                         && !video_search_case::supports(row.package)
                         && !browser_case::supports(row.package)
                         && !dialer_case::supports(row.package)
-                        && !delivery_start_case::supports(row.package),
+                        && !delivery_start_case::supports(row.package)
+                        && !NativeImeCaseObservation::supports(row.package),
                     "a compiled business execution cannot be silently skipped",
                 )?;
                 if let Some(identity) = &self.gms_identity {
@@ -528,10 +541,11 @@ impl FamilyObservation {
             "browser_business":self.browser.as_ref().map(|value|value.comparison()).transpose()?,
             "dialer_business":self.dialer.as_ref().map(|value|value.comparison()).transpose()?,
             "delivery_start_business":self.delivery_start.as_ref().map(|value|value.comparison()).transpose()?,
+            "ime_business":self.ime.as_ref().map(|value|value.comparison()).transpose()?,
             "gms_identity":self.gms_identity.as_ref().map(|value|value.comparison(&self.ui,&self.permissions)).transpose()?,
             "business_facts":self.business_facts,"blocked":self.blocked,
             "decoded_pixels_retained_in_history":false,
-            "business_execution_attempted":self.retail.is_some() || self.news.is_some() || self.collaboration.is_some() || self.travel.is_some() || self.housing.is_some() || self.services.is_some() || self.video_search.is_some() || self.browser.is_some() || self.dialer.is_some() || self.delivery_start.is_some() || self.gms_identity.is_some(),
+            "business_execution_attempted":self.retail.is_some() || self.news.is_some() || self.collaboration.is_some() || self.travel.is_some() || self.housing.is_some() || self.services.is_some() || self.video_search.is_some() || self.browser.is_some() || self.dialer.is_some() || self.delivery_start.is_some() || self.ime.is_some() || self.gms_identity.is_some(),
             "complete_data_permissions_or_account_acceptance_inferred":false,
             "source_window_seconds":window_seconds_for(row.package),
             "source_maximum_retained_journal_members":retained_journal_members_bound_for(row.package),
@@ -663,6 +677,10 @@ pub(super) fn run_family_case(
             .min(original_end);
         Some(delivery_start_case::run(inspector, baseline, end)?)
     } else { None };
+    let ime=if NativeImeCaseObservation::supports(&application.package){
+        let end=(Instant::now()+Duration::from_secs(native_ime_case_window_seconds())).min(original_end);
+        Some(observe_native_ime_case(inspector,baseline,end)?)
+    }else{None};
     let (complete, basis) = if let Some(value) = &retail {
         (value.completed_gates().to_vec(), Some(value.comparison()?))
     } else if let Some(value) = &news {
@@ -683,6 +701,8 @@ pub(super) fn run_family_case(
         (value.completed_gates(), Some(value.comparison()?))
     } else if let Some(value) = &delivery_start {
         (value.completed_gates(), Some(value.comparison()?))
+    } else if let Some(value)=&ime {
+        (value.completed_gates(),Some(value.comparison()?))
     } else if let Some(value) = &gms_identity {
         (
             value.completed_gates().to_vec(),
@@ -716,6 +736,7 @@ pub(super) fn run_family_case(
         browser,
         dialer,
         delivery_start,
+        ime,
         gms_identity,
         business_facts,
         blocked,
@@ -894,6 +915,7 @@ mod tests {
                 + browser_case::retained_journal_members_bound()
                 + dialer_case::retained_journal_members_bound()
                 + delivery_start_case::retained_journal_members_bound()
+                + native_ime_case_retained_journal_members_bound()
         );
         assert_eq!(retained, droidloom_supervisor::control::physical_qualification_channel::budget::resources::FAMILY_JOURNAL_DESCRIPTORS);
         assert!(retained > 32_768); // the old family-only limit was insufficient
@@ -925,11 +947,11 @@ mod tests {
             pending,
             std::collections::BTreeSet::from(["news.navigation", "news.media", "news.recovery"])
         );
-        assert_eq!(window_seconds_for(row.package), 17_450);
-        assert_eq!(retained_journal_members_bound_for(row.package), 2_046);
+        assert_eq!(window_seconds_for(row.package), 34_370);
+        assert_eq!(retained_journal_members_bound_for(row.package), 4_422);
         assert!(!news_case::supports("com.ss.android.lark"));
         let now = Instant::now();
-        let end = now + Duration::from_secs(17_450);
+        let end = now + Duration::from_secs(34_370);
         require_window(row.package, now, end, end).unwrap();
         assert!(
             require_window(
@@ -944,8 +966,8 @@ mod tests {
     #[test]
     fn collaboration_contract_never_relabels_login_as_document_draft_or_recovery_success() {
         let row = family("com.ss.android.lark").unwrap();
-        assert_eq!(window_seconds_for(row.package), 17_230);
-        assert_eq!(retained_journal_members_bound_for(row.package), 2_058);
+        assert_eq!(window_seconds_for(row.package), 22_530);
+        assert_eq!(retained_journal_members_bound_for(row.package), 2_790);
         assert!(ordered_completed(row, &["news.search"]).is_err());
         assert_eq!(
             remaining(row, &["collaboration.account", "collaboration.navigation"])
@@ -1160,8 +1182,8 @@ mod tests {
         assert_eq!(pending.len(), row.business.len() - 1);
         assert!(pending.iter().all(|g| g.id() != "browser.document"
             && g.code() == &FamilyBlockCode::BrowserFixtureCasePending));
-        assert_eq!(window_seconds_for(row.package), 20_075);
-        assert_eq!(retained_journal_members_bound_for(row.package), 2_330);
+        assert_eq!(window_seconds_for(row.package), 41_745);
+        assert_eq!(retained_journal_members_bound_for(row.package), 4_914);
         assert_eq!(business_window_seconds(row.package),
             droidloom_supervisor::control::physical_qualification_channel::budget::BROWSER_ADDITIONAL_SECONDS);
         assert_eq!(
@@ -1173,7 +1195,7 @@ mod tests {
         );
         assert!(ordered_completed(row, &["browser.document", "browser.document"]).is_err());
         let now = Instant::now();
-        let end = now + Duration::from_secs(20_075);
+        let end = now + Duration::from_secs(41_745);
         require_window(row.package, now, end, end).unwrap();
         assert!(
             require_window(
@@ -1238,4 +1260,19 @@ mod tests {
         assert!(require_window(row.package,now,end+Duration::from_secs(1),end+Duration::from_secs(1)).is_err());
     }
 
+
+    #[test]
+    fn ime_business_requires_its_actual_consumer_and_retains_common_pair_budget(){
+        let row=family("org.fcitx.fcitx5.android").unwrap();
+        assert_eq!(ordered_completed(row,&[]).unwrap(),Vec::<&str>::new());
+        assert_eq!(remaining(row,&["ime.composition","ime.editing"]).iter().map(|g|g.id()).collect::<Vec<_>>(),vec!["ime.lifecycle"]);
+        assert!(ordered_completed(row,&["ime.composition","ime.composition"]).is_err());
+        assert!(ordered_completed(row,&["browser.document"]).is_err());
+        assert_eq!(window_seconds_for(row.package),14_232);
+        assert_eq!(retained_journal_members_bound_for(row.package),959);
+        assert_eq!(business_window_seconds(row.package),native_ime_case_window_seconds());
+        let now=Instant::now();let end=now+Duration::from_secs(14_232);
+        require_window(row.package,now,end,end).unwrap();
+        assert!(require_window(row.package,now,end+Duration::from_secs(1),end+Duration::from_secs(1)).is_err());
+    }
 }

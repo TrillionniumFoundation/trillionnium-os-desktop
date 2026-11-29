@@ -182,6 +182,22 @@ impl KernelOwner {
     }
 }
 
+/// Actual monotonic kernel clock used by the fixed task-input protocol.
+/// This observation is not a task, caller or deadline authority.
+pub fn monotonic_nanos() -> io::Result<u64> {
+    let mut value: libc::timespec = unsafe { mem::zeroed() };
+    // SAFETY: value is one writable timespec and the clock id is fixed.
+    cv(unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut value) })?;
+    need(
+        value.tv_sec >= 0 && (0..1_000_000_000).contains(&value.tv_nsec),
+        "monotonic clock returned an invalid time",
+    )?;
+    (value.tv_sec as u64)
+        .checked_mul(1_000_000_000)
+        .and_then(|n| n.checked_add(value.tv_nsec as u64))
+        .ok_or_else(|| io::Error::other("monotonic nanoseconds overflow"))
+}
+
 /// One task channel; every record is authorized before codec parsing.
 pub struct OwnerSession {
     socket: OwnedFd,
@@ -201,8 +217,14 @@ impl OwnerSession {
     /// Receive a finite record from the exact original owner. The kernel PIDFD
     /// and credentials belong to this packet, not the retired connector.
     pub fn receive(&self, limit: usize) -> io::Result<Vec<u8>> {
+        self.receive_until(limit, Instant::now() + Duration::from_secs(120))
+    }
+    /// Receive under a lifetime captured once by the caller's actual owner.
+    /// The old idle bound is still an upper bound; successive receives cannot
+    /// extend original_end. The record keeps the same kernel sender checks.
+    pub fn receive_until(&self, limit: usize, original_end: Instant) -> io::Result<Vec<u8>> {
         need(limit > 0 && limit <= MAX_BYTES, "native owner record bound")?;
-        let deadline = Instant::now() + Duration::from_secs(120);
+        let deadline = original_end.min(Instant::now() + Duration::from_secs(120));
         loop {
             self.revalidate()?;
             let left = deadline
@@ -266,6 +288,12 @@ impl OwnerSession {
                     )?;
                     alive(&sender)?;
                     self.revalidate()?;
+                    if Instant::now() >= deadline {
+                        return Err(io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            "native task record exceeded its original deadline",
+                        ));
+                    }
                     return Ok(bytes);
                 }
             }
@@ -624,6 +652,38 @@ mod tests {
         assert_eq!(bounded(&control).bytes, b"send");
         sender.send_record(b"original live owner", &[]).unwrap();
         let _ = control.receive_record();
+    }
+    #[test]
+    fn kernel_owner_absolute_receive_end_is_not_renewed_by_a_later_record() {
+        let (owner, _life) = owner();
+        let (channel, sender) = session(&owner);
+        let end = Instant::now() + Duration::from_millis(35);
+        sender.send_record(b"first", &[]).unwrap();
+        assert_eq!(channel.receive_until(64, end).unwrap(), b"first");
+        std::thread::sleep(Duration::from_millis(50));
+        sender.send_record(b"late", &[]).unwrap();
+        let began = Instant::now();
+        assert_eq!(
+            channel.receive_until(64, end).unwrap_err().kind(),
+            io::ErrorKind::TimedOut
+        );
+        assert!(began.elapsed() < Duration::from_secs(2));
+    }
+    #[test]
+    fn kernel_owner_absolute_empty_queue_times_out_without_the_old_idle_window() {
+        let (owner, _life) = owner();
+        let (channel, _sender) = session(&owner);
+        let began = Instant::now();
+        assert_eq!(
+            channel
+                .receive_until(64, began + Duration::from_millis(30))
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::TimedOut
+        );
+        assert!(began.elapsed() < Duration::from_secs(2));
+        let first = monotonic_nanos().unwrap();
+        assert!(first > 0 && monotonic_nanos().unwrap() >= first);
     }
     #[test]
     fn kernel_owner_rejects_forwarded_connection_from_another_real_process() {

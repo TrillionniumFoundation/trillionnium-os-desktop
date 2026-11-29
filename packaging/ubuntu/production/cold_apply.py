@@ -31,7 +31,8 @@ from cold_transaction import (
     ROOT_UUID, ORIGINAL_KERNEL, SOURCE_PATHS, PRESERVE_METADATA, NAMES,
     mount_identity, package_control, verify,
 )
-from cold_publish import KERNEL, KERNEL_SHA, COHORT, RUNTIME, BOARD, BANK
+from cold_publish import (KERNEL, KERNEL_SHA, COHORT, RUNTIME, BOARD, BANK,
+    CURRENT_NORMAL_RESULT,current_evidence_member,admit_current_android_result)
 
 MAX_FILES=7200
 MAX_BYTES=6*1024**3
@@ -157,6 +158,22 @@ def load_inputs(bundle,release_id):
             need((ip["bytes"],ip["sha256"])==(result["inventory"]["bytes"],result["inventory"]["sha256"]),
                  "normal public inventory binding")
             rows=json_bytes(read_pin(ip,4*1024*1024,True))
+        current_android_paths=None
+        if role=="android":
+            if result.get("schema")==CURRENT_NORMAL_RESULT:
+                portable={name:file_pin(bundle/current_evidence_member(name)) for name in result["normal_evidence"]}
+                identity,_,expected=admit_current_android_result(result,portable,ip)
+                need(intent["component_identity"]["android"]==identity,
+                     "current cold intent must retain the admitted actual Android identity")
+                need(rows==expected,"current physical package inventory differs from normal factory")
+                current_android_paths={row["path"] for row in expected}
+            else:
+                need(result.get("schema")=="droidloom-normal-android-deb-result-v2" and
+                     (result.get("cohort_sha256"),result.get("runtime_sha256"),result.get("board_device_manifest_sha256"))==
+                     (COHORT,RUNTIME,BOARD),"historical Android component cannot select another cohort")
+                identity=intent["component_identity"]["android"]
+                need((identity.get("cohort_sha256"),identity.get("runtime_sha256"))==(COHORT,RUNTIME),
+                     "historical cold intent identity differs")
         need(isinstance(rows,list) and 0<len(rows)<=7000,"component inventory bound")
         for row in rows:
             exact(row,("path","bytes","sha256","mode"),"normal public leaf")
@@ -170,6 +187,8 @@ def load_inputs(bundle,release_id):
                 need(rel=="boot/droidloom/kernels/"+KERNEL_SHA+"/vmlinuz" or
                      rel.startswith("usr/lib/modules/"+KERNEL+"/") or
                      rel.startswith("usr/lib/droidloom/kernels/"+KERNEL+"/"),"exact shared kernel cohort")
+            elif current_android_paths is not None:
+                need(rel in current_android_paths,"only the actual seventeen current Android payload members")
             else:
                 need(rel in ("etc/droidloom/cohorts/"+COHORT+".json",
                      "etc/droidloom/runtime-cohorts/"+RUNTIME+".json",

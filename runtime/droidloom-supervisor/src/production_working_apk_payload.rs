@@ -23,7 +23,7 @@ pub(crate) fn retirement_failed()->bool{RETIREMENT_UNPROVEN.load(Ordering::Acqui
 #[derive(Clone,Copy,Debug,Eq,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="snake_case")]
 pub(crate) enum WorkingPayloadKind{
-    DocumentsSaf,DocumentsFeatures,Ihg,GalleryRotation,GalleryVideo,
+    DocumentsSaf,DocumentsFeatures,Ihg,GalleryRotation,GalleryVideo,Ime,
 }
 impl WorkingPayloadKind{
     fn fixture(self)->Option<NativeLeafFixtureKind>{
@@ -32,6 +32,7 @@ impl WorkingPayloadKind{
             Self::DocumentsFeatures=>NativeLeafFixtureKind::DocumentsFeatures,
             Self::GalleryRotation=>NativeLeafFixtureKind::GalleryRotation,
             Self::GalleryVideo=>NativeLeafFixtureKind::GalleryVideo,
+            Self::Ime=>NativeLeafFixtureKind::Ime,
             Self::Ihg=>return None,
         })
     }

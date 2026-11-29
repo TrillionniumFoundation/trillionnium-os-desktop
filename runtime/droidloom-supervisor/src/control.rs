@@ -21,18 +21,18 @@ use thiserror::Error;
 
 #[path = "container_service_pin.rs"]
 mod service_pin;
-use crate::CellSpec;
-use crate::development::{DevelopmentCell, recover_development_cell, start_development_cell};
+use crate::development::{recover_development_cell, start_development_cell, DevelopmentCell};
 pub use crate::production_mac::{
-    ContainerManagerMac, check_container_manager_role, check_installed_mac_platform,
+    check_container_manager_role, check_installed_mac_platform, ContainerManagerMac,
 };
 pub use crate::production_selection::{
+    complete_early_resources, run_instance_adopter, run_instance_factory, run_instance_launcher,
+    verify_initramfs_release, verify_original_init_for_boot, verify_post_switch_board_plan,
     ContainerLibraryMount, EarlyAndroidGeneration, PreparedContainerSelection,
-    SharedKernelLauncher, complete_early_resources, run_instance_adopter, run_instance_factory,
-    run_instance_launcher, verify_initramfs_release, verify_original_init_for_boot,
-    verify_post_switch_board_plan,
+    SharedKernelLauncher,
 };
 pub use crate::production_service_elf::inspect_container_service_elf;
+use crate::CellSpec;
 pub use service_pin::EarlyUnitReferences;
 
 #[path = "diagnostics.rs"]
@@ -81,7 +81,7 @@ mod production;
 #[cfg(target_os = "linux")]
 pub(crate) use production::EarlyApplicationControl;
 
-use progress::{LOG_HINT, Reporter};
+use progress::{Reporter, LOG_HINT};
 
 #[path = "application_probe.rs"]
 pub mod application_probe;
@@ -107,17 +107,19 @@ pub use crate::native_leaf_engine::{NativeLeafEngineEvidence, NativeLeafExecutio
 pub use application_command::physical_qualification_channel;
 pub use application_command::working_qualification;
 pub use application_command::{
-    CameraPhotoCaseObservation, CameraPhotoObservation, CameraPhotoSceneObservation,
-    NativeBrowserFixture, NativeBrowserOpen, NativeFamilyUiEvidence, NativeGmsIdentityEvidence,
-    NativeOwnedLeafUnit, NativeUiPermissionPreservation, NativeUiPermissionWindow, NativeUiSession,
-    NativeUiStabilityEvidence, NativeUiStabilitySummary, NativeUiStabilityWindow,
-    NativeUiTranscript, OwnedLeafProfile, RetainedNativeUiTranscript, RetainedScopedWindowPixels,
-    ScopedWindowPixels, SettingsPermissionCaseObservation, camera_photo_case_window_seconds,
-    family_ui_retained_members_bound, family_ui_window_seconds, native_browser_open_window_seconds,
-    native_browser_reference_rgba, observe_native_family_ui, observe_native_gms_identity,
+    camera_photo_case_window_seconds, family_ui_retained_members_bound, family_ui_window_seconds,
+    native_browser_open_window_seconds, native_browser_reference_rgba,
+    native_ime_case_retained_journal_members_bound, native_ime_case_window_seconds,
+    observe_native_family_ui, observe_native_gms_identity, observe_native_ime_case,
     permission_preservation_additional_window_seconds, run_camera_photo_case,
     run_settings_permission_case, settings_permission_case_window_seconds,
-    stability_additional_window_seconds,
+    stability_additional_window_seconds, CameraPhotoCaseObservation, CameraPhotoObservation,
+    CameraPhotoSceneObservation, NativeBrowserFixture, NativeBrowserOpen, NativeFamilyUiEvidence,
+    NativeGmsIdentityEvidence, NativeImeCaseObservation, NativeOwnedLeafUnit,
+    NativeUiPermissionPreservation, NativeUiPermissionWindow, NativeUiSession,
+    NativeUiStabilityEvidence, NativeUiStabilitySummary, NativeUiStabilityWindow,
+    NativeUiTranscript, OwnedLeafProfile, RetainedNativeUiTranscript, RetainedScopedWindowPixels,
+    ScopedWindowPixels, SettingsPermissionCaseObservation,
 };
 pub use application_leaf_locks::NativeApplicationSourceLocks;
 pub use identity::WorkingOriginalInstallObservation;
@@ -1556,7 +1558,7 @@ fn authorize_uid(peer_uid: u32, owner_uid: u32) -> Result<(), ControlError> {
     }
 }
 
-fn validate_package(package: &str) -> Result<(), ControlError> {
+pub(crate) fn validate_package(package: &str) -> Result<(), ControlError> {
     let valid = !package.is_empty()
         && package.len() <= 255
         && package.split('.').count() >= 2
@@ -1572,7 +1574,7 @@ fn validate_package(package: &str) -> Result<(), ControlError> {
     }
 }
 
-fn validate_component(component: &str) -> Result<(), ControlError> {
+pub(crate) fn validate_component(component: &str) -> Result<(), ControlError> {
     if component.len() <= 511
         && component
             .split_once('/')
@@ -2260,11 +2262,9 @@ mod tests {
             }
             .unwrap();
             assert!(!result.ok);
-            assert!(
-                result
-                    .message
-                    .contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
-            );
+            assert!(result
+                .message
+                .contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
             server.join().unwrap();
         }
     }
@@ -2355,23 +2355,19 @@ mod tests {
     #[test]
     fn boot_complete_does_not_hide_a_failed_input_service() {
         assert!(android_boot_phase(b"[sys.boot_completed]: [1]\n", true, true).is_some());
-        assert!(
-            android_boot_phase(
-                b"[sys.boot_completed]: [1]\n[init.svc.droidloom-input-bridge]: [restarting]\n",
-                true,
-                true
-            )
-            .unwrap()
-            .contains("input service (restarting)")
-        );
-        assert!(
-            android_boot_phase(
-                b"[sys.boot_completed]: [1]\n[init.svc.droidloom-input-bridge]: [running]\n",
-                true,
-                true
-            )
-            .is_none()
-        );
+        assert!(android_boot_phase(
+            b"[sys.boot_completed]: [1]\n[init.svc.droidloom-input-bridge]: [restarting]\n",
+            true,
+            true
+        )
+        .unwrap()
+        .contains("input service (restarting)"));
+        assert!(android_boot_phase(
+            b"[sys.boot_completed]: [1]\n[init.svc.droidloom-input-bridge]: [running]\n",
+            true,
+            true
+        )
+        .is_none());
     }
 
     #[test]
@@ -2382,16 +2378,12 @@ mod tests {
         assert!(phase.contains("Android runtime: restarting"));
         assert!(phase.contains("boot animation: running"));
         let ready = b"[sys.boot_completed]: [1]\n[init.svc.droidloom-input-bridge]: [running]\n";
-        assert!(
-            android_boot_phase(ready, false, true)
-                .unwrap()
-                .contains("task launcher")
-        );
-        assert!(
-            android_boot_phase(ready, true, false)
-                .unwrap()
-                .contains("task control")
-        );
+        assert!(android_boot_phase(ready, false, true)
+            .unwrap()
+            .contains("task launcher"));
+        assert!(android_boot_phase(ready, true, false)
+            .unwrap()
+            .contains("task control"));
         assert!(android_boot_phase(ready, true, true).is_none());
     }
 
@@ -2440,9 +2432,7 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(error.contains("Android looks stuck"));
-        assert!(
-            error.contains("Last boot phase: waiting for Droidloom input service (restarting)")
-        );
+        assert!(error.contains("Last boot phase: waiting for Droidloom input service (restarting)"));
         assert!(error.contains("journalctl -b -u droidloomd.service"));
         assert!(error.contains("droidloomctl wait"));
     }
@@ -2458,15 +2448,13 @@ mod tests {
             serde_json::from_slice::<ControlRequest>(&encoded).unwrap(),
             request
         );
-        assert!(
-            validate_application_catalog(&[AndroidApplication {
-                name: "Firefox".into(),
-                package: "org.mozilla.firefox".into(),
-                component: "org.mozilla.firefox/.App".into(),
-                icon_key: "125:42:17301504".into(),
-            }])
-            .is_ok()
-        );
+        assert!(validate_application_catalog(&[AndroidApplication {
+            name: "Firefox".into(),
+            package: "org.mozilla.firefox".into(),
+            component: "org.mozilla.firefox/.App".into(),
+            icon_key: "125:42:17301504".into(),
+        }])
+        .is_ok());
     }
 
     #[test]

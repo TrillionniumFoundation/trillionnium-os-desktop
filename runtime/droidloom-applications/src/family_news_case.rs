@@ -36,8 +36,8 @@ pub(super) fn retained_journal_members_bound() -> usize {
         NORMAL_OPEN_COMMANDS + NORMAL_CLOSE_MAX_COMMANDS + news::first_max_extra_ui_commands();
     let second = NORMAL_OPEN_COMMANDS + NORMAL_CLOSE_MAX_COMMANDS + news::reopen_max_ui_commands();
     // Four command records each, sixteen fixed records for each actual
-    // journal, nine scoped PNG/comparison pairs, and eight permission records.
-    4 * (first + second) as usize + 2 * 16 + 9 * 2 + 8
+    // journal, the actual source-bounded PNG/comparison pairs and eight permission records.
+    4 * (first + second) as usize + 2 * 16 + news::scoped_captures_bound() * 2 + 8
 }
 fn need(ok: bool, why: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(why.into()) }
@@ -134,7 +134,9 @@ impl NewsCaseObservation {
             }
             (None, None) => self.permissions.require_transcript(first)?,
             _ => {
-                return Err("news second execution lacks its actual retained second history".into());
+                return Err(
+                    "news second execution lacks its actual retained second history".into(),
+                );
             }
         }
         self.execution.guard_immutable(
@@ -143,15 +145,20 @@ impl NewsCaseObservation {
         )?;
         let complete = self.completed_gates();
         need(
-            complete
+            complete.iter().all(|gate| {
+                [
+                    "news.feed",
+                    "news.article",
+                    "news.search",
+                    "news.navigation",
+                ]
+                .contains(gate)
+            }) && complete
                 .iter()
-                .all(|gate| ["news.feed", "news.article", "news.search"].contains(gate))
-                && complete
-                    .iter()
-                    .collect::<std::collections::BTreeSet<_>>()
-                    .len()
-                    == complete.len(),
-            "news executor cannot infer navigation/private state, media, or recovery acceptance",
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == complete.len(),
+            "news executor cannot infer media or recovery acceptance",
         )
     }
     pub(super) fn comparison(&self) -> Result<Value, String> {
@@ -250,20 +257,20 @@ mod tests {
     fn news_separate_business_pair_has_bounded_commands_and_unchanged_common_reserve() {
         assert_eq!(OPEN_SECONDS, 895);
         assert_eq!(FINISH_SECONDS, 700);
-        assert_eq!(second_seconds(), 2365);
-        assert_eq!(window_seconds(), 10540);
-        assert_eq!(retained_journal_members_bound(), 1270);
+        assert_eq!(second_seconds(), 11425);
+        assert_eq!(window_seconds(), 27460);
+        assert_eq!(retained_journal_members_bound(), 3646);
         let now = Instant::now();
-        let end = now + Duration::from_secs(10120);
+        let end = now + Duration::from_secs(27040);
         assert_eq!(
             first_end(now, end).unwrap(),
-            end - Duration::from_secs(2365)
+            end - Duration::from_secs(11425)
         );
         assert_eq!(
             first_end(now + Duration::from_secs(1), end).unwrap(),
             first_end(now, end).unwrap()
         );
-        assert!(first_end(now, now + Duration::from_secs(2365)).is_err());
+        assert!(first_end(now, now + Duration::from_secs(11425)).is_err());
         assert!(first_end(end, end).is_err());
     }
 }

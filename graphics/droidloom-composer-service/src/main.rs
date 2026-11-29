@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod control;
+mod control_ime;
 mod frontend;
 mod input;
 mod surface_bridge;
@@ -80,8 +81,8 @@ fn run() -> Result<(), String> {
         MinigbmBufferAdapter::new(factory_sink.clone())
     });
     let lifecycle = service.lifecycle();
-    let coordinator = TaskCoordinator::new(sink.clone(), lifecycle.clone());
     let input = Arc::new(InputBridge::new());
+    let coordinator = TaskCoordinator::new(sink.clone(), lifecycle.clone(), Arc::clone(&input));
     let frontend =
         frontend::FrontendChannels::new(Arc::clone(&input), coordinator.clone()).into_binder();
 

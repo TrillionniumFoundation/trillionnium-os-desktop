@@ -32,18 +32,18 @@ mod gallery_resources;
 mod native_application_ui_entry;
 pub use application_leaf_unit::{NativeOwnedLeafUnit, OwnedLeafProfile};
 pub use native_application_ui_entry::{
-    NativeBrowserFixture, NativeBrowserOpen, native_browser_open_window_seconds,
-    native_browser_reference_rgba,
-    NativeGmsIdentityEvidence, observe_native_gms_identity,
-    NativeFamilyUiEvidence, family_ui_retained_members_bound, family_ui_window_seconds, observe_native_family_ui,
-    CameraPhotoCaseObservation, CameraPhotoObservation, CameraPhotoSceneObservation,
-    NativeUiPermissionPreservation, NativeUiPermissionWindow, NativeUiSession,
-    NativeUiStabilityEvidence, NativeUiStabilitySummary, NativeUiStabilityWindow,
-    NativeUiTranscript, RetainedNativeUiTranscript, RetainedScopedWindowPixels, ScopedWindowPixels,
-    SettingsPermissionCaseObservation, camera_photo_case_window_seconds,
+    camera_photo_case_window_seconds, family_ui_retained_members_bound, family_ui_window_seconds,
+    native_browser_open_window_seconds, native_browser_reference_rgba,
+    native_ime_case_retained_journal_members_bound, native_ime_case_window_seconds,
+    observe_native_family_ui, observe_native_gms_identity, observe_native_ime_case,
     permission_preservation_additional_window_seconds, run_camera_photo_case,
     run_settings_permission_case, settings_permission_case_window_seconds,
-    stability_additional_window_seconds,
+    stability_additional_window_seconds, CameraPhotoCaseObservation, CameraPhotoObservation,
+    CameraPhotoSceneObservation, NativeBrowserFixture, NativeBrowserOpen, NativeFamilyUiEvidence,
+    NativeGmsIdentityEvidence, NativeImeCaseObservation, NativeUiPermissionPreservation,
+    NativeUiPermissionWindow, NativeUiSession, NativeUiStabilityEvidence, NativeUiStabilitySummary,
+    NativeUiStabilityWindow, NativeUiTranscript, RetainedNativeUiTranscript,
+    RetainedScopedWindowPixels, ScopedWindowPixels, SettingsPermissionCaseObservation,
 };
 
 const OUTPUT_LIMIT: usize = 64 * 1024;
@@ -921,11 +921,13 @@ fn run_prepared_host_leaf_observed(
     if let Some(value) = &observation {
         value.observation.require_epoch(epoch)?;
     }
-    let route = observation.as_ref().map(|value| value.observation.owned_fixture_route())
-        .transpose().map_err(|error| error.to_string())?.flatten();
-    if !prepared_host_budget(budget, route)
-        || command.get_program() != "/usr/bin/python3"
-    {
+    let route = observation
+        .as_ref()
+        .map(|value| value.observation.owned_fixture_route())
+        .transpose()
+        .map_err(|error| error.to_string())?
+        .flatten();
+    if !prepared_host_budget(budget, route) || command.get_program() != "/usr/bin/python3" {
         return Err("invalid bounded prepared host-leaf command".into());
     }
     let deadline = if let Some(value) = &observation {
@@ -966,7 +968,10 @@ fn run_prepared_host_leaf_observed(
     success_before_deadline(output, deadline)
 }
 
-fn prepared_host_budget(budget: Duration, route: Option<crate::production_application::apk_scope::NativeLeafApkRoute>) -> bool {
+fn prepared_host_budget(
+    budget: Duration,
+    route: Option<crate::production_application::apk_scope::NativeLeafApkRoute>,
+) -> bool {
     use crate::production_application::apk_scope::NativeLeafApkRoute as R;
     !budget.is_zero() && (budget <= Duration::from_secs(1200)
         || (matches!(route, Some(R::DocumentsSaf | R::DocumentsSearch))
@@ -1306,7 +1311,9 @@ fn run_prepared_native_leaf_inner(
             run_prepared_resource_leaf_observed(
                 command,
                 epoch,
-                Duration::from_secs(super::physical_qualification_channel::budget::NATIVE_GALLERY_WORK_SECONDS),
+                Duration::from_secs(
+                    super::physical_qualification_channel::budget::NATIVE_GALLERY_WORK_SECONDS,
+                ),
                 gallery_resources::Profile::Gallery,
                 Some(observation),
             )
@@ -1341,12 +1348,22 @@ mod gallery_tests {
     #[test]
     fn fixed_installer_time_is_reserved_only_for_actual_documents_business_owners() {
         use crate::production_application::apk_scope::NativeLeafApkRoute as R;
-        let extended = Duration::from_secs(super::super::physical_qualification_channel::budget::NATIVE_DOCUMENTS_WORK_SECONDS);
+        let extended = Duration::from_secs(
+            super::super::physical_qualification_channel::budget::NATIVE_DOCUMENTS_WORK_SECONDS,
+        );
         for route in [R::DocumentsSaf, R::DocumentsSearch] {
             assert!(prepared_host_budget(extended, Some(route)));
-            assert!(!prepared_host_budget(extended + Duration::from_secs(1), Some(route)));
+            assert!(!prepared_host_budget(
+                extended + Duration::from_secs(1),
+                Some(route)
+            ));
         }
-        for route in [None, Some(R::IhgLondon), Some(R::GalleryVideo), Some(R::CalendarCore)] {
+        for route in [
+            None,
+            Some(R::IhgLondon),
+            Some(R::GalleryVideo),
+            Some(R::CalendarCore),
+        ] {
             assert!(!prepared_host_budget(extended, route));
             assert!(prepared_host_budget(Duration::from_secs(1200), route));
         }

@@ -71,6 +71,8 @@ NEW_TYPES=frozenset({
  # Fixed Content.call transport and its nonexecutable ART storage are closed
  # independently by verify_fixture_state, including original inheritance.
  "droidloom_fixture_state", "droidloom_fixture_state_tmpfs",
+ # Independently closed fixed IMMS/settings owner, without provider authority.
+ "droidloom_ime_control",
  # Exact observed-client exec alias and independent EMPTY inputs each have
  # their own closed preimage/raw/constraint verifier. Original endpoints stay.
  "p4_linux_observed_client_exec_t",

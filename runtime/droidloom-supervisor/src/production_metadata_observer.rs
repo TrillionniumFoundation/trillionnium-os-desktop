@@ -72,6 +72,7 @@ pub(crate) enum MetadataRole {
     NativeUiRead,
     CalendarCounts,
     FixtureState,
+    ImeControl,
 }
 impl MetadataRole {
     fn uid(self) -> u32 {
@@ -104,6 +105,7 @@ impl MetadataRole {
             Self::NativeUiRead => b"u:r:droidloom_native_ui_read:s0",
             Self::CalendarCounts => b"u:r:droidloom_calendar_counts:s0:c512,c768",
             Self::FixtureState => b"u:r:droidloom_fixture_state:s0",
+            Self::ImeControl => b"u:r:droidloom_ime_control:s0",
         }
     }
     fn matches_context(self, actual: &[u8]) -> bool {
@@ -128,6 +130,7 @@ impl MetadataRole {
             super::OperationDomain::NativeUiRead => Self::NativeUiRead,
             super::OperationDomain::CalendarCounts => Self::CalendarCounts,
             super::OperationDomain::FixtureState => Self::FixtureState,
+            super::OperationDomain::ImeControl => Self::ImeControl,
         }
     }
 }
@@ -1200,6 +1203,7 @@ mod tests {
             (super::super::OperationDomain::NativeUiRead, 0),
             (super::super::OperationDomain::CalendarCounts, 10017),
             (super::super::OperationDomain::FixtureState, 2000),
+            (super::super::OperationDomain::ImeControl, 2000),
         ] {
             let role = MetadataRole::for_operation(operation);
             assert_eq!(role.uid(), uid);

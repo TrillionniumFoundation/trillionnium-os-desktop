@@ -68,6 +68,7 @@ static const char *exec_context(uint32_t domain) {
     case 13:return "u:r:droidloom_ihg_instrument:s0";
     case 14:return "u:r:droidloom_calendar_counts:s0:c512,c768";
     case 15:return "u:r:droidloom_fixture_state:s0";
+    case 16:return "u:r:droidloom_ime_control:s0";
     default:return NULL;
     }
 }

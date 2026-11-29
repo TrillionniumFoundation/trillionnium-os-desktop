@@ -271,6 +271,8 @@ impl QualificationCase {
             budget::DIALER_CASE_SECONDS
         } else if self == Self::FamilyMeituan {
             budget::DELIVERY_START_CASE_SECONDS
+        } else if self==Self::FamilyFcitx {
+            budget::IME_CASE_SECONDS
         } else if self == Self::FamilyBilibili {
             budget::VIDEO_SEARCH_CASE_SECONDS
         } else if matches!(
@@ -772,7 +774,7 @@ mod tests {
                 + 120,
             SUITE_SECONDS
         );
-        assert_eq!(SUITE_SECONDS, 666_482);
+        assert_eq!(SUITE_SECONDS, 717_694);
         assert_eq!(budget::TRAVEL_CASE_COUNT, 11);
         assert_eq!(budget::CTRIP_CASE_COUNT, 1);
         assert_eq!(budget::TRAVEL_ADDITIONAL_SECONDS, 18_330);
@@ -783,14 +785,14 @@ mod tests {
         assert_eq!(budget::RETAIL_CASE_COUNT, 5);
         assert_eq!(budget::RETAIL_ADDITIONAL_SECONDS, 8_090);
         assert_eq!(budget::COLLABORATION_CASE_COUNT, 1);
-        assert_eq!(budget::COLLABORATION_ADDITIONAL_SECONDS, 10_320);
-        assert_eq!(QualificationCase::FamilyFeishu.window_seconds(), 17_480);
+        assert_eq!(budget::COLLABORATION_ADDITIONAL_SECONDS, 15_620);
+        assert_eq!(QualificationCase::FamilyFeishu.window_seconds(), 22_780);
         assert_eq!(budget::NEWS_CASE_COUNT, 1);
-        assert_eq!(budget::NEWS_ADDITIONAL_SECONDS, 10_540);
-        assert_eq!(QualificationCase::FamilyToutiao.window_seconds(), 17_700);
+        assert_eq!(budget::NEWS_ADDITIONAL_SECONDS, 27_460);
+        assert_eq!(QualificationCase::FamilyToutiao.window_seconds(), 34_620);
         assert_eq!(budget::BROWSER_CASE_COUNT, 1);
-        assert_eq!(budget::BROWSER_ADDITIONAL_SECONDS, 13_165);
-        assert_eq!(QualificationCase::FamilyFirefox.window_seconds(), 20_325);
+        assert_eq!(budget::BROWSER_ADDITIONAL_SECONDS, 34_835);
+        assert_eq!(QualificationCase::FamilyFirefox.window_seconds(), 41_995);
         assert_eq!(budget::DIALER_CASE_COUNT, 1);
         assert_eq!(budget::DIALER_ADDITIONAL_SECONDS, 19_155);
         assert_eq!(QualificationCase::FamilyDialer.window_seconds(), 26_315);
@@ -867,10 +869,12 @@ mod tests {
                         | QualificationCase::FamilyAna
                 ) {
                     25_490
+                } else if case == QualificationCase::FamilyFcitx {
+                    14_482
                 } else if case == QualificationCase::FamilyFeishu {
-                    17_480
+                    22_780
                 } else if case == QualificationCase::FamilyToutiao {
-                    17_700
+                    34_620
                 } else if matches!(
                     case,
                     QualificationCase::FamilyBeike | QualificationCase::FamilyStreetEasy
@@ -879,7 +883,7 @@ mod tests {
                 } else if case == QualificationCase::FamilyZhubajie {
                     12_085
                 } else if case == QualificationCase::FamilyFirefox {
-                    20_325
+                    41_995
                 } else if case == QualificationCase::FamilyDialer {
                     26_315
                 } else if case == QualificationCase::FamilyMeituan {
@@ -927,10 +931,34 @@ mod tests {
             assert!(lines.contains(line.as_str()), "{line}");
         }
         assert_eq!(NOFILE_LIMIT, 262_144);
-        assert_eq!(SERVICE_SECONDS, 666_662);
+        assert_eq!(SERVICE_SECONDS, 717_874);
         assert!(lines.contains("MemoryMax=2147483648"));
         assert!(lines.contains("MemorySwapMax=0"));
         assert!(lines.contains("CPUQuota=200%"));
         assert!(lines.contains("TasksMax=64"));
+    }
+
+    #[test]
+    fn ime_material_and_retained_case_fit_the_existing_case_cap() {
+        use super::budget::resources::{
+            CASE_AUX_DESCRIPTORS, IME_AUX_DESCRIPTORS, IME_FIXED_MATERIAL_DESCRIPTORS,
+            REVIEWED_FAMILY_AUX_DESCRIPTORS,
+        };
+        use crate::prebuilt_native_helpers::{HelperKind, MEMBERS};
+        let kind = HelperKind::Ime;
+        let members: Vec<_> = MEMBERS.iter().filter(|member| member.kind == kind).collect();
+        let mut inner = std::collections::BTreeSet::new();
+        for member in &members {
+            let parts: Vec<_> = member.relative.split('/').collect();
+            for end in 1..parts.len() {
+                inner.insert(parts[..end].join("/"));
+            }
+        }
+        let actual = 1 + kind.root().trim_start_matches('/').split('/').count()
+            + inner.len() + members.len();
+        assert_eq!(IME_FIXED_MATERIAL_DESCRIPTORS, actual);
+        assert_eq!(IME_AUX_DESCRIPTORS, 86);
+        assert!(IME_AUX_DESCRIPTORS <= REVIEWED_FAMILY_AUX_DESCRIPTORS);
+        assert!(IME_AUX_DESCRIPTORS <= CASE_AUX_DESCRIPTORS);
     }
 }

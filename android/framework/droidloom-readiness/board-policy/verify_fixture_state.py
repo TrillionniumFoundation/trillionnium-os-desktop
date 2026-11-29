@@ -35,6 +35,7 @@ PACKAGES = (
     "org.droidloom.qa.documents.r12.n98116f3fbefcfc95",
     "org.droidloom.qa.galleryrotation.r12.nd24b61ed8f7c9a03",
     "org.droidloom.qa.media.r12.nc92c3d79180955ef",
+    "org.droidloom.qa.ime.r1",
 )
 PROVIDER_SOURCE = "tools/droidloom-update/resources/prebuilt-helpers/sources/state/FixedStateProvider.java"
 PROVIDER_PIN = {"bytes": 11630, "sha256": "f64e47dd052a3dd60e912c69d79ce075fbd88baea1d4db29a3dab3ad02dd3545"}
@@ -47,6 +48,7 @@ SOURCE_PATHS = (
     "runtime/droidloom-supervisor/src/prebuilt_native_helpers.rs",
     "runtime/droidloom-supervisor/src/control_identity_native_fixture.rs",
     "runtime/droidloom-supervisor/src/production_native_leaf_fixture.rs",
+    "runtime/droidloom-supervisor/src/production_working_apk_payload.rs",
     "runtime/droidloom-supervisor/src/production_native_fixture_slot.rs",
     "runtime/droidloom-supervisor/src/production_application.rs",
     "runtime/droidloom-supervisor/src/production_application_worker.rs",
@@ -62,6 +64,26 @@ SOURCE_PATHS = (
     "runtime/droidloom-early-boot/instance_query.c",
     "runtime/droidloom-early-boot/instance_query.h",
     PROVIDER_SOURCE,
+    "runtime/droidloom-supervisor/src/native_ime_contract.rs",
+    "runtime/droidloom-supervisor/src/native_ime_binding.rs",
+    "runtime/droidloom-supervisor/src/native_ime_receiver.rs",
+    "runtime/droidloom-supervisor/src/native_application_ui_ime.rs",
+    "runtime/droidloom-supervisor/src/production_native_ime_control.rs",
+    "runtime/droidloom-supervisor/src/production_native_ime_execution.rs",
+    "runtime/droidloom-supervisor/src/production_application_task_ime.rs",
+    "runtime/droidloom-supervisor/src/production_application_task_control.rs",
+    "runtime/droidloom-applications/src/family_observation.rs",
+    "tools/droidloom-update/src/ime_receiver.rs",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/MANIFEST.json",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/source/ime_receiver.rs",
+    "tools/droidloom-update/resources/ime-receiver/AndroidManifest.xml",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/source/AndroidManifest.xml",
+    "tools/droidloom-update/resources/ime-receiver/res/values/ids.xml",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/source/res/values/ids.xml",
+    "tools/droidloom-update/resources/ime-receiver/ReceiverActivity.java",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/source/ReceiverActivity.java",
+    "tools/droidloom-update/resources/ime-receiver/ReceiverStateProvider.java",
+    "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/source/ReceiverStateProvider.java",
     "tools/droidloom-update/resources/prebuilt-helpers/build.py",
     "tools/droidloom-update/src/working_prebuilt_helpers.rs",
     "tools/droidloom-update/src/working_prebuilt_inputs.rs",
@@ -72,7 +94,7 @@ SOURCE_PATHS = (
       for name in ("MANIFEST.json", "SOURCE.json", "STATE-SOURCE.json")),
 )
 POLICY_PATHS = ("derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json",
-    "linux-fixture-state.cil", "linux-query-owner.cil",
+    "linux-fixture-state.cil", "linux-query-owner.cil", "native-apk-source.json",
     "linux-fixed-metadata-observer.cil", "linux-application-roles.cil",
     "ubuntu-dbus.cil", "ubuntu-systemd-unit-status.cil",
     "apparmor/droidloom-instance-factory", "apparmor/droidloom-production-android")
@@ -85,6 +107,71 @@ def pin(path):
 
 def source_inputs(here):
     return [*(here.parents[3] / p for p in SOURCE_PATHS), *(here / p for p in POLICY_PATHS)]
+
+
+def _ime_provider_source(root, helper_rows):
+    """Reuse the six-kind normal material pin, including its exact real recipe.
+
+    This does not learn app authority from saved state: the source-fixed
+    provider still runs through selector 15 and returns one bounded string.
+    """
+    product = "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/"
+    manifest_path = product + "MANIFEST.json"
+    selected = [row for row in helper_rows if row.get("kind") == "Ime"]
+    manifests = [row for row in selected if row.get("source") == manifest_path]
+    if len(selected) != 8 or len(manifests) != 1:
+        raise ValueError("IME provider normal eight-member material is incomplete")
+    anchor = manifests[0]
+    actual = pin(root / manifest_path)
+    if actual != {key: anchor.get(key) for key in ("bytes", "sha256")}:
+        raise ValueError("IME provider normal manifest differs from the common material pin")
+    value = json.loads((root / manifest_path).read_text())
+    expected = {
+        "schema": "droidloom.normal-ime-receiver.v1",
+        "package": PACKAGES[-1], "version_code": 1,
+        "min_sdk": 33, "target_sdk": 33, "compile_sdk": 31,
+        "activities": [".ReceiverActivity"], "requested_permissions": [],
+        "providers": [{"authority": PACKAGES[-1] + ".state",
+            "class": ".ReceiverStateProvider", "read_permission": "android.permission.DUMP"}],
+        "installation_performed": False, "input_injected": False,
+        "runtime_authority_created": False, "private_signing_key_published": False,
+    }
+    if any(value.get(key) != wanted for key, wanted in expected.items()):
+        raise ValueError("IME provider normal receiver schema/identity/authority differs")
+    names = {"AndroidManifest.xml", "res/values/ids.xml",
+             "ReceiverActivity.java", "ReceiverStateProvider.java"}
+    source = value.get("source", [])
+    if (not isinstance(source, list) or len(source) != 4
+            or {row.get("relative") for row in source} != names):
+        raise ValueError("IME provider normal source roster differs")
+    rows = {row.get("source"): row for row in selected if "source" in row}
+    wanted_sources = {manifest_path, product + "source/ime_receiver.rs"}
+    wanted_sources |= {product + "source/" + name for name in names}
+    if len(rows) != 6 or set(rows) != wanted_sources:
+        raise ValueError("IME provider retained source closure differs")
+    for row in source:
+        name = row["relative"]
+        wanted = {key: row.get(key) for key in ("bytes", "sha256")}
+        retained = product + "source/" + name
+        if (pin(root / retained) != wanted
+                or pin(root / ("tools/droidloom-update/resources/ime-receiver/" + name)) != wanted
+                or {key: rows[retained].get(key) for key in wanted} != wanted):
+            raise ValueError("IME provider current/retained normal source differs: " + name)
+    recipe = product + "source/ime_receiver.rs"
+    if (pin(root / recipe) != value.get("recipe")
+            or {key: rows[recipe].get(key) for key in ("bytes", "sha256")} != value["recipe"]):
+        raise ValueError("IME provider real normal build recipe differs")
+    external = [row for row in selected if "source" not in row]
+    pairs = {"helper.apk": value.get("actual_apk", {}),
+             "signer.der": value.get("certificate", {})}
+    if (len(external) != 2
+            or {row["path"].rsplit("/", 1)[-1] for row in external} != set(pairs)):
+        raise ValueError("IME provider signed payload roster differs")
+    for row in external:
+        expected = pairs[row["path"].rsplit("/", 1)[-1]]
+        if any(row.get(key) != expected.get(key) for key in ("bytes", "sha256")):
+            raise ValueError("IME provider signed payload differs from its real normal manifest")
+    return actual
 
 
 def source_contract(here):
@@ -101,8 +188,14 @@ def source_contract(here):
     if not re.search(r'case\s+15\s*:\s*return\s+"u:r:droidloom_fixture_state:s0"\s*;', c):
         raise ValueError("Fixed state C factory selector differs")
     material = (root / "runtime/droidloom-supervisor/src/native_leaf_fixture_material.rs").read_text()
-    if any('"' + p + '"' not in material for p in PACKAGES):
+    if any('"' + p + '"' not in material for p in PACKAGES[:-1]):
         raise ValueError("Fixed state package roster differs")
+    vocabulary = (root / "runtime/droidloom-supervisor/src/native_ime_contract.rs").read_text()
+    if ('"' + PACKAGES[-1] + '"' not in vocabulary
+            or not re.search(r'Self::Ime\s*=>\s*crate::native_ime_contract::RECEIVER_PACKAGE', material)):
+        raise ValueError("Fixed state IME receiver is not the one source-owned package")
+    ime_manifest = _ime_provider_source(root,
+        json.loads((here / "native-apk-source.json").read_text())["helper_source_files"])
     return {
         "schema": "droidloom.fixture-state-policy-source.v1",
         "files": {str(p.relative_to(root)): pin(p) for p in paths},
@@ -112,6 +205,7 @@ def source_contract(here):
         "metadata_observer": "droidloom_metadata_observer",
         "packages": list(PACKAGES), "provider_authorities": [p + ".state" for p in PACKAGES],
         "provider_target_sdk": 33, "expected_provider_type": "untrusted_app_32",
+        "ime_normal_manifest": ime_manifest,
         "selected_system_sha256": "dc781249bb4724b7a0777e5077321b84576db46f61abb4b9086b81077bfd0ab4",
         "selected_plat_seapp_contexts": {
             "bytes": 5030, "sha256": "eb24be4624f15413dc51b49635087feff8c49aa7a1870d67488da36bd2364641"},

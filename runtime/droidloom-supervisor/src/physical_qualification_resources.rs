@@ -12,8 +12,8 @@ pub const SOURCE_CHAIN_DESCRIPTORS: usize = 6; // fixed four ancestors + / + fil
 // One held successor exists only between the real CURRENT rename and the
 // source-lock adoption. The caller drops that proof before retaining Publication.
 pub const SOURCE_CAS_SUCCESSOR_DESCRIPTORS: usize = 1;
-pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 2_912 + 558 + 432 + 1_554 + 2_050 + 558;
-// Reviewed maximal family case: four UI journal roots (5 each), four
+pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 3_644 + 558 + 432 + 4_138 + 2_050 + 558 + 183 + (3_646 - 1_270);
+// Original four-history family case: four UI journal roots (5 each), four
 // engine PIDFDs, two permission journal roots (5 each), twelve permission/
 // AppOps/account PIDFDs, one 26-FD resource fence, two exit observations,
 // four common and forty business scoped-image owners (2 FDs each), the
@@ -24,7 +24,8 @@ pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 2_912 + 558 + 43
 // finished journal separately retains PNG/comparison members. Count both.
 // The family common bound already includes four original pixel descriptors;
 // counting all eight here conservatively duplicates four, without dropping
-// live owners. The finite 192 bound leaves 27 descriptors above reviewed 165.
+// live owners. This original case uses 165 FDs; the News case below uses 175,
+// leaving 17 FDs within the unchanged 192-per-case bound.
 pub const MAX_BUSINESS_SCOPED_CAPTURES: usize = 40;
 pub const NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS: usize = 1;
 pub const REVIEWED_FAMILY_AUX_DESCRIPTORS: usize = 4 * 5
@@ -38,6 +39,22 @@ pub const REVIEWED_FAMILY_AUX_DESCRIPTORS: usize = 4 * 5
     + 1
     + 1
     + NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS;
+// News keeps the same four actual UI roots and two permission intervals, but
+// its two business histories retain 45 actual images. Account this real case
+// separately; combining another family's extra roots with these images would
+// describe a route that does not execute.
+pub const NEWS_BUSINESS_SCOPED_CAPTURES: usize = 45;
+pub const NEWS_AUX_DESCRIPTORS: usize = 4 * 5
+    + 4
+    + 2 * 5
+    + 2 * 6
+    + 26
+    + 2
+    + 4 * 2
+    + NEWS_BUSINESS_SCOPED_CAPTURES * 2
+    + 1
+    + 1
+    + NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS;
 // Dialer retains five UI histories, three permission intervals, nine business
 // images, three fresh Main/PM owners and four CP2 snapshot peer PIDFDs. Its
 // temporary Contacts baseline has ten metadata FDs (proc/process/pidfd/userns,
@@ -45,6 +62,20 @@ pub const REVIEWED_FAMILY_AUX_DESCRIPTORS: usize = 4 * 5
 // here even though it is dropped before the returned fixture is retained.
 pub const DIALER_AUX_DESCRIPTORS: usize =
     5 * 5 + 5 + 3 * 5 + 3 * 6 + 26 + 2 + 4 * 2 + 9 * 2 + 1 + 1 + 1 + 3 + 4 + 18;
+// Browser: common pair + document + navigation/reopen are five UI histories,
+// three permission intervals and seventeen business scoped-image owners. All
+// genuine roots, Engine PIDFDs, common fence and original peers remain held.
+pub const BROWSER_AUX_DESCRIPTORS: usize =
+    5 * 5 + 5 + 3 * 5 + 3 * 6 + 26 + 2 + 4 * 2 + 17 * 2 + 1 + 1;
+// IME retains one real UI/permission interval and its normal fixed receiver:
+// eight bundle members, / plus seven fixed ancestors, three inner source
+// directories (19 FDs), ten held receiver metadata FDs, the fixture peer and
+// actual helper PM PIDFD. Sixteen callback frames contain comparisons only.
+// Count the common resource fence, exit observations, original pixels/APK/PM
+// owners as well. Transient normal query children use the existing reserve.
+pub const IME_FIXED_MATERIAL_DESCRIPTORS: usize = 8 + 8 + 3;
+pub const IME_AUX_DESCRIPTORS: usize =
+    5 + 1 + 5 + 6 + 26 + 2 + 4 * 2 + 1 + 1 + IME_FIXED_MATERIAL_DESCRIPTORS + 10 + 1 + 1;
 pub const CASE_AUX_DESCRIPTORS: usize = 192;
 // One source witness/parent/Boot, control peer, channel, published material
 // documents, plan root, and fixed inherited standard descriptors.
@@ -80,13 +111,18 @@ mod tests {
     #[test]
     fn whole_suite_bound_includes_native_pidfds_and_minimal_power_of_two_limit() {
         let peak = retained_and_transient_bound(14, 49);
-        assert_eq!(peak, 168_052);
+        assert_eq!(peak, 173_927);
         assert_eq!(SOURCE_CHAIN_DESCRIPTORS, 6);
         assert_eq!(SOURCE_CAS_SUCCESSOR_DESCRIPTORS, 1);
-        assert_eq!(FAMILY_JOURNAL_DESCRIPTORS, 71_152);
+        assert_eq!(FAMILY_JOURNAL_DESCRIPTORS, 77_027);
         assert_eq!(NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS, 1);
         assert_eq!(REVIEWED_FAMILY_AUX_DESCRIPTORS, 165);
+        assert_eq!(NEWS_AUX_DESCRIPTORS, 175);
+        assert_eq!(NEWS_BUSINESS_SCOPED_CAPTURES, 45);
+        assert!(NEWS_AUX_DESCRIPTORS <= CASE_AUX_DESCRIPTORS);
         assert_eq!(DIALER_AUX_DESCRIPTORS, 145);
+        assert_eq!(BROWSER_AUX_DESCRIPTORS, 135);
+        assert!(BROWSER_AUX_DESCRIPTORS <= REVIEWED_FAMILY_AUX_DESCRIPTORS);
         assert!(DIALER_AUX_DESCRIPTORS <= REVIEWED_FAMILY_AUX_DESCRIPTORS);
         assert_eq!(CASE_AUX_DESCRIPTORS - REVIEWED_FAMILY_AUX_DESCRIPTORS, 27);
         assert_eq!(LEAF_METADATA_ROUND_TRANSIENT_DESCRIPTORS, 8);

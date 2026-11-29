@@ -2,6 +2,7 @@
 """Normal public Debian components; never a fresh-root or runtime qualification."""
 import argparse
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -10,7 +11,7 @@ import stat
 import sys
 import tarfile
 from release import (
-    Rejected, need, exact, integer, digest, canonical, f9, safe_relative, safe_absolute,
+    Rejected, COMMIT, need, exact, integer, digest, canonical, f9, safe_relative, safe_absolute,
     held, hash_fd, pin_shape, read_pin, json_bytes, read_json_file, file_pin,
     new_file, copy_pin, mkdir_new, bounded_process, KERNEL, KERNEL_SHA, SYSTEM,
 )
@@ -544,8 +545,467 @@ def admit_query_materials(original,portable=None,*,whole_images=False):
     if portable is not None:need(set(portable)==set(evidence),"portable five-query evidence has missing or extra members")
     return q,evidence
 
+
+# New normal factories are admitted only after their original completed records
+# have been independently read back and added here. A plan cannot select its own
+# source, producer, image identities, or a replacement for historical evidence.
+CURRENT_NORMAL_ANDROID = ({
+    # Completed 83b8 normal factory; this profile grants packaging only, not H2.
+    "normal_result": (133657,"c8a839689236e947a520983cb95e9a0072bc847f5d8448b4dbfb2ea3101067c3"),
+    "normal_terminal": (16855,"b706d6c64a579fb74637ea8597c86c079a3cfdc8964681568c29265dcd8453fc"),
+    "producer_build": (7014,"bd9bdf16e7875b87598de59260fe4b9a5f44645676e70b66741d508fc515a140"),
+    "source_commit": "83b8dfb20df52764209b0466550a924624be5c74",
+    "source_tree": "1b83594ecfb5b02fffeda171e5a7c58a3dc8351a",
+    "producer": (186591232,"1729fe19b78acdbd4eb3b7f18c9461ba5728f3834e7760ae208b07a6ea5447f9"),
+    "board_device_manifest": (1606,"a695ecb99689fec4362e1699911c4e163989b45307693176edff371dca610966"),
+    "base_manifest": (2928,"82e1ab429eeb181442c998d62eef3659185d547b733558e3963da4580da85d78"),
+    "runtime_manifest": (3181,"5bbc22780bfee58fe2aff73b769156f8262257ded942f9d0eb987e090ebe61cd"),
+    "device_bank": (8388608,"b5b7ee1522f87c6fafb668d671ff028685db9e8e346564b1edda1f7ef867d5f7"),
+    "query_requirements": (5437,"4b1697c3f57cf4f5665515d5b154091e040b40b5a3d4d33180297a1f863f9018"),
+    "source_modes": {
+        "board-device-manifest": 0o444,
+        "base-manifest": 0o444,
+        "runtime-manifest": 0o444,
+        "device-bank": 0o444,
+        "image-system": 0o444,
+        "image-system_ext_lib64": 0o444,
+        "image-system_ext_readiness": 0o444,
+        "image-vendor": 0o444,
+        "query-requirements": 0o444,
+        "cmd-original": 0o555,
+        "contacts-app-process64-original": 0o555,
+        "contacts-content-jar-original": 0o444,
+        "native-ui-am-jar-original": 0o444,
+        "native-ui-dumpsys-original": 0o555,
+        "native-ui-screencap-original": 0o555,
+        "toolbox-original": 0o555,
+        "toybox-original": 0o555,
+    },
+},)
+# The historical QUERY table remains the complete five-query v2 publication.
+# This new path is bound to the actual normal producer's eight-query v3 scope.
+CURRENT_QUERY = {
+    **QUERY,
+    "native-ui-am-jar-original":(574362,"8ed4efcb4b982345fbed40c1f51c2da6cd0ac51b1dd155c0abbd21433bed1201",0o444,"u:object_r:system_file:s0"),
+    "native-ui-dumpsys-original":(68848,"f2848aeb2dda2bc4fd4fe3d7867d1cdd30b7f36efe8f718f47a48b06dc810a2d",0o555,"u:object_r:system_file:s0"),
+    "native-ui-screencap-original":(52432,"ba375060563b51e882e1607b605f473ffba564b88e0c0bf0015ab3b1bf0d3430",0o555,"u:object_r:system_file:s0"),
+}
+CURRENT_QUERY_SOURCES = {
+    "cmd-original":("/system/bin/cmd","/system/bin/linker64"),
+    "toybox-original":("/system/bin/toybox","/system/bin/linker64"),
+    "contacts-app-process64-original":("/system/bin/app_process64","/system/bin/linker64"),
+    "contacts-content-jar-original":("/system/framework/content.jar",None),
+    "toolbox-original":("/system/bin/toolbox","/system/bin/linker64"),
+    "native-ui-am-jar-original":("/system/framework/am.jar",None),
+    "native-ui-dumpsys-original":("/system/bin/dumpsys","/system/bin/linker64"),
+    "native-ui-screencap-original":("/system/bin/screencap","/system/bin/linker64"),
+}
+CURRENT_NORMAL_PAYLOAD_COUNT = 17
+CURRENT_NORMAL_PLAN = "droidloom-normal-android-deb-plan-v4"
+CURRENT_NORMAL_RESULT = "droidloom-normal-android-deb-result-v3"
+CURRENT_NORMAL_ROLES = frozenset({
+    "normal-result","normal-terminal","producer-build","normal-intent",
+    "normal-child","normal-input-bookends","normal-log","normal-producer",
+    "native-build-inputs","vendor-build-inputs","normal-vendor-result",
+    "base-manifest","runtime-manifest","board-device-manifest",
+    "query-requirements","device-bank",
+}) | frozenset(CURRENT_QUERY)
+
+def current_evidence_member(name):
+    need(name in CURRENT_NORMAL_ROLES,"closed current normal evidence role")
+    suffix = ".elf" if name=="normal-producer" else ".img" if name=="device-bank" else \
+             ".bin" if name in CURRENT_QUERY or name=="normal-log" else ".json"
+    return "android-current-"+name+suffix
+
+def current_normal_profile(references):
+    exact(references,("normal_result","normal_terminal","producer_build"),
+          "current normal factory references")
+    pins={name:project_pin(pin) for name,pin in references.items()}
+    matches=[p for p in CURRENT_NORMAL_ANDROID
+             if (pins["normal_result"]["bytes"],pins["normal_result"]["sha256"])==p["normal_result"]]
+    need(len(matches)==1,"current normal factory is not a reviewed completed publication")
+    profile=matches[0]
+    for name,pin in pins.items():
+        need((pin["bytes"],pin["sha256"])==profile[name],
+             "current normal factory evidence belongs to another publication")
+    need(COMMIT.fullmatch(profile["source_commit"]) and COMMIT.fullmatch(profile["source_tree"]),
+         "reviewed current normal source objects")
+    return profile,pins
+
+class CurrentNormalInputs:
+    """Keep every selected original open through packaging and the last readback."""
+    def __init__(self,stack,portable):
+        self.stack=stack;self.portable=portable;self.evidence={};self.opened={}
+        if portable is not None:
+            need(isinstance(portable,dict) and set(portable)<=CURRENT_NORMAL_ROLES,
+                 "closed portable current normal evidence")
+    def hold(self,name,reference,maximum=16*1024*1024,modes=None,*,evidence=True):
+        reference=project_pin(reference)
+        if evidence:
+            current_evidence_member(name)
+            need(self.portable is None or name in self.portable,"missing portable current normal evidence role")
+            local=reference if self.portable is None else project_pin(self.portable[name])
+            need((local["bytes"],local["sha256"])==(reference["bytes"],reference["sha256"]),
+                 "portable current normal evidence changed original bytes")
+            need(name not in self.evidence or self.evidence[name]==local,
+                 "current normal evidence role was rebound")
+            self.evidence[name]=local
+        else:
+            need(self.portable is None,"portable source must not reopen original images")
+            local=reference
+        key=(local["path"],local["bytes"],local["sha256"])
+        if key not in self.opened:
+            fd,st=self.stack.enter_context(held(local["path"],maximum=maximum,modes=modes))
+            need(st.st_size==local["bytes"] and hash_fd(fd)==local["sha256"],
+                 "current normal original whole bytes differ")
+            self.opened[key]=(fd,f9(st),local)
+        fd,before,_=self.opened[key]
+        need(before[6]<=maximum and (modes is None or stat.S_IMODE(before[2]) in modes),
+             "current normal source exceeds its role")
+        return fd
+    def body(self,name,reference,maximum=16*1024*1024):
+        fd=self.hold(name,reference,maximum)
+        size=os.fstat(fd).st_size;body=os.pread(fd,size+1,0)
+        need(len(body)==size,"short current normal original")
+        return body
+    def value(self,name,reference,maximum=16*1024*1024):
+        return json_bytes(self.body(name,reference,maximum))
+    def guard(self):
+        for fd,before,pin in self.opened.values():
+            need(f9(os.fstat(fd))==before and hash_fd(fd)==pin["sha256"],
+                 "held current normal input changed")
+            with held(pin["path"],maximum=pin["bytes"]) as (named,st):
+                need(f9(st)==before and hash_fd(named)==pin["sha256"],
+                     "named current normal input changed")
+        if self.portable is not None:
+            need(set(self.portable)==set(self.evidence),
+                 "portable current normal evidence is incomplete or has foreign members")
+
+def current_payload_paths(cohort,runtime,board,bank):
+    for value in (cohort,runtime,board,bank):digest(value)
+    paths={
+        "base-manifest":"etc/droidloom/cohorts/"+cohort+".json",
+        "runtime-manifest":"etc/droidloom/runtime-cohorts/"+runtime+".json",
+        "board-device-manifest":"etc/droidloom/board-devices/"+board+".json",
+        "device-bank":"var/lib/droidloom/cohorts/"+cohort+"/board/"+bank+".img",
+        "query-requirements":"var/lib/droidloom/runtime-cohorts/"+runtime+"/QUERY-INSTALL-REQUIREMENTS.json",
+    }
+    for role in IMAGES:paths["image-"+role]="var/lib/droidloom/cohorts/"+cohort+"/images/"+role+".img"
+    for name in CURRENT_QUERY:paths[name]="var/lib/droidloom/runtime-cohorts/"+runtime+"/images/"+name
+    need(len(paths)==len(set(paths.values()))==CURRENT_NORMAL_PAYLOAD_COUNT,"complete current Android payload namespace")
+    return paths
+
+def current_payload_inventory(payload):
+    rows=[{"path":r["relative"],"bytes":r["pin"]["bytes"],"sha256":r["pin"]["sha256"],"mode":r["mode"]}
+          for r in payload]
+    need(len(rows)==len({r["path"] for r in rows})==CURRENT_NORMAL_PAYLOAD_COUNT,"complete current Android payload")
+    return sorted(rows,key=lambda row:row["path"])
+
+
+def current_query_sources(declaration,requirements):
+    exact(declaration,("scope","source_system_sha256","cmd","toybox","toolbox","contacts","native_ui"),
+          "current original eight-query declaration")
+    exact(declaration["contacts"],("scope","app_process64","content_jar"),"current original contacts declaration")
+    exact(declaration["native_ui"],("scope","am_jar","dumpsys","screencap"),"current original native UI declaration")
+    need(declaration["scope"]=="fixed_application_query_v3" and declaration["source_system_sha256"]==SYSTEM and
+         declaration["contacts"]["scope"]=="fixed_contacts_content_query_v1" and
+         declaration["native_ui"]["scope"]=="fixed_native_ui_query_v1","same original query v3 scope")
+    exact(requirements,("schema","input_scope","source_system_sha256","source_system_bytes","input_count",
+          "sources","private_query_projection_observed","application_admission","runtime_qualified",
+          "original_query_executions"),"current original query installation contract")
+    need(requirements["schema"]=="droidloom-fixed-cp3a-query-inputs-v3" and
+         requirements["input_scope"]=="cp3a_fixed_application_query_inputs_v3" and
+         requirements["source_system_sha256"]==SYSTEM and
+         requirements["source_system_bytes"]==IMAGES["system"][0] and requirements["input_count"]==len(CURRENT_QUERY) and
+         requirements["private_query_projection_observed"] is requirements["application_admission"] is
+         requirements["runtime_qualified"] is False and requirements["original_query_executions"]==0,
+         "normal source extraction grants no runtime query authority")
+    rows=requirements["sources"]
+    need(isinstance(rows,list) and len(rows)==len(CURRENT_QUERY),"complete eight original query metadata rows")
+    originals={}
+    for row in rows:
+        exact(row,("source_path","source_inode","source_mode","source_uid","source_gid","file","bytes","sha256",
+              "required_installed_mode","required_installed_uid","required_installed_gid","required_original_label",
+              "required_original_label_preserved","required_security_capability_absent","installed_label_observed"),
+              "whole original query metadata")
+        need(row["file"] in CURRENT_QUERY and row["file"] not in originals,"unique fixed current query role")
+        originals[row["file"]]=row
+    need(set(originals)==set(CURRENT_QUERY),"exact eight current original query roles")
+    selected={"cmd-original":declaration["cmd"],"toybox-original":declaration["toybox"],
+              "toolbox-original":declaration["toolbox"],
+              "contacts-app-process64-original":declaration["contacts"]["app_process64"],
+              "contacts-content-jar-original":declaration["contacts"]["content_jar"],
+              "native-ui-am-jar-original":declaration["native_ui"]["am_jar"],
+              "native-ui-dumpsys-original":declaration["native_ui"]["dumpsys"],
+              "native-ui-screencap-original":declaration["native_ui"]["screencap"]}
+    for name,(size,sha,mode,label) in CURRENT_QUERY.items():
+        path,interpreter=CURRENT_QUERY_SOURCES[name];observed=originals[name]
+        need(selected[name]=={"original":{"file":name,"bytes":size,"sha256":sha},
+             "source_path":path,"interpreter":interpreter},"same whole original current query member")
+        need((observed["source_path"],observed["source_mode"],observed["source_uid"],observed["source_gid"])==
+             (path,0o100644 if interpreter is None else 0o100755,0,0 if interpreter is None else 2000) and
+             type(observed["source_inode"]) is int and observed["source_inode"]>0,
+             "actual original query inode and identity")
+        need((observed["bytes"],observed["sha256"],observed["required_installed_mode"],
+              observed["required_installed_uid"],observed["required_installed_gid"],observed["required_original_label"])==
+             (size,sha,mode,0,0,label+"\0") and observed["required_original_label_preserved"] is
+             observed["required_security_capability_absent"] is True and observed["installed_label_observed"] is False,
+             "exact original query metadata and absence of added authority")
+    return selected
+
+def current_package_namespace(root,paths):
+    expected=set(paths.values());directories=set()
+    for relative in expected:
+        parent=Path(relative).parent
+        while parent!=Path("."):
+            directories.add(parent.as_posix());parent=parent.parent
+    st=os.lstat(root)
+    need(stat.S_ISDIR(st.st_mode) and not(st.st_mode&0o022),"protected current package root")
+    found=set();found_dirs=set()
+    for directory,dirs,files in os.walk(root,followlinks=False):
+        for name in dirs:
+            path=Path(directory)/name;st=os.lstat(path);relative=path.relative_to(root).as_posix()
+            need(stat.S_ISDIR(st.st_mode) and not(st.st_mode&0o022) and relative in directories,
+                 "only fixed protected current package directories")
+            found_dirs.add(relative)
+        for name in files:
+            path=Path(directory)/name;st=os.lstat(path);relative=path.relative_to(root).as_posix()
+            need(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and relative in expected,
+                 "only the exact single-link current package members")
+            found.add(relative)
+    need(found==expected and found_dirs==directories,"complete exact current normal package namespace")
+
+@contextlib.contextmanager
+def admit_current_normal(references,portable=None,*,whole_images=False):
+    profile,references=current_normal_profile(references)
+    with contextlib.ExitStack() as stack:
+        inputs=CurrentNormalInputs(stack,portable)
+        root=None;paths=None
+        try:
+            normal=inputs.value("normal-result",references["normal_result"],8*1024*1024)
+            terminal=inputs.value("normal-terminal",references["normal_terminal"],8*1024*1024)
+            built=inputs.value("producer-build",references["producer_build"],8*1024*1024)
+            source={"head":profile["source_commit"],"tree":profile["source_tree"],"status":""}
+            need(terminal["schema"]=="p4.normal-audio-vendor-build.v1" and
+                 terminal["passed"] is terminal["normal_factory_started"] is
+                 terminal["whole_input_bookends_equal"] is terminal["source_unchanged"] is True and
+                 terminal["source_before"]==terminal["source_after"]==source and
+                 terminal["source_projection_journal_present_after"] is False and
+                 terminal["remaining_unit_pids_excluding_controller"]==[],
+                 "actual completed normal factory and unchanged source required")
+            retirement=terminal["child_retirement"]
+            need(retirement["exit_code"]==0 and retirement["normal_success"] is
+                 retirement["pidfd_retired"] is retirement["process_group_empty"] is True and
+                 retirement["remaining_unit_pids_excluding_controller"]==[],
+                 "actual normal factory must have retired without a forced success")
+            for flag in ("runtime_qualified","production_ready","private_userdata_attached","production_selection_changed"):
+                need(terminal[flag] is False,"normal factory cannot assert runtime authority")
+            need(project_pin(terminal["normal_result"])==references["normal_result"],
+                 "actual terminal must name the same normal factory result")
+            intent=inputs.value("normal-intent",terminal["intent"])
+            child=inputs.value("normal-child",terminal["child"])
+            bookends=inputs.value("normal-input-bookends",terminal["input_bookends"],16*1024*1024)
+            inputs.hold("normal-log",terminal["log"],64*1024*1024)
+            need(intent["schema"]=="p4.normal-audio-vendor-intent.v1" and
+                 intent["source_state"]==source and intent["private_userdata_attached"] is
+                 intent["runtime_qualified"] is intent["production_ready"] is False,
+                 "source-bound public normal factory intent")
+            producer=project_pin(intent["cli"])
+            need((producer["bytes"],producer["sha256"])==profile["producer"],
+                 "reviewed actual normal producer ELF")
+            fd=inputs.hold("normal-producer",producer,256*1024*1024)
+            header=os.pread(fd,20,0)
+            need(header[:7]==b"\x7fELF\x02\x01\x01" and header[18:20]==b"\x3e\0",
+                 "actual x86_64 normal producer")
+            need(built["passed"] is built["source_unchanged"] is built["whole_input_bookends_equal"] is True and
+                 built["source_after"]==source and project_pin(built["binaries"]["droidloom-update"])==producer,
+                 "actual producer build source and whole ELF binding")
+            need(isinstance(bookends,list) and 1<=len(bookends)<=4096 and
+                 all(isinstance(row,dict) and row.get("equal") is True for row in bookends),
+                 "all actual factory input bookends must agree")
+            normal_root=safe_absolute(references["normal_result"]["path"]).parent
+            argv=intent["argv"]
+            need(isinstance(argv,list) and len(argv)==14 and argv[0]==producer["path"] and
+                 argv[1:3]==["--source",intent["source"]] and argv[3]=="--jobs" and
+                 argv[5:7]==["official-gsi-vendor-build","--work"] and argv[8]=="--out" and
+                 argv[9]==str(normal_root) and argv[10]=="--system-image" and argv[12]=="--references" and
+                 child["argv"]==argv,"exact current normal factory command and output namespace")
+            need(argv[4].isdigit() and 1<=int(argv[4])<=30,"bounded normal factory jobs")
+            for index in (2,7,9,11,13):safe_absolute(argv[index])
+            need(normal["schema"]=="droidloom-official-gsi-independent-vendor-normal-result-v1" and
+                 normal["normal_user_commands_returned_success"] is normal["source_projection_restored"] is
+                 normal["official_system_bytes_preserved"] is True and
+                 normal["runtime_qualified"] is normal["production_ready"] is False,
+                 "completed real normal Android image factory")
+            need(normal["official_inputs"]["schema"]=="droidloom-official-cp3a-vendor-inputs-v1" and
+                 normal["official_inputs"]["source_system_sha256"]==SYSTEM and
+                 normal["official_inputs"]["official_system_bytes_preserved"] is True,
+                 "same unchanged official CP3A system")
+            keymint=normal["software_keymint_compatibility"]
+            need(keymint["schema"]=="droidloom-keymint-soong-host-test-v1" and
+                 keymint["target"]=="droidloom_keymint_software_compat_test" and
+                 keymint["passed"] is keymint["boringssl_same_build"] is True and
+                 keymint["test_count"]==10 and keymint["list_exit_code"]==keymint["run_exit_code"]==0,
+                 "actual normal software KeyMint host test")
+            for role,key in (("native-build-inputs","native_build_inputs"),("vendor-build-inputs","vendor_build_inputs"),
+                             ("normal-vendor-result","normal_vendor_result")):
+                inputs.value(role,normal[key],64*1024*1024)
+            package=normal["system_ext_lib64"]["base_package"]
+            cohort=profile["base_manifest"][1];runtime_id=profile["runtime_manifest"][1]
+            board_id=profile["board_device_manifest"][1];bank_id=profile["device_bank"][1]
+            paths=current_payload_paths(cohort,runtime_id,board_id,bank_id)
+            source_modes=profile["source_modes"]
+            need(set(source_modes)==set(paths) and all(type(mode) is int and mode in
+                 (0o400,0o444,0o500,0o555,0o600,0o644,0o700,0o755) for mode in source_modes.values()),
+                 "source-owned normal package source modes")
+            root=normal_root/"official-base-package"
+            need(package["layout"]=="droidloom-private-cohort-package-v1" and
+                 package["cohort_sha256"]==cohort and package["manifest"]==paths["base-manifest"] and
+                 package["images_directory"]=="var/lib/droidloom/cohorts/"+cohort+"/images",
+                 "normal factory owns this exact published image cohort")
+            payload=[]
+            def reference(role,shape):
+                size,sha=shape;integer(size,1,3*1024**3,"current normal payload bytes");digest(sha)
+                return {"path":str(root/paths[role]),"bytes":size,"sha256":sha}
+            def material(role,shape,mode=0o444,maximum=16*1024*1024,json_value=False):
+                pin=reference(role,shape)
+                body=inputs.body(role,pin,maximum)
+                payload.append({"relative":paths[role],"pin":pin,"mode":mode})
+                return json_bytes(body) if json_value else body
+            base=material("base-manifest",profile["base_manifest"],json_value=True)
+            exact(base,("schema","scope","layout","system","vendor","system_ext_lib64","system_ext_readiness"),
+                  "same current four-image manifest")
+            need(base==package["base"] and base["schema"]==3 and base["scope"]=="android_base_images_v3" and
+                 base["layout"]=="gsi_system_as_root","actual current base manifest and normal stdout")
+            for role in IMAGES:
+                row=base[role]
+                need(row["file"]==role+".img","fixed current normal image filename")
+                pin=reference("image-"+role,(row["bytes"],row["sha256"]))
+                need(pin["bytes"]%512==0 and pin["bytes"]>=4096,"complete aligned raw Android image")
+                if role=="system":
+                    need((pin["bytes"],pin["sha256"])==IMAGES["system"],"unchanged whole official CP3A image")
+                if whole_images:
+                    fd=inputs.hold("image-"+role,pin,3*1024**3,{source_modes["image-"+role]},evidence=False)
+                    header=os.pread(fd,1082,0)
+                    need(header[1080:1082]==b"\x53\xef" or header[1024:1028]==b"\xe2\xe1\xf5\xe0",
+                         "current normal image must be a raw Android filesystem")
+                payload.append({"relative":paths["image-"+role],"pin":pin,"mode":0o444})
+            extension=base["system_ext_lib64"]
+            need(extension["source_system_sha256"]==SYSTEM and
+                 extension["source_vendor_sha256"]==base["vendor"]["sha256"] and
+                 normal["system_ext_lib64"]["raw_vendor_sha256"]==base["vendor"]["sha256"],
+                 "platform extension and normal decoded vendor are the same cohort")
+            publication=package["kernel_first"]
+            runtime=material("runtime-manifest",profile["runtime_manifest"],json_value=True)
+            need(publication["runtime_manifest_sha256"]==runtime_id and publication["runtime"]==runtime and
+                 publication["manifest"]==paths["runtime-manifest"],"actual same-factory kernel-first publication")
+            exact(runtime,("schema","scope","base_cohort_sha256","source_system_sha256","init_path",
+                          "init_bytes","init_sha256","argv","query_inputs"),"current kernel-first runtime")
+            need(runtime["schema"]==2 and runtime["scope"]=="android_kernel_first_stage_v2" and
+                 runtime["base_cohort_sha256"]==cohort and runtime["source_system_sha256"]==SYSTEM and
+                 runtime["init_path"]=="/system/bin/init" and runtime["init_bytes"]==2934488 and
+                 runtime["init_sha256"]=="9f69cc83a88db5f8533014cfea5ad9ea8e0454120335329aec27f8d65b2a9537" and
+                 runtime["argv"]==["/system/bin/init","second_stage"],"complete original current CP3A init")
+            declaration=runtime["query_inputs"]
+            requirements=material("query-requirements",profile["query_requirements"],json_value=True)
+            relative="var/lib/droidloom/runtime-cohorts/"+runtime_id
+            need(publication["query_inputs"]=={"images_directory":relative,
+                 "installation_requirements":paths["query-requirements"],
+                 "installation_requirements_sha256":profile["query_requirements"][1],
+                 "input_count":len(CURRENT_QUERY),"installed_original_labels_observed":False,"application_admission":False},
+                 "same normal query publication and original labels")
+            current_query_sources(declaration,requirements)
+            for name,(size,sha,mode,_) in CURRENT_QUERY.items():
+                body=material(name,(size,sha),mode)
+                interpreter=CURRENT_QUERY_SOURCES[name][1]
+                need((body[:7]==b"\x7fELF\x02\x01\x01" and body[18:20]==b"\x3e\0") if interpreter is not None
+                     else body[:4]==b"PK\x03\x04","whole original query ELF/JAR")
+            board=material("board-device-manifest",profile["board_device_manifest"],json_value=True)
+            need(publication["board_device_source"]=={"manifest":paths["board-device-manifest"],"sha256":board_id,"source":board},
+                 "same normal factory board manifest")
+            need(board["schema"]==1 and board["scope"]=="android_private_device_source_v1" and
+                 board["base_cohort_sha256"]==cohort and board["runtime_manifest_sha256"]==runtime_id and
+                 board["source_system_sha256"]==SYSTEM and (board["bytes"],board["sha256"],board["file"])==
+                 (8388608,bank_id,bank_id+".img") and profile["device_bank"][0]==8388608,
+                 "same normal board bank and current runtime binding")
+            material("device-bank",profile["device_bank"])
+            inventory=current_payload_inventory(payload)
+            if whole_images:
+                current_package_namespace(root,paths)
+                for role,relative in paths.items():
+                    row=next(row for row in payload if row["relative"]==relative)
+                    # Original producer permissions and installed Debian modes
+                    # are distinct contracts. Keep the exact source FD/F9/hash;
+                    # put/build_deb and cold package readback enforce row["mode"].
+                    inputs.hold("payload-"+relative,row["pin"],3*1024**3,{source_modes[role]},evidence=False)
+            identity={"cohort_sha256":cohort,"runtime_sha256":runtime_id,
+                      "board_device_manifest_sha256":board_id,"device_bank_sha256":bank_id,
+                      "android_source_commit":profile["source_commit"],"android_source_tree":profile["source_tree"],
+                      "query_source_commit":profile["source_commit"],"query_source_tree":profile["source_tree"],
+                      "query_input_count":len(CURRENT_QUERY),"normal_result_sha256":references["normal_result"]["sha256"],
+                      "query_labels_require_actual_cold_install_readback":True}
+            yield {"identity":identity,"payload":payload,"inventory":inventory,"evidence":inputs.evidence,"references":references}
+        finally:
+            inputs.guard()
+            if whole_images and root is not None and paths is not None:
+                current_package_namespace(root,paths)
+
+def pack_current_android(plan_value,plan,output):
+    exact(plan_value,("schema","normal_result","normal_terminal","producer_build"),"current normal Android plan")
+    need(plan_value["schema"]==CURRENT_NORMAL_PLAN,"current normal Android plan schema")
+    references={key:project_pin(plan_value[key]) for key in ("normal_result","normal_terminal","producer_build")}
+    with admit_current_normal(references,whole_images=True) as current:
+        output,root=new_stage(output);inventory={}
+        for row in current["payload"]:put(root,inventory,row["relative"],row["pin"],row["mode"])
+        identity=current["identity"]
+        package=build_deb(root,inventory,output,"droidloom-android-cohort",
+                          "0.2+"+identity["cohort_sha256"]+".query."+identity["runtime_sha256"])
+        portable={}
+        for name,pin in current["evidence"].items():
+            destination=output/current_evidence_member(name)
+            copy_pin(pin,destination,0o444);portable[name]=file_pin(destination)
+        with admit_current_normal(references,portable) as copied:
+            need(copied["identity"]==identity and copied["inventory"]==current["inventory"],
+                 "portable normal factory readback changed")
+        receipt={"schema":CURRENT_NORMAL_RESULT,"plan":plan,"normal_inputs":references,"normal_evidence":portable,
+                 **identity,"package":package,"inventory":file_pin(output/"INVENTORY.json"),
+                 "normal_build_exit_code":0,"original_userdata_accessed":False,
+                 "query_original_labels_required_at_cold_install":True,"query_installed_labels_observed":False,
+                 "actual_same_factory_publication_verified":True,"physical_install":False,
+                 "runtime_qualified":False,"production_ready":False}
+    new_file(output/"RESULT.json",canonical(receipt));return receipt
+
+def admit_current_android_result(result,portable=None,inventory_pin=None):
+    need(result.get("schema")==CURRENT_NORMAL_RESULT and result.get("normal_build_exit_code")==0 and
+         result.get("actual_same_factory_publication_verified") is True and
+         result.get("query_original_labels_required_at_cold_install") is True and
+         all(result.get(key) is False for key in ("original_userdata_accessed","query_installed_labels_observed",
+              "physical_install","runtime_qualified","production_ready")),"completed current normal Android component")
+    recorded=result["normal_evidence"]
+    need(isinstance(recorded,dict) and set(recorded)<=CURRENT_NORMAL_ROLES,
+         "closed recorded normal evidence")
+    if portable is not None:
+        need(isinstance(portable,dict) and set(portable)==set(recorded),"normal evidence transport roster")
+        for name,pin in portable.items():
+            original=project_pin(recorded[name]);local=project_pin(pin)
+            need((original["bytes"],original["sha256"])==(local["bytes"],local["sha256"]),
+                 "normal evidence transport changed recorded bytes")
+    evidence=recorded if portable is None else portable
+    with admit_current_normal(result["normal_inputs"],evidence) as current:
+        identity=current["identity"]
+        need(all(result.get(key)==value for key,value in identity.items()),"current normal component identity substitution")
+        reference=project_pin(result["inventory"])
+        selected=reference if inventory_pin is None else project_pin(inventory_pin)
+        need((reference["bytes"],reference["sha256"])==(selected["bytes"],selected["sha256"]),
+             "current normal inventory transport changed")
+        need(json_bytes(read_pin(selected,1024*1024))==current["inventory"],
+             "current normal archive must contain exactly its factory payload")
+        return identity,dict(current["evidence"]),current["inventory"]
+
+
 def pack_android(plan_path,output):
     plan_value,plan=read_json_file(plan_path,1024*1024)
+    if plan_value.get("schema")==CURRENT_NORMAL_PLAN:return pack_current_android(plan_value,plan,output)
     exact(plan_value,("schema","materials","query_materials"),"normal five-query Android plan")
     need(plan_value["schema"]=="droidloom-normal-android-deb-plan-v3","normal five-query Android plan schema")
     original=pin_shape(plan_value["materials"])

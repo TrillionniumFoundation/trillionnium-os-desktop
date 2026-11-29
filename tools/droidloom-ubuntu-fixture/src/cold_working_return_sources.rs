@@ -90,6 +90,7 @@ pub(crate) struct WorkingRecoverySources {
     original_boot_id: String,
     first_once: String,
     runtime_files: Vec<ReturnedRuntimeFile>,
+    runtime_links: BTreeMap<PathBuf, String>,
     retained: RetainedOriginalsSpec,
     cold_clone: FilePin,
     data_intent: FilePin,
@@ -318,6 +319,42 @@ impl WorkingRecoverySources {
                 mode: mode as u32,
             });
         }
+        let expected_links = super::working_runtime::session_link_roster();
+        let rows = runtime["runtime_links"]
+            .as_array()
+            .ok_or("returned working session link sources absent")?;
+        ensure(
+            rows.len() == 2,
+            "returned working session link roster length changed",
+        )?;
+        let mut runtime_links = BTreeMap::new();
+        for row in rows {
+            let destination: PathBuf = serde_json::from_value(row["destination"].clone())?;
+            let target = text(row, "target")?;
+            ensure(
+                expected_links.get(&destination).map(String::as_str) == Some(target)
+                    && runtime_links
+                        .insert(destination, target.to_owned())
+                        .is_none(),
+                "returned working session link differs from its fixed literal target",
+            )?;
+            let source = pin(&row["source"])?;
+            let guard = Guard::open(&source)?;
+            ensure(
+                guard.identity().mode & 0o7777 == 0o644,
+                "returned working session unit source mode differs",
+            )?;
+            super::working_runtime::verify_session_unit_source(
+                target,
+                &files::read_pin(&source, 65536)?,
+            )?;
+            guard.revalidate()?;
+            guards.push(guard);
+        }
+        ensure(
+            runtime_links == expected_links,
+            "returned working session link roster differs",
+        )?;
         ensure(
             runtime_files
                 .iter()
@@ -346,6 +383,7 @@ impl WorkingRecoverySources {
             original_boot_id,
             first_once,
             runtime_files,
+            runtime_links,
             retained,
             cold_clone,
             data_intent,
@@ -443,5 +481,8 @@ impl WorkingRecoverySources {
     }
     pub(crate) fn runtime_files(&self) -> &[ReturnedRuntimeFile] {
         &self.runtime_files
+    }
+    pub(crate) fn runtime_links(&self) -> &BTreeMap<PathBuf, String> {
+        &self.runtime_links
     }
 }

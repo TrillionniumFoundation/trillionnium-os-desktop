@@ -1,0 +1,982 @@
+{
+  "activities": [
+    ".ReceiverActivity"
+  ],
+  "actual_apk": {
+    "bytes": 20684,
+    "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/public/receiver.apk",
+    "sha256": "a39401bcd0a097143673629684037a48ba13fad025c962234db7b6b9cbcf1444"
+  },
+  "certificate": {
+    "bytes": 1081,
+    "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/public/signer.der",
+    "sha256": "23c1e03f5d65ddd9561c66f1721abc088fd8b7cf078bf3dfebbd9b12081b4748"
+  },
+  "commands": [
+    {
+      "args": [
+        "--extract",
+        "--gzip",
+        "--no-same-owner",
+        "--no-same-permissions",
+        "--keep-old-files",
+        "--exclude=jdk-21.0.2/lib/src.zip",
+        "--file=/proc/self/fd/3",
+        "jdk-21.0.2/bin/java",
+        "jdk-21.0.2/bin/javac",
+        "jdk-21.0.2/lib",
+        "jdk-21.0.2/conf",
+        "jdk-21.0.2/release"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk",
+      "elapsed_seconds": 2.101978857,
+      "exit_code": 0,
+      "name": "extract-jdk",
+      "pid": 2204205,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913245,
+          440478968
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557604,
+        "mode": 448,
+        "mtime": [
+          1795913245,
+          440478968
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/usr/bin/tar",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-jdk.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-jdk.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-q",
+        "-n",
+        "/proc/self/fd/4",
+        "android-12/android.jar"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk",
+      "elapsed_seconds": 0.206489155,
+      "exit_code": 0,
+      "name": "extract-platform",
+      "pid": 2205313,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913283,
+          552146144
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557605,
+        "mode": 448,
+        "mtime": [
+          1795913283,
+          552146144
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/usr/bin/unzip",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-platform.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-platform.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-q",
+        "-n",
+        "/proc/self/fd/5",
+        "android-37.0/aapt2",
+        "android-37.0/zipalign",
+        "android-37.0/lib/d8.jar",
+        "android-37.0/lib/apksigner.jar",
+        "android-37.0/lib64/libc++.so"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk",
+      "elapsed_seconds": 0.334120862,
+      "exit_code": 0,
+      "name": "extract-build-tools",
+      "pid": 2206330,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913319,
+          923873683
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557606,
+        "mode": 448,
+        "mtime": [
+          1795913319,
+          923873683
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/usr/bin/unzip",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-build-tools.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/extract-build-tools.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "compile",
+        "--dir",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/source/res",
+        "-o",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/resources/resources.zip"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.002642749,
+      "exit_code": 0,
+      "name": "aapt-compile",
+      "pid": 2213770,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913437,
+          219767261
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557618,
+        "mode": 448,
+        "mtime": [
+          1795913437,
+          219767261
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/aapt2",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aapt-compile.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aapt-compile.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "link",
+        "-o",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/unsigned.apk",
+        "-I",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-12/android.jar",
+        "--manifest",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/source/AndroidManifest.xml",
+        "--java",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/generated",
+        "--min-sdk-version",
+        "33",
+        "--target-sdk-version",
+        "33",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/resources/resources.zip"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.183352378,
+      "exit_code": 0,
+      "name": "aapt-link",
+      "pid": 2222682,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913491,
+          911851247
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557619,
+        "mode": 448,
+        "mtime": [
+          1795913491,
+          911851247
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/aapt2",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aapt-link.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aapt-link.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-J-XX:ActiveProcessorCount=2",
+        "-J-XX:+UseSerialGC",
+        "-J-Xmx256m",
+        "-proc:none",
+        "-encoding",
+        "UTF-8",
+        "-source",
+        "8",
+        "-target",
+        "8",
+        "-bootclasspath",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-12/android.jar",
+        "-d",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/source/ReceiverActivity.java",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/source/ReceiverStateProvider.java",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/generated/org/droidloom/qa/ime/r1/R.java"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 1.509225645,
+      "exit_code": 0,
+      "name": "javac",
+      "pid": 2226852,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913546,
+          804927477
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557620,
+        "mode": 448,
+        "mtime": [
+          1795913546,
+          804927477
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/javac",
+      "stderr": {
+        "bytes": 268,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/javac.stderr",
+        "sha256": "312e9bd919c699a2f8409f70240177012720c94095f0f4374d44152defc50f7e"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/javac.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-XX:ActiveProcessorCount=2",
+        "-XX:+UseSerialGC",
+        "-Xmx256m",
+        "-Djava.io.tmpdir=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/tmp",
+        "-Duser.home=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing",
+        "-cp",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/lib/d8.jar",
+        "com.android.tools.r8.D8",
+        "--lib",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-12/android.jar",
+        "--min-api",
+        "33",
+        "--output",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/dex",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/R$id.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/R.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$1.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$2.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$3.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$4.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$5.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$Forward.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$1.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$10.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$2.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$3.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$4.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$5.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$6.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$7.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$8.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection$9.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ForwardingConnection.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ObservedEditor$1.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ObservedEditor$2.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity$ObservedEditor.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverActivity.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverStateProvider$1.class",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/classes/org/droidloom/qa/ime/r1/ReceiverStateProvider.class"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 1.456922847,
+      "exit_code": 0,
+      "name": "d8",
+      "pid": 2229400,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913602,
+          508504236
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557632,
+        "mode": 448,
+        "mtime": [
+          1795913602,
+          508504236
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/java",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/d8.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/d8.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-q",
+        "-X",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/unsigned.apk",
+        "classes.dex"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/dex",
+      "elapsed_seconds": 0.004243254,
+      "exit_code": 0,
+      "name": "package-dex",
+      "pid": 2233598,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913658,
+          170022700
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557705,
+        "mode": 448,
+        "mtime": [
+          1795913658,
+          170022700
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/usr/bin/zip",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/package-dex.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/package-dex.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "4",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/unsigned.apk",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aligned.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.002810473,
+      "exit_code": 0,
+      "name": "align",
+      "pid": 2235955,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913709,
+          655216735
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557711,
+        "mode": 448,
+        "mtime": [
+          1795913709,
+          655216735
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/zipalign",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/align.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/align.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-XX:ActiveProcessorCount=2",
+        "-XX:+UseSerialGC",
+        "-Xmx256m",
+        "-Djava.io.tmpdir=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/tmp",
+        "-Duser.home=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing",
+        "-m",
+        "java.base/sun.security.tools.keytool.Main",
+        "-genkeypair",
+        "-noprompt",
+        "-storetype",
+        "PKCS12",
+        "-keystore",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/receiver.p12",
+        "-storepass:file",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/password.txt",
+        "-alias",
+        "owned-ime-receiver",
+        "-keyalg",
+        "RSA",
+        "-keysize",
+        "3072",
+        "-validity",
+        "3650",
+        "-dname",
+        "CN=Droidloom Owned IME Receiver,O=Owned Test,C=US"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 1.598564832,
+      "exit_code": 0,
+      "name": "create-owned-signing-key",
+      "pid": 2238010,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913764,
+          413295515
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557712,
+        "mode": 448,
+        "mtime": [
+          1795913764,
+          413295515
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/java",
+      "stderr": {
+        "bytes": 166,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/create-owned-signing-key.stderr",
+        "sha256": "7fcb3729d79bd1af3df252c6915cd9b2c7f0fe8b3795cfdbe93f0c14ee999a4e"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/create-owned-signing-key.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-XX:ActiveProcessorCount=2",
+        "-XX:+UseSerialGC",
+        "-Xmx256m",
+        "-Djava.io.tmpdir=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/tmp",
+        "-Duser.home=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing",
+        "-jar",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/lib/apksigner.jar",
+        "sign",
+        "--ks",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/receiver.p12",
+        "--ks-pass",
+        "file:/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/password.txt",
+        "--ks-key-alias",
+        "owned-ime-receiver",
+        "--min-sdk-version",
+        "33",
+        "--v1-signing-enabled",
+        "false",
+        "--v2-signing-enabled",
+        "true",
+        "--v3-signing-enabled",
+        "true",
+        "--out",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/aligned.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.652557782,
+      "exit_code": 0,
+      "name": "sign",
+      "pid": 2242285,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913819,
+          133375212
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557724,
+        "mode": 448,
+        "mtime": [
+          1795913819,
+          133375212
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/java",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sign.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sign.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-XX:ActiveProcessorCount=2",
+        "-XX:+UseSerialGC",
+        "-Xmx256m",
+        "-Djava.io.tmpdir=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/tmp",
+        "-Duser.home=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing",
+        "-jar",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/lib/apksigner.jar",
+        "verify",
+        "--verbose",
+        "--print-certs",
+        "--min-sdk-version",
+        "33",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.281463627,
+      "exit_code": 0,
+      "name": "signature",
+      "pid": 2250438,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913864,
+          19799722
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557743,
+        "mode": 448,
+        "mtime": [
+          1795913864,
+          19799722
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/java",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/signature.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 1062,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/signature.stdout",
+        "sha256": "64e3e858f28a84c49aad9fdf9cafa20e7b89dd1faef4d2e6ccfe286b9b2b27f8"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-XX:ActiveProcessorCount=2",
+        "-XX:+UseSerialGC",
+        "-Xmx256m",
+        "-Djava.io.tmpdir=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/tmp",
+        "-Duser.home=/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing",
+        "-m",
+        "java.base/sun.security.tools.keytool.Main",
+        "-exportcert",
+        "-keystore",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/receiver.p12",
+        "-storepass:file",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/private-signing/password.txt",
+        "-alias",
+        "owned-ime-receiver",
+        "-file",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/signer.der"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.418883033,
+      "exit_code": 0,
+      "name": "export-public-certificate",
+      "pid": 2253539,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913907,
+          372277854
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557757,
+        "mode": 448,
+        "mtime": [
+          1795913907,
+          372277854
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/jdk-21.0.2/bin/java",
+      "stderr": {
+        "bytes": 143,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/export-public-certificate.stderr",
+        "sha256": "7bf2796fa0d95e8a22168dea731f82ee165e7660d7384f4f0b91858bc90946f0"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/export-public-certificate.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-c",
+        "4",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.002398638,
+      "exit_code": 0,
+      "name": "verify-alignment",
+      "pid": 2256364,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795913954,
+          138635922
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557769,
+        "mode": 448,
+        "mtime": [
+          1795913954,
+          138635922
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/zipalign",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/verify-alignment.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/verify-alignment.stdout",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "dump",
+        "badging",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.003094273,
+      "exit_code": 0,
+      "name": "badging",
+      "pid": 2264051,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795914004,
+          332809665
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557770,
+        "mode": 448,
+        "mtime": [
+          1795914004,
+          332809665
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/aapt2",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/badging.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 711,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/badging.stdout",
+        "sha256": "00dbff9395ec49996f8c09d784817d1c98c2dddd9d30c88b5c76e89b03a21457"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "dump",
+        "permissions",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.003033687,
+      "exit_code": 0,
+      "name": "permissions",
+      "pid": 2266323,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795914058,
+          493740114
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557771,
+        "mode": 448,
+        "mtime": [
+          1795914058,
+          493740114
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/aapt2",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/permissions.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 33,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/permissions.stdout",
+        "sha256": "ffeffc7fb85034300156cca578ef5bec6fba192ee5255eabfe7266602e034280"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "dump",
+        "xmltree",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk",
+        "--file",
+        "AndroidManifest.xml"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.003266169,
+      "exit_code": 0,
+      "name": "manifest",
+      "pid": 2268204,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795914111,
+          850715570
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557772,
+        "mode": 448,
+        "mtime": [
+          1795914111,
+          850715570
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/sdk/android-37.0/aapt2",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/manifest.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 2777,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/manifest.stdout",
+        "sha256": "c3b4009de8db749d5283c058cddda3f1e6b4096d4d271a2b97c70c8f31e4d7cb"
+      },
+      "wait_error": null
+    },
+    {
+      "args": [
+        "-Z1",
+        "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/receiver.apk"
+      ],
+      "cwd": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6",
+      "elapsed_seconds": 0.003020478,
+      "exit_code": 0,
+      "name": "apk-members",
+      "pid": 2272900,
+      "pidfd_and_process_group_retired": true,
+      "pidfd_birth": {
+        "bytes": 0,
+        "ctime": [
+          1795914163,
+          561765677
+        ],
+        "dev": 6,
+        "gid": 0,
+        "ino": 98557773,
+        "mode": 448,
+        "mtime": [
+          1795914163,
+          561765677
+        ],
+        "nlink": 1,
+        "uid": 0
+      },
+      "program": "/usr/bin/unzip",
+      "stderr": {
+        "bytes": 0,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/apk-members.stderr",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout": {
+        "bytes": 47,
+        "path": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/current-ime-execution-r1/normal-receiver-r6/apk-members.stdout",
+        "sha256": "eadc7c1ba2f99cf1b4460eec02e4529eca3ec6c9a2c834b4f737b157241f46b8"
+      },
+      "wait_error": null
+    }
+  ],
+  "compile_sdk": 31,
+  "input_injected": false,
+  "installation_performed": false,
+  "min_sdk": 33,
+  "package": "org.droidloom.qa.ime.r1",
+  "private_signing_key_published": false,
+  "providers": [
+    {
+      "authority": "org.droidloom.qa.ime.r1.state",
+      "class": ".ReceiverStateProvider",
+      "read_permission": "android.permission.DUMP"
+    }
+  ],
+  "recipe": {
+    "bytes": 48536,
+    "sha256": "cef385b6f579320ffa67f8a49635885dcb5cc9fcf660cb3ac79f10d6a3800ea6"
+  },
+  "requested_permissions": [],
+  "runtime_authority_created": false,
+  "schema": "droidloom.normal-ime-receiver.v1",
+  "sdk_regular_members": 82,
+  "source": [
+    {
+      "bytes": 1149,
+      "relative": "AndroidManifest.xml",
+      "sha256": "99a8a02bf746fc7f76a7aff3c82c724470498890e33e340678018f76670d9d3b"
+    },
+    {
+      "bytes": 291,
+      "relative": "res/values/ids.xml",
+      "sha256": "2c0475c36b6c1b9dd3b5aed50f695dd7bc1fb9969cc401daf977f658b7597bc3"
+    },
+    {
+      "bytes": 15941,
+      "relative": "ReceiverActivity.java",
+      "sha256": "6249da2937efe62701ba9e07f3e81ee5168ac3d88854121c650b77b80f00d8ab"
+    },
+    {
+      "bytes": 9311,
+      "relative": "ReceiverStateProvider.java",
+      "sha256": "31c96d4fd55cd5fa761b6f1a35279ccc0985cbc675c5598f92fec7ff0c52bc61"
+    }
+  ],
+  "target_sdk": 33,
+  "tool_archives": [
+    {
+      "bytes": 203616881,
+      "path": "/home/qq/work/p4-apps41-live-runtime-20261128-2ab09bea-r1/fixed-state-helper-tools-r1/openjdk-21.0.2_linux-x64_bin.tar.gz",
+      "sha256": "a2def047a73941e01a73739f92755f86b895811afb1f91243db214cff5bdac3f"
+    },
+    {
+      "bytes": 56475526,
+      "path": "/home/qq/work/p4-apps41-live-runtime-20261128-2ab09bea-r1/fixed-state-helper-tools-r1/platform-31_r01.zip",
+      "sha256": "1d69fe1d7f9788d82ff3a374faf4f6ccc9d1d372aa84a86b5bcfb517523b0b3f"
+    },
+    {
+      "bytes": 66135704,
+      "path": "/home/qq/work/p4-apps41-live-runtime-20261128-2ab09bea-r1/fixed-state-helper-tools-r1/build-tools_r37_linux.zip",
+      "sha256": "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060"
+    }
+  ],
+  "version_code": 1
+}

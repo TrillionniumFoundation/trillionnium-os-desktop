@@ -271,7 +271,9 @@ class WorkingAuthorityTests(unittest.TestCase):
 
     def test_actual_source_contract_and_alias_roster_remain_complete(self):
         here=Path(v.__file__).resolve().parent
-        self.assertEqual(len(v.verify_sources(here)),186)
+        self.assertEqual(len(v.verify_sources(here)),288)
+        self.assertEqual(set(v.verify_sources(here)), set(v.SOURCE_PINS)
+            | {"linux-native-leaf-metadata.cil", "native-engine-observer-source.json"})
         self.assertEqual(len(v._fixed_aliases(here)),66)
         self.assertEqual(len(v._apk_paths(here)),67)
 
@@ -802,5 +804,24 @@ class LeafDirectoryMetadataAuthorityTests(unittest.TestCase):
                 self.assertEqual(v._leaf_metadata_effective(
                     m, "kernel", "process", source_level, target_level), {"sigchld"})
 
+
+
+class ImeWorkingSourceClosureTests(unittest.TestCase):
+    def test_missing_actual_receiver_or_controller_source_is_rejected(self):
+        from unittest.mock import patch
+        here = Path(__file__).parent
+        for name in (
+            "../../../../runtime/droidloom-supervisor/src/native_application_ui_ime.rs",
+            "../../../../runtime/droidloom-supervisor/src/production_native_ime_execution.rs",
+            "../../../../runtime/droidloom-supervisor/src/native_ime_binding.rs",
+            "verify_fixture_state.py",
+            "verify_native_ime_control.py",
+        ):
+            self.assertIn(name, v._ime_source_closure(here))
+            changed = dict(v.SOURCE_PINS)
+            del changed[name]
+            with self.subTest(missing=name), patch.object(v, "SOURCE_PINS", changed):
+                with self.assertRaises(ValueError):
+                    v.verify_sources(here)
 
 if __name__=="__main__":unittest.main()

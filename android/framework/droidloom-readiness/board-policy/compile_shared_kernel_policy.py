@@ -63,6 +63,8 @@ from verify_native_ui_gateway import (verify_native_ui_gateway, verify_applicati
     application_state_source_inputs, application_state_source_contract)
 from verify_native_calendar_counts import (verify_calendar_counts,
     source_inputs as calendar_source_inputs, source_contract as validate_calendar_sources)
+from verify_native_ime_control import (verify_ime_control,
+    source_inputs as ime_control_source_inputs, source_contract as validate_ime_control_sources)
 from verify_fixture_state import (verify_fixture_state,
     source_inputs as fixture_state_source_inputs, source_contract as validate_fixture_state_sources)
 from derive_observed_client_policy import (derive as derive_observed_client,
@@ -1819,6 +1821,7 @@ def main():
         "linux-native-leaf-metadata.cil",
         "instance-factory-cgroup.cil", "ubuntu-systemd-unit-status.cil",
         "linux-application-roles.cil", "linux-calendar-counts.cil", "linux-fixture-state.cil",
+        "linux-ime-control.cil",
         "linux-install-catalog.cil", "linux-display-control.cil",
         "ubuntu-dbus.cil", "ubuntu-native-selinux-query.cil",
         "ubuntu-native-pam.cil", "ubuntu-native-session-storage.cil", "ubuntu-native-session-ipc.cil",
@@ -1875,6 +1878,7 @@ def main():
                here / "verify_native_ui_gateway.py", *native_ui_source_inputs(here), *application_state_source_inputs(here),
                here / "verify_native_calendar_counts.py", *calendar_source_inputs(here),
                here / "verify_fixture_state.py", *fixture_state_source_inputs(here),
+               here / "verify_native_ime_control.py", *ime_control_source_inputs(here),
                *observed_client_source_inputs(here),
                *empty_meituan_source_inputs(here),
                here.parents[3] / "packaging/ubuntu/systemd/source.lock.json",
@@ -1893,6 +1897,7 @@ def main():
     application_state_source_contract(here)
     validate_calendar_sources(here)
     validate_fixture_state_sources(here)
+    validate_ime_control_sources(here)
     validate_observed_client_sources(here)
     validate_empty_meituan_sources(here)
     with policy_work_directory(output.parent) as work:
@@ -2006,6 +2011,7 @@ def main():
             library, linked, work / "host-control-binary.cil", here, args.android_cil)
         calendar_counts = verify_calendar_counts(
             library, linked, work / "host-control-binary.cil", here, args.android_cil)
+        ime_control = verify_ime_control(library, linked, work / "host-control-binary.cil", here, args.android_cil)
         fixture_state = verify_fixture_state(
             library, linked, work / "host-control-binary.cil", here, args.android_cil)
         observed_client = verify_observed_client(
@@ -2073,6 +2079,8 @@ def main():
             "native_ui_gateway": native_ui_gateway,
             "application_state_queries": application_state_queries,
             "calendar_counts": calendar_counts,
+            "ime_control": ime_control,
+            "ime_control_verifier": sha256(here / "verify_native_ime_control.py"),
             "fixture_state": fixture_state,
             "fixture_state_verifier": sha256(here / "verify_fixture_state.py"),
             "native_tcgets2_audit_verifier": sha256(here / "verify_native_tcgets2_audit.py"),

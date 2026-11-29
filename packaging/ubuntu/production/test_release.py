@@ -524,4 +524,223 @@ class ColdTargetOriginalGrub(unittest.TestCase):
         target=self.target();target["original_entry"]="gnulinux-simple-"+target["root_uuid"]
         with self.assertRaises(release.Rejected):self.admit(target,OriginalGrubEntry().observed().encode())
 
+
+class CurrentNormalAndroidInputs(unittest.TestCase):
+    def setUp(self):
+        import cold_publish
+        self.cold=cold_publish
+        self.tmp=tempfile.TemporaryDirectory(prefix="droidloom-current-normal-")
+        self.root=Path(self.tmp.name)
+    def tearDown(self):self.tmp.cleanup()
+    def file(self,name,body=b"actual normal evidence",mode=0o444):
+        path=self.root/name;path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(body);path.chmod(mode)
+        return path,release.file_pin(path)
+    def test_current_profile_rejects_unknown_sources_before_opening_them(self):
+        from unittest.mock import patch
+        references={name:{"path":"/not-present/"+name,"bytes":1,"sha256":str(n)*64}
+                    for n,name in enumerate(("normal_result","normal_terminal","producer_build"),1)}
+        with patch.object(self.cold,"CURRENT_NORMAL_ANDROID",()),\
+             patch.object(self.cold,"read_pin",side_effect=AssertionError("unreviewed source opened")):
+            with self.assertRaises(release.Rejected):self.cold.current_normal_profile(references)
+    def test_current_profile_binds_the_whole_completed_evidence_triple(self):
+        from unittest.mock import patch
+        references={name:self.file(name,name.encode())[1]
+                    for name in ("normal_result","normal_terminal","producer_build")}
+        profile={name:(pin["bytes"],pin["sha256"]) for name,pin in references.items()}
+        profile.update(source_commit="a"*40,source_tree="b"*40)
+        with patch.object(self.cold,"CURRENT_NORMAL_ANDROID",(profile,)):
+            self.assertEqual(self.cold.current_normal_profile(references),(profile,references))
+            for role in references:
+                changed={key:dict(value) for key,value in references.items()}
+                changed[role]["sha256"]="0"*64
+                with self.subTest(role=role),self.assertRaises(release.Rejected):
+                    self.cold.current_normal_profile(changed)
+            with self.assertRaises(release.Rejected):
+                self.cold.current_normal_profile(dict(references,cohort_sha256="c"*64))
+        with patch.object(self.cold,"CURRENT_NORMAL_ANDROID",(profile,profile)):
+            with self.assertRaises(release.Rejected):self.cold.current_normal_profile(references)
+    def test_portable_evidence_reads_only_byte_identical_local_copies(self):
+        import contextlib
+        original,reference=self.file("original")
+        _,local=self.file("transported")
+        original.unlink()
+        with contextlib.ExitStack() as stack:
+            inputs=self.cold.CurrentNormalInputs(stack,{"normal-result":local})
+            self.assertEqual(inputs.body("normal-result",reference),b"actual normal evidence")
+            inputs.guard()
+        _,changed=self.file("changed",b"other producer")
+        with contextlib.ExitStack() as stack:
+            inputs=self.cold.CurrentNormalInputs(stack,{"normal-result":changed})
+            with self.assertRaises(release.Rejected):inputs.body("normal-result",reference)
+    def test_portable_evidence_rejects_extra_and_missing_roles(self):
+        import contextlib
+        _,reference=self.file("source")
+        _,local=self.file("local")
+        for extra in ({"unknown":local},{"normal-result":local,"normal-terminal":local}):
+            with self.subTest(extra=list(extra)),self.assertRaises(release.Rejected):
+                with contextlib.ExitStack() as stack:
+                    inputs=self.cold.CurrentNormalInputs(stack,extra)
+                    inputs.body("normal-result",reference);inputs.guard()
+        with contextlib.ExitStack() as stack:
+            inputs=self.cold.CurrentNormalInputs(stack,{})
+            with self.assertRaises(release.Rejected):inputs.body("normal-result",reference)
+    def test_current_guard_rejects_equal_byte_inode_replacement(self):
+        import contextlib
+        path,reference=self.file("held")
+        replacement,_=self.file("replacement")
+        with self.assertRaises(release.Rejected):
+            with contextlib.ExitStack() as stack:
+                inputs=self.cold.CurrentNormalInputs(stack,None)
+                inputs.body("normal-result",reference)
+                os.replace(replacement,path)
+                inputs.guard()
+    def test_current_guard_reopens_the_complete_original_namespace(self):
+        import contextlib
+        path,reference=self.file("original-parent/record")
+        with self.assertRaises(release.Rejected):
+            with contextlib.ExitStack() as stack:
+                inputs=self.cold.CurrentNormalInputs(stack,None)
+                inputs.body("normal-result",reference)
+                path.parent.rename(self.root/"retained-parent")
+                self.file("original-parent/record")
+                inputs.guard()
+    def test_current_guard_rejects_in_place_mutation_and_hardlink_aliases(self):
+        import contextlib
+        path,reference=self.file("held",mode=0o644)
+        with self.assertRaises(release.Rejected):
+            with contextlib.ExitStack() as stack:
+                inputs=self.cold.CurrentNormalInputs(stack,None)
+                inputs.body("normal-result",reference)
+                path.write_bytes(b"changed original")
+                inputs.guard()
+        path,reference=self.file("linked")
+        os.link(path,self.root/"alias")
+        with contextlib.ExitStack() as stack:
+            inputs=self.cold.CurrentNormalInputs(stack,None)
+            with self.assertRaises(release.Rejected):inputs.body("normal-result",reference)
+    def test_current_payload_namespace_has_exactly_seventeen_public_members(self):
+        values=("a"*64,"b"*64,"c"*64,"d"*64)
+        paths=self.cold.current_payload_paths(*values)
+        self.assertEqual(len(paths),17)
+        self.assertEqual(len(set(paths.values())),17)
+        self.assertTrue(all(not value.startswith("/") and ".." not in value.split("/") for value in paths.values()))
+        self.assertEqual(paths["base-manifest"],"etc/droidloom/cohorts/"+values[0]+".json")
+        self.assertEqual(paths["runtime-manifest"],"etc/droidloom/runtime-cohorts/"+values[1]+".json")
+        self.assertTrue(all(not value.endswith(("/data.img","/metadata.img")) for value in paths.values()))
+        for index in range(4):
+            changed=list(values);changed[index]="../foreign"
+            with self.subTest(index=index),self.assertRaises(release.Rejected):
+                self.cold.current_payload_paths(*changed)
+        with self.assertRaises(release.Rejected):self.cold.current_evidence_member("../../source")
+    def test_current_inventory_rejects_duplicate_or_missing_factory_payload(self):
+        paths=self.cold.current_payload_paths("a"*64,"b"*64,"c"*64,"d"*64)
+        rows=[{"relative":relative,"pin":{"path":"/source/"+relative,"bytes":1,"sha256":"e"*64},"mode":0o444}
+              for relative in paths.values()]
+        self.assertEqual(len(self.cold.current_payload_inventory(rows)),17)
+        for changed in (rows[:-1],rows[:-1]+[rows[0]]):
+            with self.assertRaises(release.Rejected):self.cold.current_payload_inventory(changed)
+    def test_current_namespace_rejects_foreign_empty_directories_and_aliases(self):
+        paths=self.cold.current_payload_paths("a"*64,"b"*64,"c"*64,"d"*64)
+        package=self.root/"package";package.mkdir()
+        for relative in paths.values():self.file("package/"+relative)
+        self.cold.current_package_namespace(package,paths)
+        extra=package/"unselected-empty";extra.mkdir()
+        with self.assertRaises(release.Rejected):self.cold.current_package_namespace(package,paths)
+        extra.rmdir()
+        leaf=package/paths["native-ui-am-jar-original"]
+        alias=self.root/"foreign-hardlink";os.link(leaf,alias)
+        with self.assertRaises(release.Rejected):self.cold.current_package_namespace(package,paths)
+        alias.unlink()
+        saved=self.root/"saved-native-am";leaf.rename(saved)
+        with self.assertRaises(release.Rejected):self.cold.current_package_namespace(package,paths)
+        leaf.symlink_to(saved)
+        with self.assertRaises(release.Rejected):self.cold.current_package_namespace(package,paths)
+        leaf.unlink();saved.rename(leaf)
+        self.cold.current_package_namespace(package,paths)
+    def test_original_source_mode_and_final_archive_mode_are_independent(self):
+        import contextlib,stat
+        source,pin=self.file("original-normal-output",mode=0o600)
+        target=self.root/"archive";target.mkdir();inventory={}
+        with contextlib.ExitStack() as stack:
+            inputs=self.cold.CurrentNormalInputs(stack,None)
+            fd=inputs.hold("payload-image",pin,modes={0o600},evidence=False)
+            before=release.f9(os.fstat(fd))
+            self.cold.put(target,inventory,"owned/image.img",pin,0o444)
+            self.assertEqual(stat.S_IMODE(source.stat().st_mode),0o600)
+            self.assertEqual(stat.S_IMODE((target/"owned/image.img").stat().st_mode),0o444)
+            self.assertEqual(inventory["owned/image.img"]["mode"],0o444)
+            self.assertEqual(release.f9(os.fstat(fd)),before)
+            inputs.guard()
+    def test_portable_native_ui_queries_preserve_bytes_without_source_execute_mode(self):
+        import contextlib,stat
+        for role in ("native-ui-am-jar-original","native-ui-dumpsys-original","native-ui-screencap-original"):
+            source,original=self.file("source-"+role,role.encode(),0o555)
+            copied,local=self.file("copied-"+role,role.encode(),0o444)
+            with contextlib.ExitStack() as stack:
+                inputs=self.cold.CurrentNormalInputs(stack,{role:local})
+                self.assertEqual(inputs.body(role,original),role.encode())
+                self.assertEqual(stat.S_IMODE(copied.stat().st_mode),0o444)
+                self.assertEqual(stat.S_IMODE(source.stat().st_mode),0o555)
+                inputs.guard()
+    def actual_query_contract(self):
+        root=os.environ.get("DROIDLOOM_TEST_CURRENT_NORMAL_PACKAGE")
+        if root is None:self.skipTest("requires the byte-pinned completed normal package")
+        root=release.safe_absolute(root)
+        profile=self.cold.CURRENT_NORMAL_ANDROID[0]
+        paths=self.cold.current_payload_paths(profile["base_manifest"][1],profile["runtime_manifest"][1],
+                    profile["board_device_manifest"][1],profile["device_bank"][1])
+        values=[]
+        for role,key in (("runtime-manifest","runtime_manifest"),("query-requirements","query_requirements")):
+            size,sha=profile[key]
+            values.append(release.json_bytes(release.read_pin(
+                {"path":str(root/paths[role]),"bytes":size,"sha256":sha},1024*1024)))
+        return values[0]["query_inputs"],values[1]
+    def test_actual_query_v3_reads_all_eight_original_roles(self):
+        declaration,requirements=self.actual_query_contract()
+        selected=self.cold.current_query_sources(declaration,requirements)
+        self.assertEqual(set(selected),{"cmd-original","toybox-original","toolbox-original",
+            "contacts-app-process64-original","contacts-content-jar-original",
+            "native-ui-am-jar-original","native-ui-dumpsys-original","native-ui-screencap-original"})
+        self.assertEqual(len(self.cold.QUERY),5)
+    def test_actual_query_v3_rejects_missing_foreign_duplicate_or_v2_roles(self):
+        import copy
+        declaration,requirements=self.actual_query_contract()
+        for role in ("native-ui-am-jar-original","native-ui-dumpsys-original","native-ui-screencap-original"):
+            changed=copy.deepcopy(requirements)
+            changed["sources"]=[r for r in changed["sources"] if r["file"]!=role]
+            with self.subTest(missing=role),self.assertRaises(release.Rejected):
+                self.cold.current_query_sources(declaration,changed)
+        for kind in ("duplicate","foreign","v2","missing_native_ui"):
+            d=copy.deepcopy(declaration);q=copy.deepcopy(requirements)
+            if kind=="duplicate":q["sources"][-1]=copy.deepcopy(q["sources"][0])
+            elif kind=="foreign":q["sources"][-1]["file"]="unselected-executable"
+            elif kind=="v2":d["scope"]="fixed_application_query_v2"
+            else:del d["native_ui"]
+            with self.subTest(kind=kind),self.assertRaises(release.Rejected):
+                self.cold.current_query_sources(d,q)
+    def test_actual_query_v3_rejects_wrong_native_metadata_or_added_authority(self):
+        import copy
+        declaration,requirements=self.actual_query_contract()
+        mutations=(("required_installed_mode",0o755),("required_original_label","u:object_r:toolbox_exec:s0\0"),
+                   ("required_installed_uid",2000),("required_security_capability_absent",False),
+                   ("installed_label_observed",True),("source_inode",0),("source_path","/system/bin/sh"),
+                   ("sha256","0"*64))
+        for role in ("native-ui-am-jar-original","native-ui-dumpsys-original","native-ui-screencap-original"):
+            for field,value in mutations:
+                q=copy.deepcopy(requirements);row=next(r for r in q["sources"] if r["file"]==role)
+                row[field]=value
+                with self.subTest(role=role,field=field),self.assertRaises(release.Rejected):
+                    self.cold.current_query_sources(declaration,q)
+        for role in ("am_jar","dumpsys","screencap"):
+            d=copy.deepcopy(declaration)
+            d["native_ui"][role]["interpreter"]="/system/bin/linker" if role!="am_jar" else "/system/bin/linker64"
+            with self.subTest(role=role),self.assertRaises(release.Rejected):
+                self.cold.current_query_sources(d,requirements)
+        for field in ("runtime_qualified","application_admission","private_query_projection_observed"):
+            q=copy.deepcopy(requirements);q[field]=True
+            with self.subTest(authority=field),self.assertRaises(release.Rejected):
+                self.cold.current_query_sources(declaration,q)
+
+
 if __name__=="__main__":unittest.main()

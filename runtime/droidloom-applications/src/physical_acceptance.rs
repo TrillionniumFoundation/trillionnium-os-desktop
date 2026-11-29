@@ -1899,13 +1899,13 @@ mod tests {
     #[test]
     fn physical_channel_uses_exact_source_order_windows_and_no_legacy_single_case() {
         require_channel_roster().unwrap();
-        assert_eq!(physical_qualification_window_seconds(), 666_482);
+        assert_eq!(physical_qualification_window_seconds(), 717_694);
         assert_eq!(family_window_seconds("com.sankuai.meituan.takeoutnew"), 12_085);
-        assert_eq!(family_window_seconds("org.mozilla.firefox"), 20_325);
+        assert_eq!(family_window_seconds("org.mozilla.firefox"), 41_995);
         assert_eq!(family_window_seconds("com.android.dialer"), 26_315);
         assert_eq!(family_window_seconds("com.zhubajie.client"), 12_085);
         assert_eq!(family_window_seconds("tv.danmaku.bili"), 11_115);
-        assert_eq!(family_window_seconds("com.ss.android.lark"), 17_480);
+        assert_eq!(family_window_seconds("com.ss.android.lark"), 22_780);
         assert_eq!(family_window_seconds("com.united.mobile.android"),25_490);
         assert_eq!(family_window_seconds("ctrip.android.view"),48_770);
         assert_eq!(family_window_seconds("com.lianjia.beike"), 19_330);

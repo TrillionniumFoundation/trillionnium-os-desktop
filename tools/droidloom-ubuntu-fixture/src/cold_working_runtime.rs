@@ -14,7 +14,7 @@ mod production;
 use crate::production_commit_contract as permanent;
 use production::PreparedProduction;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs::File,
     path::{Path, PathBuf},
 };
@@ -41,6 +41,81 @@ const UNIT_SOURCES: [(&str, &[u8]); 4] = [
         ),
     ),
 ];
+
+// H1 restores its entire runtime transaction before recording Returned. H2
+// must publish its own base services; the normal host archive contains only
+// these templates, not live /etc units.
+const BASE_UNIT_SOURCES: [(&str, &[u8]); 5] = [
+    (
+        "droidloom-manager-label.service",
+        include_bytes!("../../../runtime/droidloom-supervisor/src/droidloom-manager-label.service"),
+    ),
+    (
+        "droidloom-instance-factory.service",
+        include_bytes!(
+            "../../../runtime/droidloom-supervisor/src/droidloom-instance-factory.service"
+        ),
+    ),
+    (
+        "droidloom-instance-launcher.service",
+        include_bytes!(
+            "../../../runtime/droidloom-supervisor/src/droidloom-instance-launcher.service"
+        ),
+    ),
+    (
+        "droidloom-production.service",
+        include_bytes!("../../../runtime/droidloom-supervisor/src/droidloom-production.service"),
+    ),
+    (
+        "droidloom-early-observer.service",
+        include_bytes!(
+            "../../../runtime/droidloom-supervisor/src/droidloom-early-observer.service"
+        ),
+    ),
+];
+const SESSION_UNIT_SOURCES: [(&str, &[u8]); 2] = [
+    (
+        "droidloom-production-desktop.service",
+        include_bytes!("../../../packaging/systemd/user/droidloom-production-desktop.service"),
+    ),
+    (
+        "droidloom-production-audio.service",
+        include_bytes!("../../../packaging/systemd/user/droidloom-production-audio.service"),
+    ),
+];
+pub(super) const SESSION_WANTS: &str = "/etc/systemd/user/graphical-session.target.wants";
+
+pub(super) fn base_unit_roster() -> BTreeMap<PathBuf, u32> {
+    BASE_UNIT_SOURCES
+        .iter()
+        .map(|(name, _)| (Path::new("/etc/systemd/system").join(name), 0o644))
+        .collect()
+}
+
+pub(super) fn session_link_roster() -> BTreeMap<PathBuf, String> {
+    SESSION_UNIT_SOURCES
+        .iter()
+        .map(|(name, _)| {
+            (
+                Path::new(SESSION_WANTS).join(name),
+                format!("/usr/lib/systemd/user/{name}"),
+            )
+        })
+        .collect()
+}
+
+pub(super) fn verify_session_unit_source(target: &str, bytes: &[u8]) -> Result<()> {
+    ensure(
+        SESSION_UNIT_SOURCES
+            .iter()
+            .filter(|(name, expected)| {
+                target == format!("/usr/lib/systemd/user/{name}") && bytes == *expected
+            })
+            .count()
+            == 1,
+        "working session link requires its exact normal installed unit source",
+    )
+}
 
 fn payload(pin: &FilePin) -> PayloadPin {
     PayloadPin {
@@ -98,14 +173,22 @@ fn verify_unit_source(name: &str, bytes: &[u8]) -> Result<()> {
 }
 
 fn no_unit_overrides() -> Result<()> {
-    for (name, _) in UNIT_SOURCES {
+    for (name, _) in UNIT_SOURCES.iter().chain(BASE_UNIT_SOURCES.iter()) {
         for directory in [
             "/etc/systemd/system",
             "/run/systemd/system",
             "/etc/systemd/system.control",
             "/run/systemd/system.control",
         ] {
-            for member in [name.to_owned(), format!("{name}.d")] {
+            for member in [(*name).to_owned(), format!("{name}.d")] {
+                // This exact /etc member is exchanged by the held runtime
+                // transaction. Other aliases and drop-ins remain forbidden.
+                if directory == "/etc/systemd/system"
+                    && member == *name
+                    && BASE_UNIT_SOURCES.iter().any(|(base, _)| base == name)
+                {
+                    continue;
+                }
                 let path = Path::new(directory).join(member);
                 match std::fs::symlink_metadata(&path) {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
@@ -114,6 +197,29 @@ fn no_unit_overrides() -> Result<()> {
                         return Err(format!(
                             "working unit has an unadmitted override: {}",
                             path.display()
+                        )
+                        .into());
+                    }
+                }
+            }
+        }
+    }
+    for (name, _) in SESSION_UNIT_SOURCES {
+        for directory in [
+            "/etc/systemd/user",
+            "/run/systemd/user",
+            "/etc/systemd/user.control",
+            "/run/systemd/user.control",
+        ] {
+            for member in [name.to_owned(), format!("{name}.d")] {
+                let path = Path::new(directory).join(member);
+                match std::fs::symlink_metadata(&path) {
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                    Err(e) => return Err(e.into()),
+                    Ok(_) => {
+                        return Err(format!(
+                            "working session unit has an unadmitted override: {}",
+                            path.display(),
                         )
                         .into());
                     }
@@ -417,9 +523,40 @@ impl PreparedWorkingRuntime {
             });
             sources.push(guard);
         }
+        for (name, expected) in BASE_UNIT_SOURCES {
+            let pin =
+                materials.normal_host_file(&format!("usr/share/droidloom/production/{name}"))?;
+            let guard = Guard::open(&pin)?;
+            ensure(
+                guard.identity().mode & 0o7777 == 0o644
+                    && files::read_pin(&pin, 65536)? == expected,
+                "normal base service differs from its exact source-owned template",
+            )?;
+            guard.revalidate()?;
+            entries.push(WorkingRuntimeFile {
+                destination: Path::new("/etc/systemd/system").join(name),
+                source: pin,
+                mode: 0o644,
+            });
+            sources.push(guard);
+        }
+        let mut links = Vec::new();
+        for (destination, target) in session_link_roster() {
+            let pin = materials.normal_host_file(target.trim_start_matches('/'))?;
+            let guard = Guard::open(&pin)?;
+            ensure(
+                guard.identity().mode & 0o7777 == 0o644,
+                "normal working session unit mode differs",
+            )?;
+            verify_session_unit_source(&target, &files::read_pin(&pin, 65536)?)?;
+            guard.revalidate()?;
+            links.push(json!({"destination":destination, "target":target, "source":pin}));
+            sources.push(guard);
+        }
         let mut destinations = BTreeSet::new();
         ensure(
-            entries.len() == 16
+            entries.len() == 21
+                && links.len() == 2
                 && entries
                     .iter()
                     .all(|e| destinations.insert(e.destination.clone())),
@@ -436,6 +573,7 @@ impl PreparedWorkingRuntime {
                 "normal_arguments":arguments, "normal_arguments_sha256":fs::digest(arguments.as_bytes()),
                 "runtime_files":entries.iter().map(|e| json!({"destination":e.destination,
                     "source":e.source,"mode":e.mode})).collect::<Vec<_>>(),
+                "runtime_links":links,
                 "normal_host_payload_sources":sources.iter().map(|g| json!({"source":g.pin(),
                     "identity":g.identity()})).collect::<Vec<_>>(),
                 "same_four_backing_ofds_retained":true, "old_live_retirement_reconstructed":false,
@@ -488,7 +626,7 @@ impl PreparedWorkingRuntime {
             "working command line left its actual held configuration",
         )?;
         ensure(
-            self.entries.len() == 16,
+            self.entries.len() == 21,
             "fixed working runtime source roster changed",
         )?;
         self.boot.revalidate()
@@ -502,6 +640,59 @@ impl PreparedWorkingRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn working_base_services_and_session_links_are_current_fixed_sources() {
+        let base = base_unit_roster();
+        assert_eq!(base.len(), 5);
+        for (name, bytes) in BASE_UNIT_SOURCES {
+            assert_eq!(
+                base.get(&Path::new("/etc/systemd/system").join(name)),
+                Some(&0o644)
+            );
+            assert!(!bytes.is_empty());
+        }
+        for name in [
+            "droidloom-original-once.target",
+            "droidloom-original-once-return.service",
+            "droidloom-original-once-return.timer",
+        ] {
+            assert!(!base.contains_key(&Path::new("/etc/systemd/system").join(name)));
+        }
+        let links = session_link_roster();
+        assert_eq!(links.len(), 2);
+        for (name, bytes) in SESSION_UNIT_SOURCES {
+            let target = format!("/usr/lib/systemd/user/{name}");
+            assert_eq!(
+                links.get(&Path::new(SESSION_WANTS).join(name)),
+                Some(&target)
+            );
+            verify_session_unit_source(&target, bytes).unwrap();
+            let body = std::str::from_utf8(bytes).unwrap();
+            assert_eq!(
+                body.lines()
+                    .filter(|line| *line == "ConditionUser=1000")
+                    .count(),
+                1
+            );
+            assert_eq!(
+                body.lines()
+                    .filter(|line| *line == "WantedBy=graphical-session.target")
+                    .count(),
+                1
+            );
+            let mut changed = bytes.to_vec();
+            changed.extend_from_slice(b"\n[Service]\nExecStart=/bin/true\n");
+            assert!(verify_session_unit_source(&target, &changed).is_err());
+            for wrong in [
+                format!("/etc/systemd/user/{name}"),
+                format!("../{name}"),
+                "/dev/null".into(),
+            ] {
+                assert!(verify_session_unit_source(&wrong, bytes).is_err());
+            }
+        }
+    }
 
     #[test]
     fn working_runtime_uses_fixed_normal_unit_members_and_live_usr_lib_paths() {
@@ -711,7 +902,7 @@ impl WorkingRuntimeSources {
             "working command line left its actual held configuration",
         )?;
         ensure(
-            self.entries.len() == 16,
+            self.entries.len() == 21,
             "fixed working runtime source roster changed",
         )?;
         self.custody.revalidate_label_custody()
@@ -748,7 +939,7 @@ impl WorkingRuntimeSources {
             "working command line left its actual held configuration",
         )?;
         ensure(
-            self.entries.len() == 16,
+            self.entries.len() == 21,
             "fixed working runtime source roster changed",
         )?;
         self.custody.revalidate()

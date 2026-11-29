@@ -585,6 +585,7 @@ fn native_domain(domain: OperationDomain) -> u32 {
         OperationDomain::IhgInstrument => 13,
         OperationDomain::CalendarCounts => 14,
         OperationDomain::FixtureState => 15,
+        OperationDomain::ImeControl => 16,
     }
 }
 unsafe extern "C" {

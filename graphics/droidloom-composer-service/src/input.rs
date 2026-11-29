@@ -1,19 +1,20 @@
 //! Lazy connection from the Rust Composer service to Android's framework bridge.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use droidloom_denial_ipc::{SeqPacket,kernel_caller::KernelCaller};
+use droidloom_denial_ipc::{SeqPacket, kernel_caller::KernelCaller};
 use droidloom_denial_protocol::{InputEvent, TouchAction};
 use droidloom_input_protocol::{
-    encode_key, encode_task_bounds, encode_task_close, encode_task_focus, encode_touch,
-    MAX_POINTER_ID,
+    MAX_POINTER_ID, encode_key, encode_task_bounds, encode_task_close, encode_task_focus,
+    encode_touch,
 };
 
 #[derive(Default)]
 struct BridgeState {
     socket: Option<SeqPacket>,
-    caller: Option<KernelCaller>,
+    caller: Option<Arc<KernelCaller>>,
+    generation: u64,
     pointer_ids: PointerIds,
 }
 
@@ -77,6 +78,13 @@ impl PointerIds {
     }
 }
 
+/// An original installed Binder caller retained across the whole IME plan.
+/// Fields are private and only InputBridge::ime_epoch constructs this value.
+pub(super) struct InputEpoch {
+    generation: u64,
+    caller: Arc<KernelCaller>,
+}
+
 /// Reconnecting sender for routed Android input records.
 pub(super) struct InputBridge {
     state: Mutex<BridgeState>,
@@ -93,12 +101,118 @@ impl InputBridge {
     /// the exact platform adapter. Closing the old sender resets its receiver.
     pub(super) fn install(&self, socket: SeqPacket, caller: KernelCaller) -> Result<(), String> {
         socket.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let mut state = self.state.lock().map_err(|_| "input channel lock poisoned")?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "input channel lock poisoned")?;
         caller.revalidate().map_err(|e| e.to_string())?;
+        let generation = state
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| "input channel generation exhausted".to_owned())?;
         state.socket = Some(socket);
-        state.caller = Some(caller);
+        state.caller = Some(Arc::new(caller));
+        state.generation = generation;
         state.pointer_ids.clear();
         Ok(())
+    }
+
+    pub(super) fn ime_epoch(&self) -> Result<InputEpoch, String> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| "input channel lock poisoned")?;
+        let caller = state
+            .caller
+            .as_ref()
+            .ok_or("actual platform input caller absent")?;
+        caller.revalidate().map_err(|e| e.to_string())?;
+        if state.socket.is_none() || state.generation == 0 {
+            return Err("actual platform input channel absent".into());
+        }
+        Ok(InputEpoch {
+            generation: state.generation,
+            caller: Arc::clone(caller),
+        })
+    }
+    fn require_ime_epoch(state: &BridgeState, epoch: &InputEpoch) -> Result<(), String> {
+        if state.generation != epoch.generation
+            || state.socket.is_none()
+            || !state
+                .caller
+                .as_ref()
+                .is_some_and(|caller| Arc::ptr_eq(caller, &epoch.caller))
+        {
+            return Err("original IME platform channel was replaced or retired".into());
+        }
+        epoch.caller.revalidate().map_err(|e| e.to_string())
+    }
+    pub(super) fn verify_ime_epoch(&self, epoch: &InputEpoch) -> Result<(), String> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| "input channel lock poisoned")?;
+        Self::require_ime_epoch(&state, epoch)
+    }
+    /// Only the fixed key vocabulary is accepted. Registry/task ownership and
+    /// sequence are checked by the live Composer IME owner before this call.
+    /// The unchanged Android adapter resolves the real application token for
+    /// each down and keeps that same token for its corresponding up.
+    pub(super) fn send_ime_step(
+        &self,
+        epoch: &InputEpoch,
+        task: u64,
+        step: droidloom_task_control::ime_fixture::KeyStep,
+        original_end_ns: u64,
+    ) -> Result<(u64, u64), String> {
+        use droidloom_denial_ipc::kernel_owner::monotonic_nanos;
+        if task == 0 || task > i32::MAX as u64 {
+            return Err("IME task exceeds the actual framework range".into());
+        }
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "input channel lock poisoned")?;
+        let result = (|| {
+            Self::require_ime_epoch(&state, epoch)?;
+            let mut first = 0;
+            let mut last = 0;
+            for edge in step.edges() {
+                Self::require_ime_epoch(&state, epoch)?;
+                let now = monotonic_nanos().map_err(|e| e.to_string())?;
+                if now >= original_end_ns {
+                    return Err("IME key exceeded its original deadline".into());
+                }
+                if first == 0 {
+                    first = now;
+                }
+                let record = encode_key(
+                    0,
+                    task,
+                    now,
+                    if edge.pressed { 0 } else { 1 },
+                    u32::from(edge.evdev),
+                    0,
+                    now,
+                )
+                .map_err(|e| e.to_string())?;
+                self.send_record(&mut state, &record)?;
+                last = now;
+            }
+            Self::require_ime_epoch(&state, epoch)?;
+            if monotonic_nanos().map_err(|e| e.to_string())? >= original_end_ns {
+                return Err("IME key bookend exceeded its original deadline".into());
+            }
+            Ok((first, last))
+        })();
+        if result.is_err() {
+            // An unknown partial edge group is never replayed. Retiring this
+            // actual channel also retires the adapter's per-channel key state.
+            state.socket = None;
+            state.caller = None;
+            state.pointer_ids.clear();
+        }
+        result
     }
 
     pub(super) fn send(
@@ -215,10 +329,17 @@ impl InputBridge {
 
     fn send_record(&self, state: &mut BridgeState, record: &[u8]) -> Result<(), String> {
         let result = (|| {
-            let caller = state.caller.as_ref().ok_or_else(|| "authenticated input caller is absent".to_owned())?;
+            let caller = state
+                .caller
+                .as_ref()
+                .ok_or_else(|| "authenticated input caller is absent".to_owned())?;
             caller.revalidate().map_err(|e| e.to_string())?;
-            state.socket.as_ref().ok_or_else(|| "authenticated platform input channel is not attached".to_owned())?
-                .send_record(record, &[]).map_err(|error| format!("send Android framework record: {error}"))?;
+            state
+                .socket
+                .as_ref()
+                .ok_or_else(|| "authenticated platform input channel is not attached".to_owned())?
+                .send_record(record, &[])
+                .map_err(|error| format!("send Android framework record: {error}"))?;
             caller.revalidate().map_err(|e| e.to_string())
         })();
         if result.is_err() {

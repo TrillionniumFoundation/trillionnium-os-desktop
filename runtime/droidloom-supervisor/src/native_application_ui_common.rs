@@ -6,7 +6,7 @@
 //! saved JSON, a duration, or a caller-selected sample can never mint this type.
 use super::*;
 use crate::application_exit_state::ApplicationExitRecord;
-use crate::control::{ActualApplicationExitObservation, application_probe::ApplicationInspection};
+use crate::control::{application_probe::ApplicationInspection, ActualApplicationExitObservation};
 #[path = "native_application_ui_common_resources.rs"]
 mod resources;
 use resources::{ResourceFence, ResourceSample};
@@ -17,7 +17,8 @@ const EXIT_CAP: Duration = Duration::from_secs(70);
 const ENGINE_CAP: Duration = Duration::from_secs(70);
 const STACK_CAP: Duration = Duration::from_secs(15);
 const MAX_JOURNAL_BYTES: u64 = 128 * 1024 * 1024;
-const MAX_JOURNAL_FILES: usize = crate::control::physical_qualification_channel::budget::resources::UI_JOURNAL_MEMBERS;
+const MAX_JOURNAL_FILES: usize =
+    crate::control::physical_qualification_channel::budget::resources::UI_JOURNAL_MEMBERS;
 // These three binary name forms are emitted only by the fixed source-owned
 // image producers. Retention does not decode pixels or mint media authority.
 const MAX_FIXED_IMAGE_BYTES: u64 = 32 * 1024 * 1024;
@@ -26,7 +27,9 @@ fn retained_member_limit(name: &str) -> u64 {
         prefix.iter().all(u8::is_ascii_digit)
             && matches!(name.get(4..), Some("-stdout.bin" | "-scoped-source.png"))
     });
-    if name == "CAMERA-OWNED-PHOTO.jpg" || numbered_image {
+    if ["IME-BEGIN.json", "IME-EXERCISE.json", "IME-RETIRE.json"].contains(&name) {
+        3 * 1024 * 1024
+    } else if name == "CAMERA-OWNED-PHOTO.jpg" || numbered_image {
         MAX_FIXED_IMAGE_BYTES
     } else {
         wire::WIRE_REPLY_BYTES as u64
@@ -149,30 +152,52 @@ fn names(journal: &Journal) -> Result<BTreeSet<String>, String> {
 // Only the source-owned constructors select the required member set.
 // No caller can supply a schema, list of names, passed map or copied transcript.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum JournalKind { Finished, Stability, Permissions }
+pub(super) enum JournalKind {
+    Finished,
+    Stability,
+    Permissions,
+}
 fn required_members(kind: JournalKind) -> &'static [&'static str] {
     match kind {
         JournalKind::Finished => &[
-            "BASELINE.json","LAUNCH-INTENT.json","LAUNCH-RESULT.json","OWNED-TASK.json",
-            "CLEANUP-INTENT.json","CLEANUP-COMPLETE.json","FINISHED.json",
+            "BASELINE.json",
+            "LAUNCH-INTENT.json",
+            "LAUNCH-RESULT.json",
+            "OWNED-TASK.json",
+            "CLEANUP-INTENT.json",
+            "CLEANUP-COMPLETE.json",
+            "FINISHED.json",
         ],
         JournalKind::Stability => &[
-            "BASELINE.json","OWNED-TASK.json","FINISHED.json","STABILITY-BEGIN.json",
-            "STABILITY-SAMPLE-1.json","STABILITY-SAMPLE-2.json","STABILITY-SAMPLE-3.json",
+            "BASELINE.json",
+            "OWNED-TASK.json",
+            "FINISHED.json",
+            "STABILITY-BEGIN.json",
+            "STABILITY-SAMPLE-1.json",
+            "STABILITY-SAMPLE-2.json",
+            "STABILITY-SAMPLE-3.json",
             "STABILITY-AFTER-CLOSE.json",
         ],
         JournalKind::Permissions => &[
-            "PERMISSION-BEGIN.json", "PERMISSION-BEFORE.json",
-            "APPOPS-BEFORE.json", "ACCOUNT-BEFORE.json",
-            "ACCOUNT-AFTER.json", "APPOPS-AFTER.json",
-            "PERMISSION-AFTER.json", "PERMISSION-COMPLETE.json",
+            "PERMISSION-BEGIN.json",
+            "PERMISSION-BEFORE.json",
+            "APPOPS-BEFORE.json",
+            "ACCOUNT-BEFORE.json",
+            "ACCOUNT-AFTER.json",
+            "APPOPS-AFTER.json",
+            "PERMISSION-AFTER.json",
+            "PERMISSION-COMPLETE.json",
         ],
     }
 }
 fn require_members(kind: JournalKind, names: &BTreeSet<String>) -> Result<(), String> {
-    need(required_members(kind).iter().all(|name| names.contains(*name))
-        && (kind != JournalKind::Permissions || names.len() == required_members(kind).len()),
-        "actual native finished/stability/permission journal is incomplete or differs")
+    need(
+        required_members(kind)
+            .iter()
+            .all(|name| names.contains(*name))
+            && (kind != JournalKind::Permissions || names.len() == required_members(kind).len()),
+        "actual native finished/stability/permission journal is incomplete or differs",
+    )
 }
 
 /// Historical close/retirement custody. It is deliberately separate from
@@ -185,21 +210,53 @@ impl NativeUiTranscript {
     pub fn into_retained(self) -> Result<RetainedNativeUiTranscript, String> {
         before(self.original_end)?;
         let journal = RetainedJournal::capture(
-            &self.journal_custody, self.original_end, JournalKind::Finished,
+            &self.journal_custody,
+            self.original_end,
+            JournalKind::Finished,
         )?;
-        let result = RetainedNativeUiTranscript { transcript: self, journal };
+        let result = RetainedNativeUiTranscript {
+            transcript: self,
+            journal,
+        };
         result.guard_immutable()?;
         before(result.transcript.original_end)?;
         Ok(result)
     }
 }
 impl RetainedNativeUiTranscript {
-    pub fn transcript(&self) -> &NativeUiTranscript { &self.transcript }
+    pub(super) fn require_ime_records(
+        &self,
+        generated: &BTreeMap<String, (u64, String)>,
+    ) -> Result<(), String> {
+        self.guard_immutable()?;
+        let names = ["IME-BEGIN.json", "IME-EXERCISE.json", "IME-RETIRE.json"];
+        need(
+            generated.len() == 3 && names.iter().all(|n| generated.contains_key(*n)),
+            "IME retained record roster differs",
+        )?;
+        let actual = self
+            .journal
+            .files
+            .iter()
+            .filter(|v| names.contains(&v.name.as_str()))
+            .map(|v| (v.name.clone(), (v.identity.bytes, v.sha256.clone())))
+            .collect::<BTreeMap<_, _>>();
+        need(
+            &actual == generated,
+            "IME held journal bytes differ from the actual generated record set",
+        )
+    }
+
+    pub fn transcript(&self) -> &NativeUiTranscript {
+        &self.transcript
+    }
     pub fn guard_immutable(&self) -> Result<(), String> {
         self.journal.guard(&self.transcript.journal_custody)
     }
     pub fn require_subject(
-        &self, main: &RuntimeMainCustody, application: &ApplicationInspection,
+        &self,
+        main: &RuntimeMainCustody,
+        application: &ApplicationInspection,
     ) -> Result<(), String> {
         need(
             self.transcript.engine().facts().main == *main
@@ -241,13 +298,26 @@ fn require_generated_permission_records(
 
 impl RetainedJournal {
     pub(super) fn require_generated_permission_records(
-        &self, generated: &BTreeMap<String, (u64, String)>,
+        &self,
+        generated: &BTreeMap<String, (u64, String)>,
     ) -> Result<(), String> {
-        let actual = self.files.iter().map(|held|
-            (held.name.clone(), (held.identity.bytes, held.sha256.clone()))).collect();
+        let actual = self
+            .files
+            .iter()
+            .map(|held| {
+                (
+                    held.name.clone(),
+                    (held.identity.bytes, held.sha256.clone()),
+                )
+            })
+            .collect();
         require_generated_permission_records(generated, &actual)
     }
-    pub(super) fn capture(journal: &Journal, end: Instant, kind: JournalKind) -> Result<Self, String> {
+    pub(super) fn capture(
+        journal: &Journal,
+        end: Instant,
+        kind: JournalKind,
+    ) -> Result<Self, String> {
         before(end)?;
         let wanted = names(journal)?;
         require_members(kind, &wanted)?;
@@ -648,7 +718,11 @@ impl NativeUiStabilityWindow {
             Err(error) => return Err(session.observation_failure(inspector, error)),
         };
         let transcript = session.finish_bookends(inspector)?;
-        let journal = RetainedJournal::capture(&transcript.journal_custody, self.end, JournalKind::Stability)?;
+        let journal = RetainedJournal::capture(
+            &transcript.journal_custody,
+            self.end,
+            JournalKind::Stability,
+        )?;
         let first = self.samples[0].at;
         let last = self.samples[SAMPLES - 1].at;
         let summary = NativeUiStabilitySummary {
@@ -809,26 +883,36 @@ mod tests {
     }
     #[test]
     fn native_camera_case_finished_journal_cannot_substitute_stability_or_omit_close() {
-        let full=required_members(JournalKind::Finished).iter().map(|x|x.to_string())
+        let full = required_members(JournalKind::Finished)
+            .iter()
+            .map(|x| x.to_string())
             .collect::<BTreeSet<_>>();
-        assert_eq!(full.len(),7);
-        assert!(require_members(JournalKind::Finished,&full).is_ok());
+        assert_eq!(full.len(), 7);
+        assert!(require_members(JournalKind::Finished, &full).is_ok());
         for name in required_members(JournalKind::Finished) {
-            let mut missing=full.clone();missing.remove(*name);
-            assert!(require_members(JournalKind::Finished,&missing).is_err(),"{name}");
+            let mut missing = full.clone();
+            missing.remove(*name);
+            assert!(
+                require_members(JournalKind::Finished, &missing).is_err(),
+                "{name}"
+            );
         }
-        let stability=required_members(JournalKind::Stability).iter().map(|x|x.to_string())
+        let stability = required_members(JournalKind::Stability)
+            .iter()
+            .map(|x| x.to_string())
             .collect::<BTreeSet<_>>();
-        assert_eq!(stability.len(),8);
-        assert!(require_members(JournalKind::Stability,&stability).is_ok());
-        assert!(require_members(JournalKind::Finished,&stability).is_err());
-        assert!(require_members(JournalKind::Stability,&full).is_err());
+        assert_eq!(stability.len(), 8);
+        assert!(require_members(JournalKind::Stability, &stability).is_ok());
+        assert!(require_members(JournalKind::Finished, &stability).is_err());
+        assert!(require_members(JournalKind::Stability, &full).is_err());
     }
 
     #[test]
     fn pm_permission_window_retention_rejects_missing_extra_failed_or_substituted_records() {
         let expected: BTreeMap<String, (u64, String)> = required_members(JournalKind::Permissions)
-            .iter().map(|name| (name.to_string(), (17, "ab".repeat(32)))).collect();
+            .iter()
+            .map(|name| (name.to_string(), (17, "ab".repeat(32))))
+            .collect();
         require_generated_permission_records(&expected, &expected).unwrap();
         assert_eq!(expected.len(), 8);
         for name in required_members(JournalKind::Permissions) {
@@ -846,7 +930,12 @@ mod tests {
         changed = expected.clone();
         changed.get_mut("PERMISSION-AFTER.json").unwrap().0 += 1;
         assert!(require_generated_permission_records(&expected, &changed).is_err());
-        for name in ["APPOPS-BEFORE.json", "ACCOUNT-BEFORE.json", "ACCOUNT-AFTER.json", "APPOPS-AFTER.json"] {
+        for name in [
+            "APPOPS-BEFORE.json",
+            "ACCOUNT-BEFORE.json",
+            "ACCOUNT-AFTER.json",
+            "APPOPS-AFTER.json",
+        ] {
             let mut changed = expected.clone();
             changed.get_mut(name).unwrap().1 = "cd".repeat(32);
             assert!(require_generated_permission_records(&expected, &changed).is_err());
@@ -855,12 +944,14 @@ mod tests {
         malformed.get_mut("PERMISSION-COMPLETE.json").unwrap().0 = 0;
         assert!(require_generated_permission_records(&malformed, &malformed).is_err());
         for kind in [JournalKind::Finished, JournalKind::Stability] {
-            let mut names: BTreeSet<String> = required_members(kind).iter().map(|n| n.to_string()).collect();
+            let mut names: BTreeSet<String> = required_members(kind)
+                .iter()
+                .map(|n| n.to_string())
+                .collect();
             require_members(kind, &names).unwrap();
             assert!(require_members(JournalKind::Permissions, &names).is_err());
             names.remove(required_members(kind)[0]);
             assert!(require_members(kind, &names).is_err());
         }
     }
-
 }

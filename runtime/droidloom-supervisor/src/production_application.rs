@@ -17,7 +17,7 @@ use thiserror::Error;
 
 #[path = "production_application_custody.rs"]
 mod custody;
-pub(crate) use custody::{ProductionInspection, inspect_with_custody, inspect_with_custody_early};
+pub(crate) use custody::{inspect_with_custody, inspect_with_custody_early, ProductionInspection};
 
 #[path = "production_application_workflow.rs"]
 mod workflow;
@@ -43,7 +43,7 @@ use install_command::InstallCommand;
 mod install;
 #[path = "production_application_install_input.rs"]
 mod install_input;
-pub(crate) use install::{InstallObservation, install_create_only_early, install_early};
+pub(crate) use install::{install_create_only_early, install_early, InstallObservation};
 #[path = "production_application_working_install.rs"]
 mod working_install;
 pub(crate) use working_install::install_working_originals;
@@ -54,54 +54,60 @@ pub(crate) use empty_meituan::install_empty_meituan;
 #[path = "production_application_catalog.rs"]
 mod catalog;
 use catalog::CatalogRequest;
-pub(crate) use catalog::{CatalogCommand, catalog_early};
+pub(crate) use catalog::{catalog_early, CatalogCommand};
 
 #[path = "production_application_ihg_helper.rs"]
 mod ihg_helper;
 pub(crate) use ihg_helper::{
     ihg_helper_execution_profile, install_ihg_helper, observe_ihg_helper_state,
 };
+#[path = "production_native_ime_control.rs"]
+mod ime_control;
+#[path = "production_native_ime_execution.rs"]
+mod ime_execution;
+pub(crate) use ime_execution::ImeExerciseComparison;
+
 #[path = "production_native_leaf_fixture.rs"]
 mod native_fixture;
 pub(crate) use native_fixture::{
-    NativeFixtureLease, begin_native_fixture, fixture_state_execution_profile,
+    begin_native_fixture, fixture_state_execution_profile, NativeFixtureLease,
 };
 
 #[path = "production_application_package_help.rs"]
 mod package_help;
 pub(crate) use package_help::{
-    PackageHelpObservation, execute_package_help, package_help_execution_profile,
+    execute_package_help, package_help_execution_profile, PackageHelpObservation,
 };
 
 #[path = "production_application_preparation_read.rs"]
 mod preparation_read;
 pub(crate) use preparation_read::{
-    PreparationReadExecutionProfile, PreparationReadObservation, execute_preparation_read,
-    preparation_read_execution_profile,
+    execute_preparation_read, preparation_read_execution_profile, PreparationReadExecutionProfile,
+    PreparationReadObservation,
 };
 
 #[path = "production_application_vintf.rs"]
 mod vintf;
-pub(crate) use vintf::{RuntimeVintfBudget, observe_runtime_vintf};
+pub(crate) use vintf::{observe_runtime_vintf, RuntimeVintfBudget};
 
 #[path = "runtime_abi.rs"]
 pub(crate) mod runtime_abi;
 #[path = "production_application_runtime_abi.rs"]
 mod runtime_abi_query;
-pub(crate) use runtime_abi_query::{RuntimeAbiObservation, read_runtime_abi};
+pub(crate) use runtime_abi_query::{read_runtime_abi, RuntimeAbiObservation};
 
 #[path = "production_application_exit_state.rs"]
 mod application_exit_state_query;
 #[path = "user_zero_package_inventory.rs"]
 mod package_inventory;
 pub(crate) use application_exit_state_query::{
-    ApplicationExitStateObservation, read_application_exit_state,
+    read_application_exit_state, ApplicationExitStateObservation,
 };
 
 #[path = "production_application_account_state.rs"]
 mod application_account_state_query;
 pub(crate) use application_account_state_query::{
-    ApplicationAccountStateObservation, read_application_account_state,
+    read_application_account_state, ApplicationAccountStateObservation,
 };
 #[path = "production_application_account_secret.rs"]
 mod account_secret;
@@ -110,25 +116,25 @@ pub(crate) use account_secret::AccountAnonymityKey;
 #[path = "production_application_appops_state.rs"]
 mod application_appops_state_query;
 pub(crate) use application_appops_state_query::{
-    ApplicationAppOpsStateObservation, read_application_appops_state,
+    read_application_appops_state, ApplicationAppOpsStateObservation,
 };
 
 #[path = "production_application_permission_state.rs"]
 mod application_permission_state_query;
 pub(crate) use application_permission_state_query::{
-    ApplicationPermissionStateObservation, read_application_permission_state,
+    read_application_permission_state, ApplicationPermissionStateObservation,
 };
 
 #[path = "production_application_package_inventory.rs"]
 mod package_inventory_query;
 pub(crate) use package_inventory_query::{
-    UserZeroPackageInventoryObservation, read_user_zero_package_inventory,
+    read_user_zero_package_inventory, UserZeroPackageInventoryObservation,
 };
 
 #[path = "production_application_display.rs"]
 mod display;
-use display::DisplayCommand;
 pub(crate) use display::set_density_early;
+use display::DisplayCommand;
 
 #[path = "production_application_calendar_counts.rs"]
 mod calendar_counts;
@@ -136,7 +142,7 @@ mod calendar_counts;
 #[path = "production_application_native_ui.rs"]
 mod native_ui;
 pub(crate) use native_ui::{
-    NativeUiExecutionProfile, NativeUiObservation, execute_native_ui, native_ui_execution_profile,
+    execute_native_ui, native_ui_execution_profile, NativeUiExecutionProfile, NativeUiObservation,
 };
 
 #[path = "production_application_art_profile.rs"]
@@ -169,12 +175,12 @@ pub(crate) mod working_payload_birth;
 #[path = "production_metadata_observer.rs"]
 mod metadata_observer;
 pub(crate) use metadata_observer::{
-    MetadataObservation, MetadataRole, observe as observe_metadata,
+    observe as observe_metadata, MetadataObservation, MetadataRole,
 };
 
 #[path = "production_engine_observer.rs"]
 mod engine_observer;
-pub(crate) use engine_observer::{EngineSample, EngineTarget, observe as observe_engine};
+pub(crate) use engine_observer::{observe as observe_engine, EngineSample, EngineTarget};
 pub(crate) fn metadata_retirement_failed() -> bool {
     metadata_observer::retirement_failed()
         || engine_observer::retirement_failed()
@@ -310,7 +316,11 @@ fn reject(text: impl Into<String>) -> ApplicationError {
     ApplicationError::Rejected(text.into())
 }
 fn require(value: bool, message: &'static str) -> Result<()> {
-    if value { Ok(()) } else { Err(reject(message)) }
+    if value {
+        Ok(())
+    } else {
+        Err(reject(message))
+    }
 }
 fn external(error: impl std::fmt::Display) -> ApplicationError {
     reject(error.to_string())
@@ -398,28 +408,13 @@ impl ApplicationRead {
     fn from_command(args: &[String]) -> Result<Self> {
         let text: Vec<&str> = args.iter().map(String::as_str).collect();
         let result = match text.as_slice() {
-            [
-                "/system/bin/cmd",
-                "package",
-                "list",
-                "packages",
-                "--user",
-                user,
-                "-U",
-                "--show-versioncode",
-                package,
-            ] => Self::PackageIdentity {
-                package: (*package).into(),
-                user: canonical_user(user)?,
-            },
-            [
-                "/system/bin/cmd",
-                "package",
-                "path",
-                "--user",
-                user,
-                package,
-            ] => Self::PackagePaths {
+            ["/system/bin/cmd", "package", "list", "packages", "--user", user, "-U", "--show-versioncode", package] => {
+                Self::PackageIdentity {
+                    package: (*package).into(),
+                    user: canonical_user(user)?,
+                }
+            }
+            ["/system/bin/cmd", "package", "path", "--user", user, package] => Self::PackagePaths {
                 package: (*package).into(),
                 user: canonical_user(user)?,
             },
@@ -1055,12 +1050,10 @@ mod tests {
     }
     #[test]
     fn production_application_read_wire_cannot_add_authority() {
-        assert!(
-            serde_json::from_str::<ApplicationRead>(
-                r#"{"query":"PackagePaths","package":"org.example.app","user":0,"pid":123}"#
-            )
-            .is_err()
-        );
+        assert!(serde_json::from_str::<ApplicationRead>(
+            r#"{"query":"PackagePaths","package":"org.example.app","user":0,"pid":123}"#
+        )
+        .is_err());
         assert!(
             serde_json::from_str::<ApplicationRead>(r#"{"query":"Command","argv":["true"]}"#)
                 .is_err()

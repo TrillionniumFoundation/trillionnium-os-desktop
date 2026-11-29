@@ -4,7 +4,7 @@
 //! process/root/namespace observations. Closed gateway operations preserve the
 //! original deadline, journal and real retirement checks. The installed fixed
 //! accessibility helper is still checked by complete actual PM bookends.
-use super::{BoundProcess, invalid, open_at};
+use super::{invalid, open_at, BoundProcess};
 use crate::control::{
     ActualApplicationObservation, CellState, ControlRequest, NativeApplicationInspector,
 };
@@ -30,41 +30,47 @@ mod common;
 #[path = "native_application_ui_tasks.rs"]
 mod tasks;
 pub use common::{
-    NativeUiStabilityEvidence, NativeUiStabilitySummary, NativeUiStabilityWindow,
-    RetainedNativeUiTranscript, stability_additional_window_seconds,
+    stability_additional_window_seconds, NativeUiStabilityEvidence, NativeUiStabilitySummary,
+    NativeUiStabilityWindow, RetainedNativeUiTranscript,
 };
 #[path = "native_application_ui_permissions.rs"]
 mod permissions;
 pub use permissions::{
-    NativeUiPermissionPreservation, NativeUiPermissionWindow,
-    permission_preservation_additional_window_seconds,
+    permission_preservation_additional_window_seconds, NativeUiPermissionPreservation,
+    NativeUiPermissionWindow,
 };
 #[path = "native_application_ui_family.rs"]
 mod family;
 pub use family::{
-    NativeFamilyUiEvidence, family_ui_retained_members_bound, family_ui_window_seconds,
-    observe_native_family_ui,
+    family_ui_retained_members_bound, family_ui_window_seconds, observe_native_family_ui,
+    NativeFamilyUiEvidence,
 };
 #[path = "native_gms_identity.rs"]
 mod gms_identity;
-pub use gms_identity::{NativeGmsIdentityEvidence, observe_native_gms_identity};
+pub use gms_identity::{observe_native_gms_identity, NativeGmsIdentityEvidence};
 #[path = "native_application_ui_settings.rs"]
 mod settings;
 pub use settings::{
-    SettingsPermissionCaseObservation, run_settings_permission_case,
-    settings_permission_case_window_seconds,
+    run_settings_permission_case, settings_permission_case_window_seconds,
+    SettingsPermissionCaseObservation,
 };
 #[path = "native_application_ui_media.rs"]
 mod media;
 pub use media::{
-    CameraPhotoCaseObservation, CameraPhotoObservation, CameraPhotoSceneObservation,
-    RetainedScopedWindowPixels, ScopedWindowPixels, camera_photo_case_window_seconds,
-    run_camera_photo_case,
+    camera_photo_case_window_seconds, run_camera_photo_case, CameraPhotoCaseObservation,
+    CameraPhotoObservation, CameraPhotoSceneObservation, RetainedScopedWindowPixels,
+    ScopedWindowPixels,
 };
 
 #[path = "native_application_ui_browser.rs"]
 mod browser;
-pub use browser::{NativeBrowserFixture, NativeBrowserOpen, native_browser_open_window_seconds};
+pub use browser::{native_browser_open_window_seconds, NativeBrowserFixture, NativeBrowserOpen};
+#[path = "native_application_ui_ime.rs"]
+mod ime_case;
+pub use ime_case::{
+    native_ime_case_retained_journal_members_bound, native_ime_case_window_seconds,
+    observe_native_ime_case, NativeImeCaseObservation,
+};
 #[path = "native_browser_reference.rs"]
 mod browser_reference;
 pub use browser_reference::native_browser_reference_rgba;
@@ -77,7 +83,11 @@ const CLEANUP_RESERVE: Duration = Duration::from_secs(60);
 static NEXT_JOURNAL: AtomicU64 = AtomicU64::new(0);
 
 fn need(value: bool, why: &str) -> Result<(), String> {
-    if value { Ok(()) } else { Err(why.into()) }
+    if value {
+        Ok(())
+    } else {
+        Err(why.into())
+    }
 }
 fn before(end: Instant) -> Result<(), String> {
     need(Instant::now() < end, "native UI original deadline expired")
@@ -516,6 +526,35 @@ impl NativeUiTranscript {
     }
 }
 impl<'a, 'b> NativeUiSession<'a, 'b> {
+    /// A fresh comparison marker scoped to this live owned UI session. It grants
+    /// no UI, account, or observation authority and opens no random device file.
+    pub fn owned_comparison_nonce(&self) -> Result<[u8; 16], String> {
+        before(self.work_end)?;
+        need(
+            !self.poisoned && !self.cleanup_started && !self.stability_started
+                && self.task.is_some() && self.engine.is_some(),
+            "comparison nonce requires the original live owned UI session",
+        )?;
+        let mut value = [0u8; 16];
+        let mut used = 0;
+        while used < value.len() {
+            before(self.work_end)?;
+            let count = unsafe {
+                libc::getrandom(value[used..].as_mut_ptr().cast(), value.len() - used,
+                    libc::GRND_NONBLOCK)
+            };
+            if count < 0 {
+                let error = std::io::Error::last_os_error();
+                if error.kind() == std::io::ErrorKind::Interrupted { continue; }
+                return Err(format!("owned comparison nonce: {error}"));
+            }
+            need(count > 0, "empty kernel comparison nonce")?;
+            used += count as usize;
+        }
+        before(self.work_end)?;
+        Ok(value)
+    }
+
     pub fn open(
         inspector: &mut NativeApplicationInspector,
         baseline: &'a mut NativeLeafBaselineObservation<'b>,
@@ -941,22 +980,39 @@ impl<'a, 'b> NativeUiSession<'a, 'b> {
     ) -> Result<wire::Reply, String> {
         let selector = selector.requiring_scrollable().enabled();
         let found = self.find(inspector, selector.clone())?;
-        let rows = found.body()["matches"].as_array()
+        let rows = found.body()["matches"]
+            .as_array()
             .ok_or("native UI scroll target matches absent")?;
         let action = if forward { 0x1000 } else { 0x2000 };
-        need(rows.len() == 1 && wire::scroll_target_supported(&rows[0], action),
-            "native UI scroll requires one actual usable node supporting this direction")?;
-        self.ui(inspector, if forward { wire::Operation::ScrollForward(selector) }
-            else { wire::Operation::ScrollBackward(selector) })
+        need(
+            rows.len() == 1 && wire::scroll_target_supported(&rows[0], action),
+            "native UI scroll requires one actual usable node supporting this direction",
+        )?;
+        self.ui(
+            inspector,
+            if forward {
+                wire::Operation::ScrollForward(selector)
+            } else {
+                wire::Operation::ScrollBackward(selector)
+            },
+        )
     }
     /// One existing accessibility action after a unique actual target read.
     /// The acknowledgement is not evidence of movement or business success.
     pub fn scroll_forward(
-        &mut self, inspector: &NativeApplicationInspector, selector: wire::Selector,
-    ) -> Result<wire::Reply, String> { self.scroll(inspector, selector, true) }
+        &mut self,
+        inspector: &NativeApplicationInspector,
+        selector: wire::Selector,
+    ) -> Result<wire::Reply, String> {
+        self.scroll(inspector, selector, true)
+    }
     pub fn scroll_backward(
-        &mut self, inspector: &NativeApplicationInspector, selector: wire::Selector,
-    ) -> Result<wire::Reply, String> { self.scroll(inspector, selector, false) }
+        &mut self,
+        inspector: &NativeApplicationInspector,
+        selector: wire::Selector,
+    ) -> Result<wire::Reply, String> {
+        self.scroll(inspector, selector, false)
+    }
     /// One explicit source-owned cleanup. This is available only while the
     /// original session is certain and the exact new task still compares equal.
     /// A normal read failure keeps its first error even if cleanup succeeds.

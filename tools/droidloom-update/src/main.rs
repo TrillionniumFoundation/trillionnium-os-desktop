@@ -23,6 +23,7 @@ mod working_prebuilt_helpers;
 mod native_role_ingress;
 mod package;
 mod policy_tools;
+mod ime_receiver;
 mod python;
 mod util;
 use clap::{Parser, Subcommand};
@@ -53,6 +54,13 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Build the fixed ordinary IME receiver from three admitted public SDK archives.
+    PackageImeReceiver {
+        #[arg(long)]
+        tool_archives: PathBuf,
+        #[arg(long)]
+        work: PathBuf,
+    },
     /// Build the reviewed offline AOSP policy tools from the exact source archive.
     BuildPolicyTools {
         #[arg(long)]
@@ -563,6 +571,13 @@ fn recover_source_workspace(work: &std::path::Path) -> Result<()> {
 }
 
 fn execute(args: Args) -> Result<()> {
+    if let Some(Action::PackageImeReceiver { tool_archives, work }) = &args.command {
+        if args.clean || args.build_only || args.bootstrapped || args.jobs.is_some() || args.source.is_some() {
+            return fail("fixed IME receiver accepts only exact tool archives and fresh work");
+        }
+        println!("{}", serde_json::to_string_pretty(&ime_receiver::build(tool_archives, work)?)?);
+        return Ok(());
+    }
     if let Some(Action::BuildPolicyTools { source_archive, work }) = &args.command {
         if args.clean || args.build_only || args.bootstrapped || args.jobs.is_some() || args.source.is_some() {
             return fail("fixed policy tools accept only the source archive and fresh work; no targets, cleanup, bootstrap or source override");

@@ -31,7 +31,7 @@ use source_locks::WorkingSourceLocks;
 mod watchdog;
 #[path = "working_qualification_witness.rs"]
 mod witness;
-pub use crate::native_working_contract::feishu::FeishuReadonlyFixture;
+pub use crate::native_working_contract::feishu::{FeishuOwnedUnsentDraft, FeishuReadonlyFixture};
 use source::require;
 pub use source::{
     WorkingCurrentPreimage, WorkingForegroundOwner, WorkingLeafManifest, WorkingProgramPin,

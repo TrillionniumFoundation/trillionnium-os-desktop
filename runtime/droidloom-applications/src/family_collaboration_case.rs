@@ -38,8 +38,9 @@ pub(super) fn retained_journal_members_bound() -> usize {
     let second =
         NORMAL_OPEN_COMMANDS + NORMAL_CLOSE_MAX_COMMANDS + collaboration::reopen_max_ui_commands();
     // Four command records each, sixteen fixed records for each actual
-    // journal, thirteen scoped PNG/comparison pairs, and eight permission records.
-    4 * (first + second) as usize + 2 * 16 + 13 * 2 + 8
+    // journal, bounded scoped PNG/comparison pairs (including failed-draft
+    // cleanup), and eight permission records. Each record remains retained.
+    4 * (first + second) as usize + 2 * 16 + collaboration::scoped_captures_bound() * 2 + 8
 }
 fn need(ok: bool, why: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err(why.into()) }
@@ -163,6 +164,7 @@ impl CollaborationCaseObservation {
                     "collaboration.navigation",
                     "collaboration.search",
                     "collaboration.documents",
+                    "collaboration.compose",
                 ]
                 .contains(gate)
             }) && complete
@@ -170,7 +172,7 @@ impl CollaborationCaseObservation {
                 .collect::<std::collections::BTreeSet<_>>()
                 .len()
                 == complete.len(),
-            "collaboration executor cannot infer draft or recovery acceptance",
+            "collaboration executor cannot infer undeclared draft or recovery acceptance",
         )
     }
     pub(super) fn comparison(&self) -> Result<Value, String> {
@@ -278,20 +280,20 @@ mod tests {
     fn collaboration_separate_business_pair_has_bounded_commands_and_unchanged_common_reserve() {
         assert_eq!(OPEN_SECONDS, 895);
         assert_eq!(FINISH_SECONDS, 700);
-        assert_eq!(second_seconds(), 1965);
-        assert_eq!(window_seconds(), 10320);
-        assert_eq!(retained_journal_members_bound(), 1282);
+        assert_eq!(second_seconds(), 2905);
+        assert_eq!(window_seconds(), 15620);
+        assert_eq!(retained_journal_members_bound(), 2014);
         let now = Instant::now();
         let end = now + Duration::from_secs(5810);
         assert_eq!(
             first_end(now, end).unwrap(),
-            end - Duration::from_secs(1965)
+            end - Duration::from_secs(2905)
         );
         assert_eq!(
             first_end(now + Duration::from_secs(1), end).unwrap(),
             first_end(now, end).unwrap()
         );
-        assert!(first_end(now, now + Duration::from_secs(1965)).is_err());
+        assert!(first_end(now, now + Duration::from_secs(2905)).is_err());
         assert!(first_end(end, end).is_err());
     }
 }

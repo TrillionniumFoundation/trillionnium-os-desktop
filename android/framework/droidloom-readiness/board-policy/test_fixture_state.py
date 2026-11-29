@@ -161,5 +161,75 @@ class FixtureNormalDeviceViewTests(unittest.TestCase):
                     v.source_contract(here)
 
 
+class ImeNormalProviderSourceTests(unittest.TestCase):
+    def material(self, root):
+        from copy import deepcopy
+        import json
+        import shutil
+        actual = Path(__file__).parent.parents[3]
+        product = "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/"
+        paths = [p for p in v.SOURCE_PATHS if p.startswith(product)
+                 or p.startswith("tools/droidloom-update/resources/ime-receiver/")]
+        for name in paths:
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(actual / name, target)
+        rows = json.loads((Path(__file__).parent / "native-apk-source.json").read_text())["helper_source_files"]
+        return deepcopy(rows)
+
+    def test_actual_normal_recipe_and_four_current_sources_are_one_material(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = self.material(root)
+            pin = v._ime_provider_source(root, rows)
+            self.assertEqual(pin, v.pin(root / "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/MANIFEST.json"))
+
+    def test_current_or_retained_bytes_and_external_payload_drift_are_rejected(self):
+        from tempfile import TemporaryDirectory
+        product = "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/"
+        for name in ("tools/droidloom-update/resources/ime-receiver/ReceiverStateProvider.java",
+                     product + "source/ReceiverActivity.java",
+                     product + "source/ime_receiver.rs",
+                     product + "MANIFEST.json"):
+            with self.subTest(name=name), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                rows = self.material(root)
+                target = root / name
+                target.write_bytes(target.read_bytes() + b"\n")
+                with self.assertRaises(ValueError):
+                    v._ime_provider_source(root, rows)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = self.material(root)
+            row = next(row for row in rows if row.get("kind") == "Ime" and row["path"].endswith("/helper.apk"))
+            row["sha256"] = "0" * 64
+            with self.assertRaises(ValueError):
+                v._ime_provider_source(root, rows)
+
+    def test_missing_member_and_weakened_receiver_contract_are_rejected(self):
+        from tempfile import TemporaryDirectory
+        import json
+        from copy import deepcopy
+        product = "tools/droidloom-update/resources/prebuilt-helpers/products/ime-r1/"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = self.material(root)
+            with self.assertRaises(ValueError):
+                v._ime_provider_source(root, [row for row in rows
+                    if not (row.get("kind") == "Ime" and row["path"].endswith("/signer.der"))])
+            path = root / (product + "MANIFEST.json")
+            original = json.loads(path.read_text())
+            for key, changed in (("target_sdk", 31), ("requested_permissions", ["android.permission.INTERNET"]),
+                                 ("runtime_authority_created", True), ("providers", [])):
+                value = deepcopy(original)
+                value[key] = changed
+                path.write_text(json.dumps(value))
+                anchor = next(row for row in rows if row.get("source") == product + "MANIFEST.json")
+                anchor.update(v.pin(path))
+                with self.subTest(field=key), self.assertRaises(ValueError):
+                    v._ime_provider_source(root, rows)
+
+
 if __name__ == "__main__":
     unittest.main()

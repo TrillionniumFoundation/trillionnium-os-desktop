@@ -28,7 +28,7 @@ OWNED = SUBJECTS | {COPY, SOURCE}
 GROUPS = {"p4_native_apk_children": SUBJECTS}
 ANCESTOR_PAIR = (BROKER, "p4_linux_native_leaf_source_t")
 MAX_MATRIX_ROWS = 250000
-CONTRACT_SHA256 = "746e7203673cc7ed7c3257f9c5b80b91471f1257be040f2d77859cadc98a4e3e"
+CONTRACT_SHA256 = "c6bfd21612e3a10af41c2d14d84f2d4dd64edb8e54d944a9665d8477a8a66018"
 PROFILE = "droidloom-native-leaf-apk-reader"
 
 # Reviewed operations of the two fixed children. This literal is deliberately
@@ -224,17 +224,15 @@ def _contract(here):
     directories = value["helper_source_directories"]
     paths = [row["path"] for row in files]
     if (value["schema"] != "droidloom.native-apk-policy-source.v1" or value["runtime_qualified"] is not False
-            or len(files) != 40 or len(set(paths)) != 40 or len(directories) != 30
-            or len(set(directories)) != 30):
+            or len(files) != 48 or len(set(paths)) != 48 or len(directories) != 34
+            or len(set(directories)) != 34):
         raise ValueError("Native APK source roster differs")
     for row in files:
         path = PurePosixPath(row["path"])
         if (not path.is_absolute() or ".." in path.parts or str(path) != row["path"]
                 or row["bytes"] <= 0 or not re.fullmatch(r"[0-9a-f]{64}", row["sha256"])):
             raise ValueError("Invalid fixed native helper source")
-    if value.get("helper_source_ancestors") != [
-            "/usr/libexec/droidloom/native-application-leaves/prebuilt-state-fixtures",
-            "/usr/libexec/droidloom/native-application-leaves/prebuilt-state-fixtures/20261128-r1"]:
+    if value.get("helper_source_ancestors") != ['/usr/libexec/droidloom/native-application-leaves/prebuilt-state-fixtures', '/usr/libexec/droidloom/native-application-leaves/prebuilt-state-fixtures/20261128-r1', '/usr/libexec/droidloom/native-application-leaves/prebuilt-state-fixtures/20261129-r1']:
         raise ValueError("Fixed metadata-only helper ancestor roster differs")
     return value
 
@@ -374,7 +372,7 @@ AUDIO_CONTROL = "droidloom_frontend_audio_control_socket"
 AUDIO_ANDROID = "droidloom_frontend_audio_android_socket"
 AUDIO_OWNED = frozenset((AUDIO, AUDIO_EXEC, AUDIO_CONFIG, AUDIO_CONTROL, AUDIO_ANDROID))
 AUDIO_PROFILE = "droidloom-audio-output"
-AUDIO_CONTRACT_SHA256 = "e188458f63754befd80105e272fc2aee02ceed85183f660b6ab7a8b730a1bdbe"
+AUDIO_CONTRACT_SHA256 = "7f44b189d7b00128bc85d8c96deb6d49df8aae149033b276b9186ce714142b71"
 AUDIO_OLD_EDGES = frozenset((
     (BROKER, "hal_audio_default", "dir"),
     (BROKER, "hal_audio_default", "file"),

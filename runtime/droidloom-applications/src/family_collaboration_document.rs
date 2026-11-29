@@ -172,7 +172,7 @@ fn result(trace: &Trace, frame: usize, fixture: &FeishuReadonlyFixture) -> Resul
     choose(trace, f.after, Role::Document, title, Some(card))?
         .ok_or("declared document result has no unique normal selector".into())
 }
-fn image_matches(actual: &Patch, expected: &[u8; 768]) -> bool {
+pub(super) fn image_matches(actual: &Patch, expected: &[u8; 768]) -> bool {
     actual.rgb.len() == 768
         && actual
             .rgb
@@ -366,6 +366,9 @@ impl DocumentExecution {
     pub(super) fn origin(&self) -> usize {
         self.origin
     }
+    pub(super) fn final_frame(&self) -> usize {
+        self.home
+    }
     pub(super) fn guard(
         &self,
         trace: &Trace,
@@ -505,8 +508,8 @@ impl DocumentExecution {
             "readonly document roundtrip did not restore the actual original Messages body/workspace",
         )?;
         need(
-            self.home + 1 == trace.frames.len(),
-            "declared document has extra unowned image frames",
+            self.home == self.origin + 7 && self.home < trace.frames.len(),
+            "declared document has an incomplete original seven-frame roundtrip",
         )?;
         Ok(())
     }

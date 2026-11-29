@@ -685,6 +685,7 @@ unsafe fn query_child(
                 | OperationDomain::PreparationRead
                 | OperationDomain::IhgInstrument
                 | OperationDomain::FixtureState
+                | OperationDomain::ImeControl
                 | OperationDomain::CalendarCounts => libc::ENOTSUP,
             } != 0
         {

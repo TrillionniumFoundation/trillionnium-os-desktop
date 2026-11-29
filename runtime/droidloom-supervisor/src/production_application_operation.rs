@@ -21,6 +21,7 @@ pub(crate) enum OperationDomain {
     NativeUiRead,
     CalendarCounts,
     FixtureState,
+    ImeControl,
 }
 impl OperationDomain {
     /// Guest credentials are fixed by the closed source operation; no old role changes.
@@ -51,6 +52,7 @@ impl OperationDomain {
             Self::NativeUiRead => "u:r:droidloom_native_ui_read:s0",
             Self::CalendarCounts => "u:r:droidloom_calendar_counts:s0:c512,c768",
             Self::FixtureState => "u:r:droidloom_fixture_state:s0",
+            Self::ImeControl => "u:r:droidloom_ime_control:s0",
         }
     }
 
@@ -72,6 +74,7 @@ impl OperationDomain {
             Self::NativeUiRead => b"u:r:droidloom_native_ui_read:s0\0",
             Self::CalendarCounts => b"u:r:droidloom_calendar_counts:s0:c512,c768\0",
             Self::FixtureState => b"u:r:droidloom_fixture_state:s0\0",
+            Self::ImeControl => b"u:r:droidloom_ime_control:s0\0",
         }
     }
 }
@@ -204,6 +207,7 @@ pub(super) enum ApplicationOperation {
     NativeFixture {
         value: super::native_fixture::FixtureCommand,
     },
+    NativeIme { value: super::ime_control::Command },
     Vintf {
         value: super::vintf::VintfRead,
     },
@@ -263,6 +267,7 @@ impl ApplicationOperation {
             Self::IhgRead { value } => value.validate(),
             Self::EmptyMeituanRetainedAbsence {} => Ok(()),
             Self::NativeFixture { value } => value.validate(),
+            Self::NativeIme { value } => value.validate(),
             Self::Vintf { value } => value.validate(),
             Self::RuntimeAbi { value } => value.validate(),
             Self::ApplicationExitState { value } => value.validate(),
@@ -306,6 +311,7 @@ impl ApplicationOperation {
             Self::NativeLeafPackage { .. } => super::apk_protocol::PACKAGE_READ_CAP,
             Self::IhgRead { value } => value.limit(),
             Self::NativeFixture { value } => value.limit(),
+            Self::NativeIme { .. } => super::ime_control::LIMIT,
             Self::PreparationRead { .. } => crate::native_preparation_read::COMMAND_LIMIT,
             Self::PackageHelp { .. } => crate::native_package_help::COMMAND_LIMIT,
             _ => QUERY_LIMIT,
@@ -329,6 +335,7 @@ impl ApplicationOperation {
             Self::PackageHelp { .. } => crate::native_package_help::OUTPUT_LIMIT,
             Self::IhgRead { .. } => crate::native_ihg_helper::OUTPUT_LIMIT,
             Self::EmptyMeituanRetainedAbsence {} => 65536,
+            Self::NativeIme { .. } => super::ime_control::OUTPUT,
             Self::NativeFixture { value } => if value.state(){crate::native_leaf_fixture::STATE_OUTPUT_LIMIT}else{crate::native_leaf_fixture::OUTPUT_LIMIT},
             Self::Vintf { value } => value.output_limit(),
             Self::RuntimeAbi { .. } => super::runtime_abi::OUTPUT_BYTES,
@@ -403,6 +410,7 @@ impl ApplicationOperation {
             Self::PreparationRead { value } => super::preparation_read::binary(&value.kind()),
             Self::IhgRead { value } => if value.state() { c"app_process64" } else { c"cmd" },
             Self::NativeFixture { value } => if value.state(){c"app_process64"}else{c"cmd"},
+            Self::NativeIme { value } => value.binary(),
             Self::Vintf { value } => value.binary(),
             Self::PackageHelp { .. }
             | Self::EmptyMeituanRetainedAbsence {}
@@ -431,6 +439,7 @@ impl ApplicationOperation {
             Self::IhgRead { value } => value.arguments(),
             Self::EmptyMeituanRetainedAbsence {} => super::empty_meituan::absence_arguments(),
             Self::NativeFixture { value } => value.arguments(),
+            Self::NativeIme { value } => value.arguments(),
             Self::Vintf { value } => value.arguments(),
             Self::RuntimeAbi { value } => value.arguments(),
             Self::ApplicationExitState { value } => value.arguments(),
@@ -473,6 +482,7 @@ impl ApplicationOperation {
             Self::NativeFixture { value } => if value.state(){OperationDomain::FixtureState}else if value.removes() { OperationDomain::Install } else { OperationDomain::Query },
             Self::NativeUi { value } => super::native_ui::domain(value.command()),
             Self::NativeLeafPackage { value } => value.domain(),
+            Self::NativeIme { .. } => OperationDomain::ImeControl,
         }
     }
 }

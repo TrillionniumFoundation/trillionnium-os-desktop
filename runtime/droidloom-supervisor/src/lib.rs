@@ -39,6 +39,11 @@ pub mod native_hardware_label;
 #[cfg(target_os = "linux")]
 pub mod native_ihg_helper;
 pub mod native_ihg_preparation;
+mod native_ime_binding;
+#[cfg(target_os = "linux")]
+mod native_ime_contract;
+#[cfg(target_os = "linux")]
+mod native_ime_receiver;
 #[cfg(target_os = "linux")]
 pub mod native_leaf_baseline;
 #[cfg(target_os = "linux")]
@@ -868,12 +873,11 @@ mod tests {
         let mut cell = spec();
         cell.image_layout = AndroidImageLayout::GsiSystemAsRoot;
         cell.gapps_dir = Some("/usr/lib/droidloom/addons/gapps".into());
-        assert!(
-            cell.validate()
-                .unwrap_err()
-                .to_string()
-                .contains("split GApps")
-        );
+        assert!(cell
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("split GApps"));
         cell.gapps_dir = None;
         cell.android_file_overrides = vec![
             AndroidFileOverride {
@@ -885,12 +889,11 @@ mod tests {
                 target: "/system/product/app/A/A.apk".into(),
             },
         ];
-        assert!(
-            cell.validate()
-                .unwrap_err()
-                .to_string()
-                .contains("duplicates")
-        );
+        assert!(cell
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("duplicates"));
         cell.image_layout = AndroidImageLayout::SplitPartitions;
         assert!(cell.validate().is_ok());
     }

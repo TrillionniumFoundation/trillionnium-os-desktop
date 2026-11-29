@@ -1,8 +1,11 @@
 //! Privileged two-phase Android task lifecycle service.
 
+use crate::control_ime::ImeChannel;
+use crate::input::{InputBridge, InputEpoch};
+use droidloom_task_control::ime_fixture;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use droidloom_composer::task_control::{TaskControlRegistry, TaskRegistrationPhase};
 use droidloom_composer::{DisplayId, TaskId};
@@ -33,9 +36,17 @@ impl ChannelAuthority<'_> {
         }
         .map_err(|e| e.to_string())
     }
-    fn receive(&self, socket: &SeqPacket) -> Result<Vec<u8>, String> {
+    fn receive(
+        &self,
+        socket: &SeqPacket,
+        original_end: Option<Instant>,
+    ) -> Result<Vec<u8>, String> {
         match self {
-            Self::Native(owner) => owner.receive(MAX_RECORD_BYTES).map_err(|e| e.to_string()),
+            Self::Native(owner) => match original_end {
+                Some(end) => owner.receive_until(MAX_RECORD_BYTES, end),
+                None => owner.receive(MAX_RECORD_BYTES),
+            }
+            .map_err(|e| e.to_string()),
             Self::Android(caller) => {
                 caller
                     .wait_readable(socket, Duration::from_secs(120))
@@ -58,6 +69,7 @@ struct State {
     input_scales: BTreeMap<TaskObjectId, (u32, u32)>,
     direct_tasks: BTreeMap<TaskId, TaskObjectId>,
     direct_android_displays: BTreeMap<TaskObjectId, u32>,
+    ime_claimed: BTreeSet<TaskObjectId>,
 }
 
 /// Cloneable coordinator shared by the control listener and Denial event pump.
@@ -68,11 +80,16 @@ pub struct TaskCoordinator {
     state: Arc<(Mutex<State>, Condvar)>,
     operation_gate: Arc<Mutex<()>>,
     direct_registration_gate: Arc<Mutex<()>>,
+    input: Arc<InputBridge>,
 }
 
 impl TaskCoordinator {
     /// Create an empty coordinator for one Composer/Denial connection.
-    pub fn new(sink: DenialPresentationSink, lifecycle: ComposerLifecycle) -> Self {
+    pub(super) fn new(
+        sink: DenialPresentationSink,
+        lifecycle: ComposerLifecycle,
+        input: Arc<InputBridge>,
+    ) -> Self {
         let first_object = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .ok()
@@ -90,11 +107,13 @@ impl TaskCoordinator {
                     input_scales: BTreeMap::new(),
                     direct_tasks: BTreeMap::new(),
                     direct_android_displays: BTreeMap::new(),
+                    ime_claimed: BTreeSet::new(),
                 }),
                 Condvar::new(),
             )),
             operation_gate: Arc::new(Mutex::new(())),
             direct_registration_gate: Arc::new(Mutex::new(())),
+            input,
         }
     }
 
@@ -356,12 +375,36 @@ impl TaskCoordinator {
         authority: ChannelAuthority<'_>,
     ) -> Result<(), String> {
         let mut ready = false;
+        let mut ime = ImeChannel::new();
         loop {
             authority.revalidate()?;
-            let bytes = authority.receive(socket)?;
+            let bytes = authority.receive(socket, ime.original_end())?;
             authority.revalidate()?;
+            if let Some(request) = ime_fixture::decode_request(&bytes).map_err(|e| e.to_string())? {
+                if !ready {
+                    return Err("IME task channel was not negotiated".into());
+                }
+                let ChannelAuthority::Native(owner) = &authority else {
+                    return Err("Android lifecycle channel cannot inject fixed IME keys".into());
+                };
+                let response = ime.handle(owner, self, request)?;
+                authority.revalidate()?;
+                socket
+                    .send_record(
+                        &ime_fixture::encode_response(&response).map_err(|e| e.to_string())?,
+                        &[],
+                    )
+                    .map_err(|e| format!("send IME owner response: {e}"))?;
+                authority.revalidate()?;
+                if ime.completed() {
+                    return Ok(());
+                }
+                continue;
+            }
+            ime.require_lifecycle_allowed()?;
             let request = decode_request(&bytes)
                 .map_err(|error| format!("decode task-control record: {error}"))?;
+            let observed = request.clone();
             let response = match request {
                 ControlRequest::Hello {
                     min_major,
@@ -385,12 +428,14 @@ impl TaskCoordinator {
                 ),
                 request => {
                     let request_id = request_id(&request);
-                    match self.handle(request) {
+                    let response = match self.handle(request) {
                         Ok(response) => response,
                         Err((code, message)) => error_response(request_id, code, message),
-                    }
+                    };
+                    response
                 }
             };
+            ime.observe_registration(&observed, &response);
             authority.revalidate()?;
             let bytes = encode_response(&response)
                 .map_err(|error| format!("encode task-control response: {error}"))?;
@@ -398,6 +443,81 @@ impl TaskCoordinator {
                 .send_record(&bytes, &[])
                 .map_err(|error| format!("send task-control response: {error}"))?;
         }
+    }
+
+    fn require_ime_registration(
+        state: &State,
+        object: TaskObjectId,
+        task: TaskId,
+    ) -> Result<(), String> {
+        let registration = state.registry.get(object).map_err(|e| e.to_string())?;
+        if registration.phase != TaskRegistrationPhase::Bound
+            || registration.reservation.package != ime_fixture::RECEIVER_PACKAGE
+            || registration.task != Some(task)
+            || registration.android_display != Some(0)
+            || state.retired.contains(&object)
+            || state.direct_tasks.get(&task) != Some(&object)
+            || state.direct_android_displays.get(&object) != Some(&0)
+        {
+            return Err("IME receiver is not the original live direct task object".into());
+        }
+        Ok(())
+    }
+    pub(super) fn claim_ime(&self, object: u64, task: u64) -> Result<InputEpoch, String> {
+        let mut state = self
+            .state
+            .0
+            .lock()
+            .map_err(|_| "task-control state lock poisoned")?;
+        let object = TaskObjectId(object);
+        let task = TaskId(task);
+        Self::require_ime_registration(&state, object, task)?;
+        if !state.ime_claimed.insert(object) {
+            return Err("IME task already had its one actual key owner".into());
+        }
+        // Keep the claim even if capture fails: uncertain input ownership is
+        // not repaired by reconnecting or replaying the source plan.
+        self.input.ime_epoch()
+    }
+    pub(super) fn verify_ime(
+        &self,
+        object: u64,
+        task: u64,
+        epoch: &InputEpoch,
+    ) -> Result<(), String> {
+        let state = self
+            .state
+            .0
+            .lock()
+            .map_err(|_| "task-control state lock poisoned")?;
+        let object = TaskObjectId(object);
+        Self::require_ime_registration(&state, object, TaskId(task))?;
+        if !state.ime_claimed.contains(&object) {
+            return Err("IME owner claim disappeared".into());
+        }
+        self.input.verify_ime_epoch(epoch)
+    }
+    pub(super) fn send_ime(
+        &self,
+        object: u64,
+        task: u64,
+        epoch: &InputEpoch,
+        step: ime_fixture::KeyStep,
+        end_ns: u64,
+    ) -> Result<(u64, u64), String> {
+        let state = self
+            .state
+            .0
+            .lock()
+            .map_err(|_| "task-control state lock poisoned")?;
+        let object = TaskObjectId(object);
+        Self::require_ime_registration(&state, object, TaskId(task))?;
+        if !state.ime_claimed.contains(&object) {
+            return Err("IME owner claim disappeared".into());
+        }
+        // The held registry guard prevents removal/rebinding inside one
+        // balanced group; InputBridge retains the actual caller for all edges.
+        self.input.send_ime_step(epoch, task, step, end_ns)
     }
 
     fn handle(&self, request: ControlRequest) -> Result<ControlResponse, ControlFailure> {
