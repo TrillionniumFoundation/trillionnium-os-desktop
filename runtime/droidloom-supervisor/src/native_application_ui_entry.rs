@@ -62,6 +62,13 @@ pub use media::{
     run_camera_photo_case,
 };
 
+#[path = "native_application_ui_browser.rs"]
+mod browser;
+pub use browser::{NativeBrowserFixture, NativeBrowserOpen, native_browser_open_window_seconds};
+#[path = "native_browser_reference.rs"]
+mod browser_reference;
+pub use browser_reference::native_browser_reference_rgba;
+
 const JOURNALS: &str = "/var/lib/droidloom-qualification";
 const ACTION_LOCK: &str = "/run/lock/android-digitalis-actions.lock";
 const HELPER_UID: u32 = 10125;

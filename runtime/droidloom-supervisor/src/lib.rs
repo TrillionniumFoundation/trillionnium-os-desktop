@@ -13,6 +13,7 @@ fn main() {
 
 pub mod application_account_state;
 pub mod application_appops_state;
+pub mod application_contacts_fixture;
 pub mod application_exit_state;
 pub mod application_permission_state;
 pub mod control;
@@ -45,11 +46,11 @@ mod native_leaf_baseline_channel;
 #[cfg(target_os = "linux")]
 mod native_leaf_baseline_data;
 #[cfg(target_os = "linux")]
+mod native_leaf_baseline_programs;
+#[cfg(target_os = "linux")]
 mod native_leaf_directory_metadata;
 #[cfg(target_os = "linux")]
 mod native_leaf_directory_metadata_transport;
-#[cfg(target_os = "linux")]
-mod native_leaf_baseline_programs;
 #[cfg(target_os = "linux")]
 mod native_leaf_engine;
 #[cfg(target_os = "linux")]

@@ -28,7 +28,7 @@ OWNED = SUBJECTS | {COPY, SOURCE}
 GROUPS = {"p4_native_apk_children": SUBJECTS}
 ANCESTOR_PAIR = (BROKER, "p4_linux_native_leaf_source_t")
 MAX_MATRIX_ROWS = 250000
-CONTRACT_SHA256 = '7dcbf494c86a59a37cb76700f1f77d95c914a158df5e0dc3047cc74575ec5f75'
+CONTRACT_SHA256 = "746e7203673cc7ed7c3257f9c5b80b91471f1257be040f2d77859cadc98a4e3e"
 PROFILE = "droidloom-native-leaf-apk-reader"
 
 # Reviewed operations of the two fixed children. This literal is deliberately

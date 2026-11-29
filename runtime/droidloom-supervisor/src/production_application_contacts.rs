@@ -22,6 +22,17 @@ const ACCOUNT_COLUMNS: &[&str] = &[
     "deleted",
 ];
 const MAX_ROWS: usize = 256;
+const LOOKUP_COLUMNS: &[&str] = &["_id"];
+const DATA_INVENTORY_COLUMNS: &[&str] = &["_id", "mimetype"];
+#[path = "production_application_contacts_snapshot.rs"]
+mod dialer_snapshot;
+pub(super) fn observe_dialer_snapshot(
+    ready: Workflow<'_, '_>,
+    contacts: &ApplicationInspection,
+    provider: &ApplicationInspection,
+) -> Result<crate::application_contacts_fixture::ContactsFixtureFacts> {
+    dialer_snapshot::snapshot(ready, contacts, provider)
+}
 const WORK_LIMIT: Duration = Duration::from_secs(240);
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -29,6 +40,10 @@ const WORK_LIMIT: Duration = Duration::from_secs(240);
 pub(crate) enum ContactsQuery {
     RawRows,
     FixtureNames,
+    DialerFixtureNames,
+    DialerPhoneLookup,
+    DialerFixedPhone { raw_contact_id: String },
+    DialerOwnedDataInventory { raw_contact_id: String },
     OwnedAccount { raw_contact_id: String },
 }
 impl<'de> Deserialize<'de> for ContactsQuery {
@@ -44,11 +59,23 @@ impl<'de> Deserialize<'de> for ContactsQuery {
         enum StrictQuery {
             RawRows {},
             FixtureNames {},
+            DialerFixtureNames {},
+            DialerPhoneLookup {},
+            DialerFixedPhone { raw_contact_id: String },
+            DialerOwnedDataInventory { raw_contact_id: String },
             OwnedAccount { raw_contact_id: String },
         }
         Ok(match StrictQuery::deserialize(deserializer)? {
             StrictQuery::RawRows {} => Self::RawRows,
             StrictQuery::FixtureNames {} => Self::FixtureNames,
+            StrictQuery::DialerFixtureNames {} => Self::DialerFixtureNames,
+            StrictQuery::DialerPhoneLookup {} => Self::DialerPhoneLookup,
+            StrictQuery::DialerFixedPhone { raw_contact_id } => {
+                Self::DialerFixedPhone { raw_contact_id }
+            }
+            StrictQuery::DialerOwnedDataInventory { raw_contact_id } => {
+                Self::DialerOwnedDataInventory { raw_contact_id }
+            }
             StrictQuery::OwnedAccount { raw_contact_id } => Self::OwnedAccount { raw_contact_id },
         })
     }
@@ -62,7 +89,10 @@ fn positive_id(text: &str) -> bool {
 }
 impl ContactsQuery {
     pub(super) fn validate(&self) -> Result<()> {
-        if let Self::OwnedAccount { raw_contact_id } = self {
+        if let Self::OwnedAccount { raw_contact_id }
+        | Self::DialerFixedPhone { raw_contact_id }
+        | Self::DialerOwnedDataInventory { raw_contact_id } = self
+        {
             require(
                 positive_id(raw_contact_id),
                 "Contacts raw ID is not canonical",
@@ -82,6 +112,29 @@ impl ContactsQuery {
                 Some(format!(
                     "mimetype='{NAME_MIME}' AND (data1='{NAME}' OR data1='{EDITED}')"
                 )),
+            ),
+            Self::DialerFixtureNames => (
+                "data",
+                NAME_COLUMNS,
+                Some(format!(
+                    "mimetype='{NAME_MIME}' AND data1='{}'",
+                    crate::application_contacts_fixture::NAME
+                )),
+            ),
+            Self::DialerPhoneLookup => ("phone_lookup/2025550147", LOOKUP_COLUMNS, None),
+            Self::DialerFixedPhone { raw_contact_id } => (
+                "data",
+                NAME_COLUMNS,
+                Some(format!(
+                    "raw_contact_id={raw_contact_id} AND mimetype='{}' AND data1='{}'",
+                    crate::application_contacts_fixture::PHONE_MIME,
+                    crate::application_contacts_fixture::PHONE_INPUT
+                )),
+            ),
+            Self::DialerOwnedDataInventory { raw_contact_id } => (
+                "data",
+                DATA_INVENTORY_COLUMNS,
+                Some(format!("raw_contact_id={raw_contact_id}")),
             ),
             Self::OwnedAccount { raw_contact_id } => (
                 "raw_contacts",
@@ -115,7 +168,11 @@ impl ContactsQuery {
     fn columns(&self) -> &'static [&'static str] {
         match self {
             Self::RawRows => RAW_COLUMNS,
-            Self::FixtureNames => NAME_COLUMNS,
+            Self::FixtureNames | Self::DialerFixtureNames | Self::DialerFixedPhone { .. } => {
+                NAME_COLUMNS
+            }
+            Self::DialerPhoneLookup => LOOKUP_COLUMNS,
+            Self::DialerOwnedDataInventory { .. } => DATA_INVENTORY_COLUMNS,
             Self::OwnedAccount { .. } => ACCOUNT_COLUMNS,
         }
     }
@@ -453,44 +510,10 @@ fn fixed_expected(
     contacts: &ApplicationInspection,
     provider: &ApplicationInspection,
 ) -> Result<()> {
-    for (item, package, uid, version, path, bytes, digest) in [
-        (
-            contacts,
-            "com.android.contacts",
-            10055,
-            10734,
-            "/product/priv-app/Contacts/Contacts.apk",
-            11839391,
-            "11f8be5fd46dd79ee4f7524d5d1334e21ce0f9e23892b2940a5b6091e2f349d0",
-        ),
-        (
-            provider,
-            "com.android.providers.contacts",
-            10015,
-            37,
-            "/system/priv-app/ContactsProvider/ContactsProvider.apk",
-            872865,
-            "9a8d8238565ff977a025ad6eb3f1496b5bd2ea9c819b3229278d62e29da0c313",
-        ),
-    ] {
-        require(
-            item.package == package
-                && item.user == 0
-                && item.uid == uid
-                && item.version_code == version
-                && item.apks.len() == 1,
-            "Contacts fixture package contract differs",
-        )?;
-        let apk = &item.apks[0];
-        require(
-            apk.path == path && apk.bytes == bytes && apk.sha256 == digest,
-            "Contacts fixture complete selected APK contract differs",
-        )?;
-    }
-    require(
-        contacts.epoch == provider.epoch,
-        "Contacts/provider epochs differ",
-    )
+    // Current SELECTED41 Contacts and its exact selected-system Provider APK.
+    // UID and PM path are freshly observed, never historical installation constants.
+    crate::application_contacts_fixture::require_current_packages(contacts, provider)
+        .map_err(external)
 }
 
 pub(super) fn baseline(
@@ -678,6 +701,78 @@ mod tests {
                 !args
                     .iter()
                     .any(|x| matches!(x.as_str(), "insert" | "delete" | "update" | "call"))
+            );
+        }
+    }
+    #[test]
+    fn dialer_snapshot_queries_are_fixed_read_only_and_reject_extra_wire_fields() {
+        let qs = [
+            ContactsQuery::DialerFixtureNames,
+            ContactsQuery::DialerPhoneLookup,
+            ContactsQuery::DialerFixedPhone {
+                raw_contact_id: "19".into(),
+            },
+            ContactsQuery::DialerOwnedDataInventory {
+                raw_contact_id: "19".into(),
+            },
+        ];
+        for q in qs {
+            let argv = q
+                .arguments()
+                .unwrap()
+                .iter()
+                .map(|s| s.to_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                &argv[..9],
+                [
+                    "/system/bin/app_process64",
+                    "-Xint",
+                    "-Xusejit:false",
+                    "/system/bin",
+                    "com.android.commands.content.Content",
+                    "query",
+                    "--user",
+                    "0",
+                    "--uri"
+                ]
+            );
+            assert!(
+                !argv
+                    .iter()
+                    .any(|v| ["insert", "update", "delete", "call"].contains(&v.as_str()))
+            );
+            let mut wire = serde_json::to_value(&q).unwrap();
+            wire["uri"] = "content://other/table".into();
+            assert!(serde_json::from_value::<ContactsQuery>(wire).is_err());
+        }
+        let q = ContactsQuery::DialerPhoneLookup.arguments().unwrap();
+        assert_eq!(
+            q[9].to_str().unwrap(),
+            "content://com.android.contacts/phone_lookup/2025550147"
+        );
+        assert_eq!(q[11].to_str().unwrap(), "_id");
+        let q = ContactsQuery::DialerOwnedDataInventory {
+            raw_contact_id: "19".into(),
+        }
+        .arguments()
+        .unwrap();
+        assert_eq!(q[11].to_str().unwrap(), "_id:mimetype");
+        assert_eq!(q[13].to_str().unwrap(), "raw_contact_id=19");
+        for id in ["0", "01", "-1", "1 OR 1=1", "9223372036854775808"] {
+            assert!(
+                ContactsQuery::DialerFixedPhone {
+                    raw_contact_id: id.into()
+                }
+                .arguments()
+                .is_err()
+            );
+            assert!(
+                ContactsQuery::DialerOwnedDataInventory {
+                    raw_contact_id: id.into()
+                }
+                .arguments()
+                .is_err()
             );
         }
     }

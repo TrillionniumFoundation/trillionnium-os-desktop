@@ -5,6 +5,7 @@ use super::{
     OriginalQualificationAuthority, RetirementSource, cell, labels,
     owner::{OriginalOwner, SealedInput},
     state::{Journal, Phase},
+    working_material_policy,
 };
 use crate::{
     Result,
@@ -1171,6 +1172,7 @@ pub(super) fn admit(input: &FilePin) -> Result<Rc<OriginalQualificationAuthority
             && contract::uuid(&plan.original_boot_id),
         "bounded original once plan identity required",
     )?;
+    working_material_policy::require_current_first_once_input(&plan.public_apk_inputs)?;
     let owner = OriginalOwner::acquire(&plan.original_boot_id, &plan.candidate_id)?;
     let work = Path::new(BASE).join(format!("original-once-{}", plan.candidate_id));
     files::private_dir(&work)?;
@@ -1210,24 +1212,8 @@ pub(super) fn admit(input: &FilePin) -> Result<Rc<OriginalQualificationAuthority
             && fs::hash(&actual_exe)? == plan.normal_producer.sha256,
         "once preparation is not executing its actual normal producer",
     )?;
-    ensure(
-        plan.public_apk_inputs.bytes == 881
-            && plan.public_apk_inputs.sha256
-                == "3e58cc0b2c6379ee6d68c37cf579b009fbfbf401078e78a602b0ced643e8d2e7",
-        "once candidate does not bind the current reviewed r6 public39 import",
-    )?;
-    let public_apks = crate::boot_public_apks::verify_inputs_report(
-        &plan.public_apk_inputs.path,
-        &plan.public_apk_inputs.sha256,
-    )?;
-    ensure(
-        public_apks["package_count"] == 39
-            && public_apks["apk_file_count"] == 65
-            && public_apks["scope"] == "source_materials_only"
-            && public_apks["applications_installed"] == 0
-            && public_apks["application_business_accepted"] == false,
-        "public input verification must remain the actual source-only 39-app contract",
-    )?;
+    let public_apks =
+        working_material_policy::verify_first_once_public_inputs(&plan.public_apk_inputs)?;
     let data_before = cold_original_data::assert_initial_pair_retired(&plan.cold_clone)?;
     let source_work = Path::new(BASE).join(format!(
         "original-initramfs-label-once-{}-{}",
@@ -1444,14 +1430,9 @@ pub(super) fn resume(intent_pin: &FilePin) -> Result<Rc<OriginalQualificationAut
             && super::same_pin(&pin(&intent["normal_producer"])?, &plan.normal_producer),
         "returned intent differs from its original source plan",
     )?;
-    ensure(
-        plan.public_apk_inputs.bytes == 881
-            && plan.public_apk_inputs.sha256
-                == "3e58cc0b2c6379ee6d68c37cf579b009fbfbf401078e78a602b0ced643e8d2e7"
-            && report["public_apks"]["import"] == serde_json::to_value(&plan.public_apk_inputs)?
-            && report["public_apks"]["package_count"] == 39
-            && report["public_apks"]["apk_file_count"] == 65,
-        "returned public material history differs from the exact admitted r6 input",
+    working_material_policy::verify_returned_first_once_public_inputs(
+        &plan.public_apk_inputs,
+        &report["public_apks"],
     )?;
     let source_pin = pin(&intent["normal_sources"])?;
     ensure(

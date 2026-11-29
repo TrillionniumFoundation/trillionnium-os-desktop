@@ -322,6 +322,26 @@ pub(super) fn readback(
     )?;
     Ok(now)
 }
+// The exact selected Firefox Compose Origin is a clickable Android View.
+// Its source hint is admitted only in the actual chrome band, outside any
+// observed WebView. The normal caller still rejects an existing editor first.
+fn firefox_composed_address_entry(n:&Value,p:&Plan,body:&Value)->bool {
+    if p.package!="org.mozilla.firefox" || p.version_code!=2_016_197_110
+        || p.base_apk_sha256!="ca722f43138d3d53617c6353d7f8ce296ef1898eed8a3c6ee227d74a7110c249"
+        || n["class"]!="android.view.View"
+        || !["Search or enter address","搜索或输入网址","搜索或输入地址","搜尋或輸入網址"]
+            .contains(&n["content-desc"].as_str().unwrap_or("")) {return false;}
+    let (Ok(r),Ok(w))=(rect(&n["bounds_array"]),
+        rect(&body["window_context"]["selected_window"]["bounds"])) else {return false;};
+    let height=w[3]-w[1];
+    if r[0]<w[0] || r[1]<w[1] || r[2]>w[2] || r[3]>w[3]
+        || r[2]-r[0]<(w[2]-w[0])/4 || r[3]-r[1]>height/4
+        || !(r[3]<=w[1]+height/4 || r[1]>=w[3]-height/4) {return false;}
+    !body["nodes"].as_array().is_some_and(|rows|rows.iter().any(|v|
+        v["class"].as_str().is_some_and(|c|c.contains("WebView"))
+            && rect(&v["bounds_array"]).is_ok_and(|web|
+                web[0]<=r[0]&&web[1]<=r[1]&&web[2]>=r[2]&&web[3]>=r[3])))
+}
 pub(super) fn opener(
     body: &Value,
     p: &Plan,
@@ -354,7 +374,7 @@ pub(super) fn opener(
                 || matches!(
                     n["class"].as_str(),
                     Some("android.widget.ImageButton" | "android.widget.ImageView")
-                ))
+                ) || firefox_composed_address_entry(n,p,body))
         {
             Some(Locator::Description(text(n, "content-desc")?.into()))
         } else if p.mode == Mode::ReadOnlyPanel
@@ -759,4 +779,36 @@ mod tests {
         assert!(rendered_change(&before, &real, [8, 0, 0, 20]).is_err());
         assert!(rendered_change(&before, &real[..real.len() - 1], [0, 0, 8, 20]).is_err());
     }
+    #[test]
+    fn firefox_compose_source_hint_requires_current_chrome_and_preserves_existing_editor() {
+        let p=all_plans().unwrap().into_iter().find(|p|p.package=="org.mozilla.firefox").unwrap();
+        let mut input=node(&p,"已有 café");
+        input["resource-id"]="".into();input["hint"]="Search or enter address".into();
+        assert_eq!(editor(&tree(&p,vec![input.clone()]),&p).unwrap().unwrap().value,"已有 café");
+        let mut entry=node(&p,"");
+        entry["resource-id"]="".into();entry["editable"]=false.into();
+        entry["class"]="android.view.View".into();
+        entry["content-desc"]="Search or enter address".into();
+        entry["bounds_array"]=json!([10,20,300,70]);
+        let observed_tree=|rows| {
+            let mut body=tree(&p,rows);
+            body["window_context"]["selected_window"]["bounds"]=json!([0,0,500,1000]);
+            body
+        };
+        let mut observed=observed_tree(vec![entry.clone()]);
+        assert!(opener(&observed,&p,&[]).unwrap().is_some());
+        observed=observed_tree(vec![entry.clone(),entry.clone()]);
+        assert_eq!(opener(&observed,&p,&[]).err().as_deref(),Some("Family safe navigation target is ambiguous"));
+        observed=observed_tree(vec![entry.clone(),input]);
+        assert!(opener(&observed,&p,&[]).unwrap().is_none());
+        entry["bounds_array"]=json!([10,400,300,450]);
+        observed=observed_tree(vec![entry.clone()]);
+        assert!(opener(&observed,&p,&[]).unwrap().is_none());
+        entry["bounds_array"]=json!([10,20,300,70]);
+        let mut web=entry.clone();web["class"]="android.webkit.WebView".into();
+        web["clickable"]=false.into();web["bounds_array"]=json!([0,0,500,1000]);
+        observed=observed_tree(vec![entry,web]);
+        assert!(opener(&observed,&p,&[]).unwrap().is_none());
+    }
+
 }

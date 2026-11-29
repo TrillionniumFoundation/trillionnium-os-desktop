@@ -62,6 +62,10 @@ SOURCE_PATHS = (
     "tools/droidloom-update/src/coherent_kernel_query.rs",
     "tools/droidloom-ubuntu-fixture/src/boot_query.rs",
     "tools/droidloom-ubuntu-fixture/src/boot_query_image.rs",
+    "tools/droidloom-ubuntu-fixture/src/boot_runtime.rs",
+    "runtime/droidloom-supervisor/src/native_application_ui_browser.rs",
+    "runtime/droidloom-supervisor/src/native_browser_reference.rs",
+    "runtime/droidloom-supervisor/src/native_browser_reference.png",
 )
 POLICY_PATHS = (
     "derive_native_tmpfiles_policy.py", "native-tmpfiles-source.json",

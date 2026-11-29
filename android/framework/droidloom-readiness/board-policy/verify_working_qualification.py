@@ -587,7 +587,10 @@ def _leaf_metadata_source_contract(here):
     source = here / "native-engine-observer-source.json"
     raw = source.read_bytes()
     actual = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
-    if actual != {'bytes': 55080, 'sha256': '3bdf221c8f3bd03dc751a80f5db48adbc1cb8b3c1bf6a30c2e7cf960b00c9d8f'}:
+    if actual != {
+            "bytes": 55080,
+            "sha256": "28ce9e87f54077e69c52ee6c4f5e853f4de89c6be53e82a9dc5d1cabb8a13564"
+}:
         raise ValueError("Selected Android directory-label source changed")
     return {
         path.name: {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()},
@@ -779,11 +782,11 @@ PERMANENT_HANDOFF_ACL = r"""
 SOURCE_PINS = {
     "../../../../packaging/systemd/system/droidloom-physical-qualification@.service": {
         "bytes": 722,
-        "sha256": "343c6c375922f05246ace5499df0cb4d99eb3929e5f21654a4e2804745b87dc3"
+        "sha256": "e2f2d55f5294cb85578060e76efd5333037bb5e9dcdd7b6cb67e041846cd54d4"
     },
     "../../../../packaging/systemd/system/droidloom-working-qualification.service": {
         "bytes": 1170,
-        "sha256": "d465dd9af0a3f46eb4c46c9068c970d5ee18413ebe55f9192c07b6771c64a542"
+        "sha256": "45a03ee4ac32e7c10db0b21376d5ac44cb5d81ef5d6b4e8bb409106ad03e8725"
     },
     "../../../../packaging/ubuntu/production/libsepol-empty-ioctl.patch": {
         "bytes": 1875,
@@ -801,6 +804,22 @@ SOURCE_PINS = {
         "bytes": 73682,
         "sha256": "0f19c1541c4270bc0caee84a76df8bde013a6ee42391cedeaddfecb847b5057d"
     },
+    "../../../../runtime/droidloom-applications/src/family_browser.rs": {
+        "bytes": 34275,
+        "sha256": "f8bedbce0153f9095baff03375f630b56a98ea49848d98011e8c7741e088b066"
+    },
+    "../../../../runtime/droidloom-applications/src/family_browser_case.rs": {
+        "bytes": 7484,
+        "sha256": "ee302fa4a5576cc4ac5fadf8b228ee77cf388665401abb7f73378edfbee8dab8"
+    },
+    "../../../../runtime/droidloom-applications/src/family_browser_pixels.rs": {
+        "bytes": 11050,
+        "sha256": "9361863ed4f6d604bd8ba92504324052944b6bd0ff11635034dbc277a58afd90"
+    },
+    "../../../../runtime/droidloom-applications/src/family_browser_trace.rs": {
+        "bytes": 19678,
+        "sha256": "a5e57a6277f8108cd380475bdbd7dd5065464960fcb137bca124287a329865d6"
+    },
     "../../../../runtime/droidloom-applications/src/family_collaboration.rs": {
         "bytes": 50897,
         "sha256": "f16b5f19015c770477724e5efe29857ff1665897aa83557a00b4415b52943a68"
@@ -812,6 +831,26 @@ SOURCE_PINS = {
     "../../../../runtime/droidloom-applications/src/family_collaboration_document.rs": {
         "bytes": 23936,
         "sha256": "a1d73f1f47c8872a809001ff3b93baaa162ad20e382ba446498a3f6ea0ad46e5"
+    },
+    "../../../../runtime/droidloom-applications/src/family_delivery_start.rs": {
+        "bytes": 41353,
+        "sha256": "527f668eca9b0885865e2c8b8a216a5e7216e297bc1ba1bd77fde610fa96ff8e"
+    },
+    "../../../../runtime/droidloom-applications/src/family_delivery_start_case.rs": {
+        "bytes": 7146,
+        "sha256": "26e6859d3337de5a0434b6210aa7b58f32928eaa6c6dde6f92255fbb310fe02a"
+    },
+    "../../../../runtime/droidloom-applications/src/family_dialer.rs": {
+        "bytes": 63157,
+        "sha256": "ae6959b490638111f905c0140002ef12ccbcb03c61e6acc641866a5a6e9f611d"
+    },
+    "../../../../runtime/droidloom-applications/src/family_dialer_case.rs": {
+        "bytes": 8996,
+        "sha256": "4c166f59209d53be6d6b1c8628f8a8454592fb1d9d0632786fe5e7c587223342"
+    },
+    "../../../../runtime/droidloom-applications/src/family_dialer_fixture.rs": {
+        "bytes": 57559,
+        "sha256": "3d567cf015f29f2b2c89cee7b331c653b2bf4a2d1b32173a0c2f7c1d866b3338"
     },
     "../../../../runtime/droidloom-applications/src/family_housing.rs": {
         "bytes": 99587,
@@ -830,8 +869,8 @@ SOURCE_PINS = {
         "sha256": "b2198596ce713058348649f5c335425c86d9dd59bfaffab166b7396c8f3b8338"
     },
     "../../../../runtime/droidloom-applications/src/family_observation.rs": {
-        "bytes": 36590,
-        "sha256": "fc2cdcfa4a317d2ce36690d64a37baafbf6e705da12a188429d35a40d2e425bb"
+        "bytes": 51060,
+        "sha256": "f732025a087096781efe64c24cf922c63a94a80bb5b1eb2af162cbd2b0b0c8e5"
     },
     "../../../../runtime/droidloom-applications/src/family_services.rs": {
         "bytes": 58416,
@@ -886,8 +925,8 @@ SOURCE_PINS = {
         "sha256": "ebf627df7f820be53d4fdcc070ec0b17a17c30940393f0a64a0b2e3b643acb6e"
     },
     "../../../../runtime/droidloom-applications/src/physical_acceptance.rs": {
-        "bytes": 92696,
-        "sha256": "27bd974ad0add346b336832d96dd8a668905451b24214b782ea239b1bb8ed481"
+        "bytes": 93072,
+        "sha256": "94a9485663d3c24bf892939cd4a34a8ee7dc181f6ca38fbea42bddb30d6eeb1d"
     },
     "../../../../runtime/droidloom-applications/src/runtime_identity_admissions.json": {
         "bytes": 3058,
@@ -921,6 +960,10 @@ SOURCE_PINS = {
         "bytes": 17233,
         "sha256": "9bc63152929a49ba86512d7c7f1c4b66e82f05b860ff68e1cfff765d0544337c"
     },
+    "../../../../runtime/droidloom-supervisor/src/application_contacts_fixture.rs": {
+        "bytes": 22362,
+        "sha256": "f974de82e56ef1abe5140f5972831fd37034e99ae4a7bcc23f56a6a3817c1afa"
+    },
     "../../../../runtime/droidloom-supervisor/src/application_permission_state.rs": {
         "bytes": 45814,
         "sha256": "cd07717a379271ed12ddf4db46d0255011303b9705b12e5c4e85aa5b5c7c52b5"
@@ -934,12 +977,12 @@ SOURCE_PINS = {
         "sha256": "e4a2b917666d140640bc0256275253ff8f54fe54b137fa56a3197a0e4066ff51"
     },
     "../../../../runtime/droidloom-supervisor/src/control.rs": {
-        "bytes": 98089,
-        "sha256": "2dc34c9cf3ceccf159f579c9f6863c6abef3ed18c425700b1a854d9b188eaa1c"
+        "bytes": 98733,
+        "sha256": "53cb20218f63282c7684bcba9c7eeab84e03f687fca8f7d5442727b589610605"
     },
     "../../../../runtime/droidloom-supervisor/src/control_identity.rs": {
-        "bytes": 78971,
-        "sha256": "7161079646dfaf7049a926669b52064e697d7b1eaec0e585202372512acc522e"
+        "bytes": 79093,
+        "sha256": "7741315c78cf6d3263aba23f75763216ced090e86525d9ee64156c64c4ae558c"
     },
     "../../../../runtime/droidloom-supervisor/src/control_identity_native_fixture.rs": {
         "bytes": 9056,
@@ -954,8 +997,8 @@ SOURCE_PINS = {
         "sha256": "d4c6f0360bcbcad02b555e1dd9e8420cc5a5b82e504b0871bcde95987c189ea2"
     },
     "../../../../runtime/droidloom-supervisor/src/control_progress.rs": {
-        "bytes": 28171,
-        "sha256": "77ff3928be8f4ef183da90c3fbcaa36f1299e3517000cadffe1c316bf9596fb3"
+        "bytes": 29718,
+        "sha256": "a386211d1f0d7774280163a576de956a848511c3fc0d64a9d77c5440ec394a10"
     },
     "../../../../runtime/droidloom-supervisor/src/droidloom-early-observer.service": {
         "bytes": 587,
@@ -974,28 +1017,32 @@ SOURCE_PINS = {
         "sha256": "f8bf590dfefd0f516f829a99def3950901d9767970c0e31344f7404e57f15ade"
     },
     "../../../../runtime/droidloom-supervisor/src/lib.rs": {
-        "bytes": 40972,
-        "sha256": "c4011a854dc9d2f87801d8227a2652026b18705f35f07fe9903a73986bcdc747"
+        "bytes": 41010,
+        "sha256": "23601dfd00fdcbf5ae8a0e28288b5633588961b7520710c05734b453ce06a5e2"
     },
     "../../../../runtime/droidloom-supervisor/src/main_custody.rs": {
         "bytes": 20772,
         "sha256": "2ac0af6bad591370cb017b6358d8a8618b8a84724d9fbf49512858c5217d97d2"
+    },
+    "../../../../runtime/droidloom-supervisor/src/native_application_ui_browser.rs": {
+        "bytes": 11653,
+        "sha256": "2dde75b3e584a4d6d221f94a9e47deba6ee09e396bf59b6aa3c24aa8ffe0e8fb"
     },
     "../../../../runtime/droidloom-supervisor/src/native_application_ui_common.rs": {
         "bytes": 36806,
         "sha256": "9b98c89487bc1e0b7ccd90c718f79f4c90a0abd8e2be1fed4159f709e9884b77"
     },
     "../../../../runtime/droidloom-supervisor/src/native_application_ui_entry.rs": {
-        "bytes": 44283,
-        "sha256": "643629e96121c25f77d8a55bd72fba2b0a64123fcebb6a1cb6177d7e66876c41"
+        "bytes": 44559,
+        "sha256": "4ab88cda1d635ff7a0cf36d5f1bccaaedae9bbd0c3656e1a3a5977019b2f9ddc"
     },
     "../../../../runtime/droidloom-supervisor/src/native_application_ui_family.rs": {
         "bytes": 32318,
         "sha256": "d88aea249fbd5c2d24ae40117b306a5b43f44caeab1a722a426d5fe8778129db"
     },
     "../../../../runtime/droidloom-supervisor/src/native_application_ui_family_controls.rs": {
-        "bytes": 28420,
-        "sha256": "e665279691b4553cdb5644c6861f0363c2bcdaa57849cf3d93d7e4b09c3ea6f1"
+        "bytes": 31617,
+        "sha256": "67fe2ada9db5d3b1cf0fb0f175d186651aefb1f2759b14db0ee07ed9da2f4e03"
     },
     "../../../../runtime/droidloom-supervisor/src/native_application_ui_gateway.rs": {
         "bytes": 62825,
@@ -1009,9 +1056,21 @@ SOURCE_PINS = {
         "bytes": 45639,
         "sha256": "d5971a00119bb41f1ab7e37cc2d8401676abd1d1035e54f71ccef05a99de78dd"
     },
+    "../../../../runtime/droidloom-supervisor/src/native_browser_reference.png": {
+        "bytes": 647,
+        "sha256": "0827a055c423abfa698dd7e0c5ecca742b831a3c95d01a089a4504886d7dd6b2"
+    },
+    "../../../../runtime/droidloom-supervisor/src/native_browser_reference.rs": {
+        "bytes": 6442,
+        "sha256": "dbbd73893b9fb6ff2c6661323bd9bc5e8832ef27bd65d071506d732bc948f229"
+    },
+    "../../../../runtime/droidloom-supervisor/src/native_contacts_fixture.rs": {
+        "bytes": 4919,
+        "sha256": "e4f6b4aef63f4cbfa47d1472f115b5c2047506c5dbad1d707321a972965c715f"
+    },
     "../../../../runtime/droidloom-supervisor/src/native_family_controls.json": {
-        "bytes": 27589,
-        "sha256": "2375a1a0fe8cc5b3163995f0dbd1cb52e20e476bb3e0b2ed1fd22a9524fc07ad"
+        "bytes": 27857,
+        "sha256": "289e66a65fccd5add35b91c76311db0407d516e435e6176b314270589e5c40a9"
     },
     "../../../../runtime/droidloom-supervisor/src/native_feishu_readonly_contract.rs": {
         "bytes": 6712,
@@ -1070,28 +1129,36 @@ SOURCE_PINS = {
         "sha256": "e15a74145983fcf731786f62b2eeb8d5a7978617bbcfa88007514e8464a2717d"
     },
     "../../../../runtime/droidloom-supervisor/src/physical_qualification_budget.rs": {
-        "bytes": 12456,
-        "sha256": "a2c2d72763c315c14c7d6bce6ab3bf59e954f7efd7959e7d3b91b671fbda7290"
+        "bytes": 15153,
+        "sha256": "23cdfdff7645691548d960d6596cb4400ed1cc5e0b992eea35588b490a78e7b8"
     },
     "../../../../runtime/droidloom-supervisor/src/physical_qualification_channel.rs": {
-        "bytes": 36090,
-        "sha256": "13828e047cff5310d51d783683b97af1341ef113918bce7b6be2453b94bade2a"
+        "bytes": 37638,
+        "sha256": "883013b57a15fb67cae11f84a257595138a883dcfeb26a60fd75d8d5cba826f6"
     },
     "../../../../runtime/droidloom-supervisor/src/physical_qualification_owner.rs": {
         "bytes": 48270,
         "sha256": "ba10079c91a9153a8cd6979e1739904f6cbcc3617ee3e3311cde0e336e0c1dfb"
     },
     "../../../../runtime/droidloom-supervisor/src/physical_qualification_resources.rs": {
-        "bytes": 4833,
-        "sha256": "681e9efaa35259e41e0fc6f656c10847f37540f0fb96456d7f8c83cfac72e3e5"
+        "bytes": 5521,
+        "sha256": "8582a54e5dffca57755b548b5f1813478c130db038480498864c04403576d8aa"
     },
     "../../../../runtime/droidloom-supervisor/src/production_application.rs": {
-        "bytes": 36989,
-        "sha256": "78aa9ab7a213e2a05872731631e29e2486801836b27b865a7f3075690bf763b2"
+        "bytes": 37446,
+        "sha256": "a90df7f3b43b8ab26a06c8276759f5c8c918a602a495d8baf8da245add1fd868"
     },
     "../../../../runtime/droidloom-supervisor/src/production_application_calendar_factory.rs": {
         "bytes": 11468,
         "sha256": "d187ad6359240b5aa226262c11d4bd9edbdb7e87a1f9b6b46b69f8510e774d4b"
+    },
+    "../../../../runtime/droidloom-supervisor/src/production_application_contacts.rs": {
+        "bytes": 29573,
+        "sha256": "347eb30acbe7462bfb721bc8b3fb62140fc1b3d00bc2383b00335e551e18ad34"
+    },
+    "../../../../runtime/droidloom-supervisor/src/production_application_contacts_snapshot.rs": {
+        "bytes": 5825,
+        "sha256": "0f6e36957a3422d362836b639f27aa713d5748c9c841281670f006e3f2e28b4f"
     },
     "../../../../runtime/droidloom-supervisor/src/production_application_factory_query.rs": {
         "bytes": 91312,
@@ -1121,10 +1188,13 @@ SOURCE_PINS = {
         "bytes": 11216,
         "sha256": "9d693a6d074d1bde2711ee24d1b22dc086a32c96d8654e8dda3a601a0e32f2ad"
     },
-    "../../../../runtime/droidloom-supervisor/src/production_early_application.rs": {'bytes': 47023, 'sha256': '7e9ae668086ea48268681903104a8babaae6a68842161951c67895059db508d1'},
+    "../../../../runtime/droidloom-supervisor/src/production_early_application.rs": {
+        "bytes": 47023,
+        "sha256": "7e9ae668086ea48268681903104a8babaae6a68842161951c67895059db508d1"
+    },
     "../../../../runtime/droidloom-supervisor/src/production_early_application_control.rs": {
-        "bytes": 75010,
-        "sha256": "951bf0e1c45b4fde2fd22fc56f1a87768ce4effdecb99517a018ac4872484d55"
+        "bytes": 78746,
+        "sha256": "da0279f01699fa73ba2d8e82cd8ce5c420ee68e1728bd003dd6d8473597b2a99"
     },
     "../../../../runtime/droidloom-supervisor/src/production_early_cgroup.rs": {
         "bytes": 19774,
@@ -1432,7 +1502,7 @@ SOURCE_PINS = {
     },
     "native-apk-source.json": {
         "bytes": 29667,
-        "sha256": "7dcbf494c86a59a37cb76700f1f77d95c914a158df5e0dc3047cc74575ec5f75"
+        "sha256": "746e7203673cc7ed7c3257f9c5b80b91471f1257be040f2d77859cadc98a4e3e"
     },
     "pocket4-linux-board.cil": {
         "bytes": 20390,

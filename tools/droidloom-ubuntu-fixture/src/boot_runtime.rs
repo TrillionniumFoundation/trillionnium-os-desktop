@@ -1000,7 +1000,7 @@ pub fn make_root_image(
     }
     let query_runtime = labels["fixed_query_inputs"]["runtime_manifest_sha256"].as_str();
     if let Some(runtime) = query_runtime {
-        selected.extend(crate::boot_query::guest_paths(runtime)?);
+        selected.extend(crate::boot_query::guest_paths(root, runtime)?);
     }
     let rows = labels["labels"]
         .as_array()

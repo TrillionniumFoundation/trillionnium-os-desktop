@@ -101,13 +101,13 @@ fn sealed_xattrs(role: fixed::FixedQueryInput, raw: &str, label: &[u8]) -> Resul
 }
 
 pub fn verify(root: &Path, work: &Path, disk: &Path, runtime: &str) -> Result<Value> {
-    boot_query::verify_sealed(root, runtime)?;
-    let paths = boot_query::guest_paths(runtime)?;
+    let profile = boot_query::verify_sealed(root, runtime)?;
+    let paths = profile.paths();
     let output = work.join("fixed-query-readback");
     boot_files::private_dir(&output)?;
     let mut rows = Vec::new();
     let mut inodes = BTreeSet::new();
-    for (guest, role) in paths.iter().zip(fixed::INPUTS) {
+    for (guest, role) in paths.iter().zip(profile.roles()) {
         let body = output.join(role.output_name);
         let dumped = boot_files::run_logged(
             &output,
@@ -141,7 +141,7 @@ pub fn verify(root: &Path, work: &Path, disk: &Path, runtime: &str) -> Result<Va
             30,
         )?;
         let stat_text = String::from_utf8(boot_files::read_pin(&stat.log, 65536)?)?;
-        let inode = sealed_stat(role, &stat_text)?;
+        let inode = sealed_stat(*role, &stat_text)?;
         ensure(
             inodes.insert(inode),
             "fixed query roles unexpectedly share an ext4 inode",
@@ -175,16 +175,17 @@ pub fn verify(root: &Path, work: &Path, disk: &Path, runtime: &str) -> Result<Va
             30,
         )?;
         let label_pin = boot_files::pin_file(&label)?;
-        sealed_xattrs(role, &attrs_text, &boot_files::read_pin(&label_pin, 256)?)?;
+        sealed_xattrs(*role, &attrs_text, &boot_files::read_pin(&label_pin, 256)?)?;
         rows.push(json!({"path":guest,"inode":inode,"bytes":actual.bytes,"sha256":actual.sha256,
             "mode":role.installed_mode(),"uid":0,"gid":0,"links":1,
             "label_hex":hex::encode(role.original_label),"extra_xattrs_absent":true,
             "body_readback":dumped,"inode_readback":stat,"xattrs_readback":attrs,"label_readback":labelled}));
     }
     boot_query::verify_sealed(root, runtime)?;
+    profile.revalidate()?;
     Ok(
-        json!({"input_scope":fixed::INPUT_SCOPE,"runtime_manifest_sha256":runtime,
-        "files":rows,"all_four_original_inputs_matched":true,"readonly_ext4_reader":true,
+        json!({"input_scope":profile.input_scope(),"runtime_manifest_sha256":runtime,
+        "files":rows,"all_declared_original_inputs_matched":true,"readonly_ext4_reader":true,
         "query_executions":0,"guest_qualified":false}),
     )
 }
@@ -231,6 +232,49 @@ mod tests {
         ] {
             assert!(
                 sealed_xattrs(role, &format!("{listing}{extra}"), role.original_label).is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn every_v3_role_retains_original_label_sealed_mode_and_single_inode_rules() {
+        for role in fixed::KERNEL_FIRST_INPUTS {
+            let valid = format!(
+                "Inode: 13   Type: regular    Mode:  {:04o}   Flags: 0x80000\nUser: 0 Group: 0 Project: 0 Size: {}\nLinks: 1 Blockcount: 104\n",
+                role.installed_mode(),
+                role.bytes
+            );
+            assert_eq!(
+                sealed_stat(role, &valid).unwrap(),
+                13,
+                "{}",
+                role.output_name
+            );
+            assert!(sealed_stat(role, &valid.replace("Links: 1", "Links: 2")).is_err());
+            assert!(sealed_stat(role, &valid.replace("Group: 0", "Group: 2000")).is_err());
+            assert!(
+                sealed_stat(
+                    role,
+                    &valid.replace(
+                        &format!("Mode:  {:04o}", role.installed_mode()),
+                        "Mode:  4755"
+                    )
+                )
+                .is_err()
+            );
+            let attrs = format!(
+                "Extended attributes:\n security.selinux ({}) = original\n",
+                role.original_label.len()
+            );
+            assert!(sealed_xattrs(role, &attrs, role.original_label).is_ok());
+            assert!(sealed_xattrs(role, &attrs, b"u:object_r:var_lib_t:s0\0").is_err());
+            assert!(
+                sealed_xattrs(
+                    role,
+                    &(attrs + " security.capability (20) = unauthorized\n"),
+                    role.original_label
+                )
+                .is_err()
             );
         }
     }

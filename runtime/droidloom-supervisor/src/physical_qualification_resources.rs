@@ -12,7 +12,7 @@ pub const SOURCE_CHAIN_DESCRIPTORS: usize = 6; // fixed four ancestors + / + fil
 // One held successor exists only between the real CURRENT rename and the
 // source-lock adoption. The caller drops that proof before retaining Publication.
 pub const SOURCE_CAS_SUCCESSOR_DESCRIPTORS: usize = 1;
-pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 2_912 + 558 + 432;
+pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 2_912 + 558 + 432 + 1_554 + 2_050 + 558;
 // Reviewed maximal family case: four UI journal roots (5 each), four
 // engine PIDFDs, two permission journal roots (5 each), twelve permission/
 // AppOps/account PIDFDs, one 26-FD resource fence, two exit observations,
@@ -27,9 +27,24 @@ pub const FAMILY_JOURNAL_DESCRIPTORS: usize = 32_800 + 30_288 + 2_912 + 558 + 43
 // live owners. The finite 192 bound leaves 27 descriptors above reviewed 165.
 pub const MAX_BUSINESS_SCOPED_CAPTURES: usize = 40;
 pub const NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS: usize = 1;
-pub const REVIEWED_FAMILY_AUX_DESCRIPTORS: usize =
-    4 * 5 + 4 + 2 * 5 + 2 * 6 + 26 + 2 + 4 * 2 + MAX_BUSINESS_SCOPED_CAPTURES * 2 + 1 + 1
-        + NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS;
+pub const REVIEWED_FAMILY_AUX_DESCRIPTORS: usize = 4 * 5
+    + 4
+    + 2 * 5
+    + 2 * 6
+    + 26
+    + 2
+    + 4 * 2
+    + MAX_BUSINESS_SCOPED_CAPTURES * 2
+    + 1
+    + 1
+    + NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS;
+// Dialer retains five UI histories, three permission intervals, nine business
+// images, three fresh Main/PM owners and four CP2 snapshot peer PIDFDs. Its
+// temporary Contacts baseline has ten metadata FDs (proc/process/pidfd/userns,
+// root/data/four leaves) and eight fixed /usr/bin program-chain FDs. Count it
+// here even though it is dropped before the returned fixture is retained.
+pub const DIALER_AUX_DESCRIPTORS: usize =
+    5 * 5 + 5 + 3 * 5 + 3 * 6 + 26 + 2 + 4 * 2 + 9 * 2 + 1 + 1 + 1 + 3 + 4 + 18;
 pub const CASE_AUX_DESCRIPTORS: usize = 192;
 // One source witness/parent/Boot, control peer, channel, published material
 // documents, plan root, and fixed inherited standard descriptors.
@@ -65,12 +80,14 @@ mod tests {
     #[test]
     fn whole_suite_bound_includes_native_pidfds_and_minimal_power_of_two_limit() {
         let peak = retained_and_transient_bound(14, 49);
-        assert_eq!(peak, 163_890);
+        assert_eq!(peak, 168_052);
         assert_eq!(SOURCE_CHAIN_DESCRIPTORS, 6);
         assert_eq!(SOURCE_CAS_SUCCESSOR_DESCRIPTORS, 1);
-        assert_eq!(FAMILY_JOURNAL_DESCRIPTORS, 66_990);
+        assert_eq!(FAMILY_JOURNAL_DESCRIPTORS, 71_152);
         assert_eq!(NATIVE_FIXTURE_HELPER_PM_DESCRIPTORS, 1);
         assert_eq!(REVIEWED_FAMILY_AUX_DESCRIPTORS, 165);
+        assert_eq!(DIALER_AUX_DESCRIPTORS, 145);
+        assert!(DIALER_AUX_DESCRIPTORS <= REVIEWED_FAMILY_AUX_DESCRIPTORS);
         assert_eq!(CASE_AUX_DESCRIPTORS - REVIEWED_FAMILY_AUX_DESCRIPTORS, 27);
         assert_eq!(LEAF_METADATA_ROUND_TRANSIENT_DESCRIPTORS, 8);
         assert!(LEAF_METADATA_ROUND_TRANSIENT_DESCRIPTORS <= TRANSIENT_DESCRIPTORS);

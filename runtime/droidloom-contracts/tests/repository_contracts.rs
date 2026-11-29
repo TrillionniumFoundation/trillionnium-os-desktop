@@ -217,30 +217,223 @@ fn shared_kernel_vintf_reports_the_real_kernel_policy_version() {
     }));
 }
 
+// Blueprint modules in this file end at an unindented closing brace. Restrict
+// checks to one named module so a property on another module cannot satisfy it.
+fn android_build_module<'a>(source: &'a str, kind: &str, name: &str) -> Result<&'a str, String> {
+    let name_field = format!("name: \"{name}\",");
+    let modules: Vec<_> = source
+        .split("\n}\n")
+        .filter(|module| module.lines().any(|line| line.trim() == name_field))
+        .collect();
+    match modules.as_slice() {
+        [module] if module.lines().any(|line| line == format!("{kind} {{")) => Ok(*module),
+        _ => Err(format!("expected one {kind} module named {name}")),
+    }
+}
+
+fn android_partition_contract(source: &str) -> Result<(), String> {
+    // HALs stay vendor-only. Protocol libraries shared with framework clients
+    // need both core and vendor variants; framework clients belong to system_ext.
+    let groups: [(&str, &[&str], &str); 8] = [
+        (
+            "rust_library",
+            &[
+                "libdroidloom_input_protocol",
+                "libdroidloom_syncobj",
+                "libdroidloom_surface_bridge",
+                "libdroidloom_composer",
+                "libdroidloom_minigbm",
+                "libdroidloom_composer_aidl",
+            ],
+            "vendor",
+        ),
+        (
+            "rust_binary",
+            &[
+                "android.hardware.graphics.composer3-service.droidloom",
+                "droidloom-lmkd-compat",
+                "droidloom-classpath-wrapper",
+            ],
+            "vendor",
+        ),
+        ("rust_test", &["droidloom-composer-aidl-tests"], "vendor"),
+        (
+            "rust_library",
+            &[
+                "libdroidloom_transport",
+                "libdroidloom_denial_protocol",
+                "libdroidloom_denial_ipc",
+                "libdroidloom_task_control",
+                "libdroidloom_cpu_placement",
+            ],
+            "vendor_available",
+        ),
+        (
+            "rust_library",
+            &["libdroidloom_task_launcher"],
+            "system_ext_specific",
+        ),
+        (
+            "rust_binary",
+            &["droidloom-task-launcher"],
+            "system_ext_specific",
+        ),
+        (
+            "java_binary",
+            &["droidloom-input-bridge"],
+            "system_ext_specific",
+        ),
+        ("android_app", &["DroidloomSystemUI"], "system_ext_specific"),
+    ];
+    for (kind, names, partition) in groups {
+        for name in names {
+            let module = android_build_module(source, kind, name)?;
+            for field in [
+                "vendor",
+                "vendor_available",
+                "system_ext_specific",
+                "product_specific",
+                "device_specific",
+                "soc_specific",
+            ] {
+                let prefix = format!("    {field}:");
+                let values: Vec<_> = module
+                    .lines()
+                    .filter_map(|line| line.strip_prefix(&prefix))
+                    .map(|value| {
+                        value
+                            .split("//")
+                            .next()
+                            .unwrap()
+                            .trim()
+                            .trim_end_matches(',')
+                            .trim()
+                    })
+                    .collect();
+                if values.len() > 1
+                    || values
+                        .iter()
+                        .any(|value| !["true", "false"].contains(value))
+                    || (values.first() == Some(&"true")) != (field == partition)
+                {
+                    return Err(format!("{name} must use {partition}; invalid {field}"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn android_vendor_build_uses_the_safe_rust_composer_core() {
     let android_bp =
         fs::read_to_string(repository_root().join("Android.bp")).expect("read Android.bp");
-    assert!(android_bp.contains("name: \"libdroidloom_transport\""));
-    assert!(android_bp.contains("name: \"libdroidloom_denial_protocol\""));
-    assert!(android_bp.contains("name: \"libdroidloom_denial_ipc\""));
-    assert!(android_bp.contains("name: \"libdroidloom_syncobj\""));
-    assert!(android_bp.contains("name: \"libdroidloom_composer\""));
-    assert!(android_bp.contains("name: \"libdroidloom_minigbm\""));
-    assert!(android_bp.contains("name: \"libdroidloom_composer_aidl\""));
-    assert!(android_bp.contains("name: \"libdroidloom_task_control\""));
-    assert!(android_bp.contains("name: \"libdroidloom_task_launcher\""));
-    assert!(android_bp.contains("name: \"droidloom-task-launcher\""));
-    assert!(android_bp.contains("name: \"droidloom-classpath-wrapper\""));
-    assert!(android_bp.contains("name: \"droidloom-input-bridge\""));
-    assert!(android_bp.contains("name: \"android.hardware.graphics.composer3-service.droidloom\""));
-    assert!(android_bp.contains("crate_root: \"graphics/droidloom-composer/src/lib.rs\""));
-    assert!(android_bp.contains("crate_root: \"graphics/droidloom-minigbm/src/lib.rs\""));
-    assert!(android_bp.contains("crate_root: \"graphics/droidloom-composer-aidl/src/lib.rs\""));
-    assert!(android_bp.contains("\"android.hardware.graphics.composer3-V5-rust\""));
-    assert!(android_bp.contains("crate_root: \"graphics/droidloom-denial-protocol/src/lib.rs\""));
-    assert!(android_bp.contains("crate_root: \"graphics/droidloom-denial-ipc/src/lib.rs\""));
-    assert_eq!(android_bp.matches("vendor: true").count(), 17);
+    android_partition_contract(&android_bp).expect("Android module partition contract");
+    for (name, path) in [
+        (
+            "libdroidloom_composer",
+            "graphics/droidloom-composer/src/lib.rs",
+        ),
+        (
+            "libdroidloom_minigbm",
+            "graphics/droidloom-minigbm/src/lib.rs",
+        ),
+        (
+            "libdroidloom_composer_aidl",
+            "graphics/droidloom-composer-aidl/src/lib.rs",
+        ),
+        (
+            "libdroidloom_denial_protocol",
+            "graphics/droidloom-denial-protocol/src/lib.rs",
+        ),
+        (
+            "libdroidloom_denial_ipc",
+            "graphics/droidloom-denial-ipc/src/lib.rs",
+        ),
+    ] {
+        let module = android_build_module(&android_bp, "rust_library", name).unwrap();
+        assert!(
+            module
+                .lines()
+                .any(|line| line.trim() == format!("crate_root: \"{path}\",")),
+            "{name} lost its safe core or audited adapter"
+        );
+    }
+    for (kind, name) in [
+        (
+            "rust_binary",
+            "android.hardware.graphics.composer3-service.droidloom",
+        ),
+        ("rust_library", "libdroidloom_composer_aidl"),
+    ] {
+        let module = android_build_module(&android_bp, kind, name).unwrap();
+        let libraries = module
+            .split_once("    rustlibs: [")
+            .expect("Rust dependencies")
+            .1
+            .split_once(']')
+            .expect("complete Rust dependencies")
+            .0
+            .lines()
+            .map(|line| line.split("//").next().unwrap())
+            .collect::<String>();
+        for required in [
+            "android.hardware.graphics.composer3-V5-rust",
+            "libbinder_rs",
+            "libdroidloom_composer",
+            "libdroidloom_denial_protocol",
+            "libdroidloom_denial_ipc",
+            "libdroidloom_minigbm",
+            "libdroidloom_syncobj",
+            "libdroidloom_transport",
+        ] {
+            assert!(
+                libraries.contains(&format!("\"{required}\"")),
+                "{name} must consume {required} in its own vendor variant"
+            );
+        }
+    }
+
+    // Swapping the HAL and framework launcher partitions preserves the global
+    // vendor count, but must still fail the module-specific contract.
+    let composer = android_build_module(
+        &android_bp,
+        "rust_binary",
+        "android.hardware.graphics.composer3-service.droidloom",
+    )
+    .unwrap();
+    let launcher =
+        android_build_module(&android_bp, "rust_binary", "droidloom-task-launcher").unwrap();
+    let swapped = android_bp
+        .replacen(
+            composer,
+            &composer.replace("    vendor: true,", "    system_ext_specific: true,"),
+            1,
+        )
+        .replacen(
+            launcher,
+            &launcher.replace("    system_ext_specific: true,", "    vendor: true,"),
+            1,
+        );
+    assert_eq!(
+        swapped.matches("vendor: true").count(),
+        android_bp.matches("vendor: true").count()
+    );
+    assert!(android_partition_contract(&swapped).is_err());
+    let transport =
+        android_build_module(&android_bp, "rust_library", "libdroidloom_transport").unwrap();
+    let unavailable = android_bp.replacen(
+        transport,
+        &transport.replace(
+            "    vendor_available: true,",
+            "    // vendor_available: true,",
+        ),
+        1,
+    );
+    assert!(android_partition_contract(&unavailable).is_err());
+    assert!(android_partition_contract(&format!("{android_bp}{transport}\n}}\n")).is_err());
+    // An unrelated module may change the total without moving any required one.
+    android_partition_contract(&format!("{android_bp}\nrust_library {{\n    name: \"unrelated_vendor_module\",\n    vendor: true,\n}}\n")).unwrap();
 
     let product = fs::read_to_string(
         repository_root().join("android/device/droidloom_arm64/droidloom_arm64.mk"),

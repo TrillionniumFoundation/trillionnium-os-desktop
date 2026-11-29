@@ -53,18 +53,22 @@ mod progress;
 #[path = "control_identity.rs"]
 mod identity;
 pub use crate::native_leaf_baseline::NativeLeafApkHistory;
-pub use crate::production_application::apk_scope::{NativeLeafApkRoute, NativeLeafPreparationCase,
-    NativeLeafPreparationMember, NativeLeafPreparationRole};
-pub(crate) use identity::{NativeLeafPackageReadKind, NativeLeafPackageReadObservation,
-    FinishedNativeLeafApkCustody,NativeLeafApkCopy,NativeLeafApkCustody};
+pub use crate::production_application::apk_scope::{
+    NativeLeafApkRoute, NativeLeafPreparationCase, NativeLeafPreparationMember,
+    NativeLeafPreparationRole,
+};
 pub(crate) use identity::NativeLeafCalendarCountsObservation;
 pub use identity::{
     ActualApplicationAccountObservation, ActualApplicationAppOpsObservation,
     ActualApplicationExitObservation, ActualApplicationObservation,
-    ActualImageApplicationObservation,
-    ActualApplicationPermissionObservation, ActualUserZeroPackageInventoryObservation,
+    ActualApplicationPermissionObservation, ActualContactsFixtureObservation,
+    ActualImageApplicationObservation, ActualUserZeroPackageInventoryObservation,
     EngineMappingObservation, MainCustodyObservation, NativeApplicationInspector,
     NativeInspectionPeer, PackageHelpObservation,
+};
+pub(crate) use identity::{
+    FinishedNativeLeafApkCustody, NativeLeafApkCopy, NativeLeafApkCustody,
+    NativeLeafPackageReadKind, NativeLeafPackageReadObservation,
 };
 
 #[cfg(target_os = "linux")]
@@ -103,20 +107,21 @@ pub use crate::native_leaf_engine::{NativeLeafEngineEvidence, NativeLeafExecutio
 pub use application_command::physical_qualification_channel;
 pub use application_command::working_qualification;
 pub use application_command::{
-    NativeGmsIdentityEvidence, observe_native_gms_identity,
     CameraPhotoCaseObservation, CameraPhotoObservation, CameraPhotoSceneObservation,
-    NativeFamilyUiEvidence, NativeOwnedLeafUnit, NativeUiPermissionPreservation,
-    NativeUiPermissionWindow, NativeUiSession, NativeUiStabilityEvidence, NativeUiStabilitySummary,
-    NativeUiStabilityWindow, NativeUiTranscript, OwnedLeafProfile, RetainedNativeUiTranscript,
-    RetainedScopedWindowPixels, ScopedWindowPixels, SettingsPermissionCaseObservation,
-    camera_photo_case_window_seconds, family_ui_retained_members_bound, family_ui_window_seconds,
-    observe_native_family_ui, permission_preservation_additional_window_seconds,
-    run_camera_photo_case, run_settings_permission_case, settings_permission_case_window_seconds,
+    NativeBrowserFixture, NativeBrowserOpen, NativeFamilyUiEvidence, NativeGmsIdentityEvidence,
+    NativeOwnedLeafUnit, NativeUiPermissionPreservation, NativeUiPermissionWindow, NativeUiSession,
+    NativeUiStabilityEvidence, NativeUiStabilitySummary, NativeUiStabilityWindow,
+    NativeUiTranscript, OwnedLeafProfile, RetainedNativeUiTranscript, RetainedScopedWindowPixels,
+    ScopedWindowPixels, SettingsPermissionCaseObservation, camera_photo_case_window_seconds,
+    family_ui_retained_members_bound, family_ui_window_seconds, native_browser_open_window_seconds,
+    native_browser_reference_rgba, observe_native_family_ui, observe_native_gms_identity,
+    permission_preservation_additional_window_seconds, run_camera_photo_case,
+    run_settings_permission_case, settings_permission_case_window_seconds,
     stability_additional_window_seconds,
 };
 pub use application_leaf_locks::NativeApplicationSourceLocks;
 pub use identity::WorkingOriginalInstallObservation;
-pub use identity::{run_empty_meituan_diagnostic,run_empty_meituan_payload_birth_worker};
+pub use identity::{run_empty_meituan_diagnostic, run_empty_meituan_payload_birth_worker};
 
 /// Run a finite prepared application leaf from the native applications CLI.
 /// The caller validates the frozen route, source and request. This is not a
@@ -159,14 +164,16 @@ pub fn run_prepared_settings_pages_leaf(
 
 #[path = "native_case_preparation.rs"]
 mod native_case_preparation;
-pub use native_case_preparation::{NativeCasePreparationStep, ClockPreparationKind};
+pub use native_case_preparation::{ClockPreparationKind, NativeCasePreparationStep};
 
 /// Existing source-owned leaf profiles; no serialized command authority.
 pub enum NativeLeafCommandKind {
     /// The fixed normal read-only baseline collector, never an arbitrary leaf.
     BaselineCapture,
     /// The fixed normal per-role identity or source-plan producer; no E checkpoint.
-    CasePreparation { step: NativeCasePreparationStep },
+    CasePreparation {
+        step: NativeCasePreparationStep,
+    },
     /// Fixed preparation is distinct from business execution and carries no Engine checkpoint.
     IhgPreparation {
         mode: crate::native_ihg_preparation::IhgPreparationMode,
@@ -262,8 +269,12 @@ pub enum ControlRequest {
         lengths: Vec<u64>,
     },
     /// Fixed complete publisher-signed original set on the actual working Main.
-    InstallWorkingOriginals { request: crate::native_working_install::WorkingInstallRequest },
-    InstallEmptyMeituan { request: crate::native_empty_meituan_install::Request },
+    InstallWorkingOriginals {
+        request: crate::native_working_install::WorkingInstallRequest,
+    },
+    InstallEmptyMeituan {
+        request: crate::native_empty_meituan_install::Request,
+    },
     /// Start the cell if it is not already running.
     Start {
         /// Cell specification to validate and activate.
@@ -346,12 +357,18 @@ pub enum ControlRequest {
         request: crate::native_package_help::PackageHelpRequest,
     },
     /// One source-fixed IHG helper payload, admitted only from actual preparation.
-    InstallIhgHelper { request: crate::native_ihg_helper::IhgInstallRequest },
+    InstallIhgHelper {
+        request: crate::native_ihg_helper::IhgInstallRequest,
+    },
     /// State-only instrumentation of that same actual helper and original Main.
-    ObserveIhgHelperState { request: crate::native_ihg_helper::IhgStateRequest },
+    ObserveIhgHelperState {
+        request: crate::native_ihg_helper::IhgStateRequest,
+    },
     /// Fixed late-born fixture transaction from the actual physical peer.
     #[cfg(target_os = "linux")]
-    NativeFixture { request: crate::native_leaf_fixture::NativeFixtureRequest },
+    NativeFixture {
+        request: crate::native_leaf_fixture::NativeFixtureRequest,
+    },
     /// Closed UI operation for the actual normal physical-executor peer.
     /// The request contains comparison facts and its original absolute end.
     #[cfg(target_os = "linux")]
@@ -401,6 +418,12 @@ pub enum ControlRequest {
         expected: application_probe::ApplicationInspection,
         /// Reviewed public HTTPS fixture URL.
         url: String,
+    },
+    /// Read the fixed Dialer fixture and metadata-only CP2 preimage twice.
+    /// URI, projection, query string, phone and target user are source constants.
+    ObserveDialerContactsFixture {
+        contacts: application_probe::ApplicationInspection,
+        provider: application_probe::ApplicationInspection,
     },
     /// Read the original Contacts fixture's empty provider baseline only.
     /// This cannot issue ContactsSearch acceptance or a mutation permit.
@@ -661,7 +684,8 @@ impl Daemon {
             ControlRequest::ObserveApplicationTasks { .. } => Err(ControlError::Invalid(
                 "fixed task observation requires the production Ready owner".into(),
             )),
-            ControlRequest::InspectContactsFixture { .. } => Err(ControlError::Invalid(
+            ControlRequest::ObserveDialerContactsFixture { .. }
+            | ControlRequest::InspectContactsFixture { .. } => Err(ControlError::Invalid(
                 "fixed Contacts provider reads require the production Ready owner".into(),
             )),
             ControlRequest::ListApplications { user } => self.list_applications(peer_uid, user),
@@ -1416,7 +1440,8 @@ fn receive_request(
     if file.is_some()
         && !matches!(
             request,
-            ControlRequest::Install { .. } | ControlRequest::InstallMultiple { .. }
+            ControlRequest::Install { .. }
+                | ControlRequest::InstallMultiple { .. }
                 | ControlRequest::InstallWorkingOriginals { .. }
                 | ControlRequest::InstallEmptyMeituan { .. }
                 | ControlRequest::InstallIhgHelper { .. }
@@ -2558,6 +2583,6 @@ mod tests {
 #[path = "control_status_tests.rs"]
 mod status_lifecycle_tests;
 
+pub(crate) use identity::NativeFixtureObservation;
 pub(crate) use identity::PreparationReadObservation;
 pub(crate) use identity::{IhgInstallObservation, IhgStateObservation};
-pub(crate) use identity::NativeFixtureObservation;

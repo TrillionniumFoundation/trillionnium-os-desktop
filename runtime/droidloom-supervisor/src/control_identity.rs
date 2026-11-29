@@ -1991,3 +1991,7 @@ pub(crate) use native_fixture::NativeFixtureObservation;
 mod working_install;
 pub(crate) use ihg_helper::{IhgInstallObservation, IhgStateObservation};
 pub use working_install::WorkingOriginalInstallObservation;
+
+#[path = "native_contacts_fixture.rs"]
+mod contacts_fixture;
+pub use contacts_fixture::ActualContactsFixtureObservation;

@@ -42,7 +42,8 @@ struct Inputs {
     native_reference: FilePin,
     boot_reference: FilePin,
     collect_reference: FilePin,
-    android_reopened: FilePin,
+    #[serde(default, deserialize_with = "present_reopened")]
+    android_reopened: Option<FilePin>,
     normal_producer: FilePin,
     // Native planning can precede the real build. All later phases require
     // these actual files; no placeholder digest or old MAC is synthesized.
@@ -55,6 +56,37 @@ struct Release {
     host_archive: FilePin,
     mac_release: BTreeMap<String, FilePin>,
     official_apk: FilePin,
+}
+
+fn present_reopened<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<FilePin>, D::Error> {
+    // Legacy relocation requires a real pin; explicit null must never erase it.
+    FilePin::deserialize(deserializer).map(Some)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AndroidSource {
+    LegacyReopened,
+    CalibrationReference,
+}
+
+fn android_source(input: &Inputs) -> Result<AndroidSource> {
+    match (input.schema.as_str(), input.android_reopened.is_some()) {
+        ("droidloom.empty-meituan-input-plan.v1", true) => Ok(AndroidSource::LegacyReopened),
+        ("droidloom.empty-meituan-input-plan.v2", false) => Ok(AndroidSource::CalibrationReference),
+        _ => Err("EMPTY input schema and Android source route disagree".into()),
+    }
+}
+
+fn same_normal_host(manifest: &FilePin, archive: &FilePin, release: &Release) -> Result<()> {
+    ensure(
+        manifest.bytes == release.host_manifest.bytes
+            && manifest.sha256 == release.host_manifest.sha256
+            && archive.bytes == release.host_archive.bytes
+            && archive.sha256 == release.host_archive.sha256,
+        "EMPTY v2 must retain the complete host release of its calibration reference",
+    )
 }
 
 #[derive(Serialize)]
@@ -113,7 +145,7 @@ impl Sources {
             .insert(pin.path.clone(), (pin.clone(), identity, file));
         Ok(())
     }
-    fn json(&mut self, pin: &FilePin, limit: u64) -> Result<Value> {
+    fn bytes(&mut self, pin: &FilePin, limit: u64) -> Result<Vec<u8>> {
         ensure(
             pin.bytes > 0 && pin.bytes <= limit,
             "input JSON exceeds its fixed bound",
@@ -132,7 +164,10 @@ impl Sources {
                 && fs::stat(file)? == *before,
             "held JSON source changed during derivation",
         )?;
-        Ok(serde_json::from_slice(&bytes)?)
+        Ok(bytes)
+    }
+    fn json(&mut self, pin: &FilePin, limit: u64) -> Result<Value> {
+        Ok(serde_json::from_slice(&self.bytes(pin, limit)?)?)
     }
     fn tree(&mut self, value: &Value) -> Result<()> {
         match value {
@@ -316,14 +351,64 @@ fn derive_boot(input: &Inputs, sources: &mut Sources) -> Result<Value> {
             && boot.public_apks.is_none(),
         "reference is not the original public calibration material",
     )?;
-    let reopened = sources.json(&input.android_reopened, 1024 * 1024)?;
-    ensure(
-        reopened["schema"] == "pocket4.normal-android-input-reopen.v1"
-            && reopened["original_boot_plan"] == serde_json::to_value(&input.boot_reference)?
-            && relocated(&reference["android"], &reopened["android"])? == 13,
-        "reopened normal Android must retain the exact selected thirteen members",
-    )?;
-    boot.android = serde_json::from_value(reopened["android"].clone())?;
+    match android_source(input)? {
+        AndroidSource::LegacyReopened => {
+            let source = input
+                .android_reopened
+                .as_ref()
+                .ok_or("legacy EMPTY planning requires its original reopen receipt")?;
+            let reopened = sources.json(source, 1024 * 1024)?;
+            ensure(
+                reopened["schema"] == "pocket4.normal-android-input-reopen.v1"
+                    && reopened["original_boot_plan"]
+                        == serde_json::to_value(&input.boot_reference)?
+                    && relocated(&reference["android"], &reopened["android"])? == 13,
+                "reopened normal Android must retain the exact selected thirteen members",
+            )?;
+            boot.android = serde_json::from_value(reopened["android"].clone())?;
+        }
+        AndroidSource::CalibrationReference => {
+            // The final calibration reference already names independent protected
+            // imports. Do not create a fictional legacy relocation receipt or
+            // replace the new cohort with a prior five-query image set.
+            same_normal_host(&boot.host_manifest, &boot.host_archive, release)?;
+            sources.admit(&boot.host_manifest)?;
+            sources.admit(&boot.host_archive)?;
+            let queries = boot
+                .android
+                .query_inputs
+                .as_ref()
+                .ok_or("EMPTY v2 requires the calibration's complete native UI query inputs")?;
+            ensure(
+                queries.keys().map(String::as_str).collect::<BTreeSet<_>>()
+                    == crate::boot_query::fixed::KERNEL_FIRST_INPUTS
+                        .iter()
+                        .map(|role| role.output_name)
+                        .collect(),
+                "EMPTY v2 requires exactly the eight original kernel-first query roles",
+            )?;
+            let system = boot
+                .android
+                .images
+                .get("system")
+                .ok_or("calibration reference omitted its complete original system")?;
+            // Preserve the raw document here: a Value round trip must not erase
+            // duplicate authority-bearing fields before the typed normal parser.
+            let runtime = sources.bytes(&boot.android.runtime, 256 * 1024)?;
+            ensure(
+                crate::boot_query::admit(
+                    &runtime,
+                    &boot.android.cohort.sha256,
+                    &boot.android.runtime.sha256,
+                    system,
+                    Some(queries),
+                )?
+                .is_some(),
+                "EMPTY v2 calibration lacks the admitted original native UI query declaration",
+            )?;
+            sources.tree(&serde_json::to_value(&boot.android)?)?;
+        }
+    }
     boot.native_receipt = native;
     boot.host_manifest = release.host_manifest.clone();
     boot.host_archive = release.host_archive.clone();
@@ -347,10 +432,7 @@ pub fn run(path: &Path, expected: &str, phase: Phase) -> Result<()> {
         "normal EMPTY planner writes only root-private configurations",
     )?;
     let input: Inputs = fs::read_json(&fs::absolute_string(path)?, expected)?;
-    ensure(
-        input.schema == "droidloom.empty-meituan-input-plan.v1",
-        "unsupported independent EMPTY planning schema",
-    )?;
+    android_source(&input)?;
     workspace(&input.output_directory)?;
     workspace(&input.native_work_directory)?;
     ensure(
@@ -506,6 +588,96 @@ pub fn run(path: &Path, expected: &str, phase: Phase) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn planning_input(schema: &str, reopened: bool) -> Value {
+        let pin = json!({"path":"/intentionally-absent/source","bytes":17,"sha256":"a".repeat(64)});
+        let mut value = json!({
+            "schema":schema,
+            "output_directory":"/var/lib/droidloom-qualification/test-empty-plan",
+            "native_work_directory":"/var/lib/droidloom-qualification/test-empty-native",
+            "native_reference":pin,"boot_reference":pin,"collect_reference":pin,
+            "normal_producer":pin,"release":null
+        });
+        if reopened {
+            value["android_reopened"] = pin;
+        }
+        value
+    }
+
+    #[test]
+    fn empty_schema_routes_preserve_legacy_relocation_and_require_explicit_new_reference() {
+        for (schema, reopened, expected) in [
+            (
+                "droidloom.empty-meituan-input-plan.v1",
+                true,
+                Some(AndroidSource::LegacyReopened),
+            ),
+            ("droidloom.empty-meituan-input-plan.v1", false, None),
+            (
+                "droidloom.empty-meituan-input-plan.v2",
+                false,
+                Some(AndroidSource::CalibrationReference),
+            ),
+            ("droidloom.empty-meituan-input-plan.v2", true, None),
+            ("droidloom.empty-meituan-input-plan.v3", false, None),
+        ] {
+            let input: Inputs = serde_json::from_value(planning_input(schema, reopened)).unwrap();
+            assert_eq!(android_source(&input).ok(), expected, "{schema} {reopened}");
+        }
+    }
+
+    #[test]
+    fn empty_input_null_unknown_and_duplicate_fields_cannot_erase_source_route() {
+        let original = planning_input("droidloom.empty-meituan-input-plan.v2", false);
+        let mut changed = original.clone();
+        changed["android_reopened"] = Value::Null;
+        assert!(serde_json::from_value::<Inputs>(changed).is_err());
+        changed = original.clone();
+        changed["replacement_android"] = json!({});
+        assert!(serde_json::from_value::<Inputs>(changed).is_err());
+        let raw = serde_json::to_string(&original).unwrap();
+        let changed = raw.replace(
+            "\"schema\":",
+            "\"schema\":\"droidloom.empty-meituan-input-plan.v1\",\"schema\":",
+        );
+        assert_ne!(raw, changed);
+        assert!(serde_json::from_str::<Inputs>(&changed).is_err());
+    }
+
+    #[test]
+    fn empty_v2_host_comparison_requires_whole_manifest_and_archive() {
+        let manifest = FilePin {
+            path: "/intentionally-absent/calibration/HOST-STAGE.json".into(),
+            bytes: 17,
+            sha256: "a".repeat(64),
+        };
+        let archive = FilePin {
+            path: "/intentionally-absent/calibration/HOST-STAGE.tar.xz".into(),
+            bytes: 31,
+            sha256: "b".repeat(64),
+        };
+        let mut release = Release {
+            host_manifest: manifest.clone(),
+            host_archive: archive.clone(),
+            mac_release: BTreeMap::new(),
+            official_apk: manifest.clone(),
+        };
+        release.host_manifest.path = "/intentionally-absent/relocated/HOST-STAGE.json".into();
+        release.host_archive.path = "/intentionally-absent/relocated/HOST-STAGE.tar.xz".into();
+        same_normal_host(&manifest, &archive, &release).unwrap();
+        release.host_manifest.bytes += 1;
+        assert!(same_normal_host(&manifest, &archive, &release).is_err());
+        release.host_manifest.bytes = manifest.bytes;
+        release.host_archive.sha256 = "c".repeat(64);
+        assert!(same_normal_host(&manifest, &archive, &release).is_err());
+        release.host_archive.sha256 = archive.sha256.clone();
+        release.host_manifest.sha256 = "d".repeat(64);
+        assert!(same_normal_host(&manifest, &archive, &release).is_err());
+        release.host_manifest.sha256 = manifest.sha256.clone();
+        release.host_archive.bytes += 1;
+        assert!(same_normal_host(&manifest, &archive, &release).is_err());
+    }
+
     #[test]
     fn empty_meituan_plan_relocation_cannot_replace_bytes_or_introduce_userdata() {
         let old = json!({"images":{"system":{"path":"/old/system","bytes":10,"sha256":"a".repeat(64)}},"persistent_data":null,"calibrate":true});

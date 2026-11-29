@@ -55,12 +55,14 @@ impl EarlyApplicationControl {
     ) -> Result<Option<crate::control::package::ServerTransaction<'_>>, ControlError> {
         // An actual Main bookend can invoke the ordinary progress callback.
         // Keep this one five-second metadata round on its same accepted peer.
-        if self.metadata_active.get() { return Ok(None); }
+        if self.metadata_active.get() {
+            return Ok(None);
+        }
         let apk_progress = {
-            let mut slot=self.apk.borrow_mut();
+            let mut slot = self.apk.borrow_mut();
             match slot.as_mut() {
-                Some(slot)=>Some(slot.poll()),
-                None=>None,
+                Some(slot) => Some(slot.poll()),
+                None => None,
             }
         };
         match apk_progress {
@@ -68,27 +70,34 @@ impl EarlyApplicationControl {
                 // Do not retain a RefCell borrow across a normal query's
                 // progress callback. The real accepted stream still fences a
                 // second APK session while this source-owned slot is local.
-                let mut slot=self.apk.borrow_mut().take().expect("original APK slot");
-                let result=(|| {
-                    let authority=acquire(Some(end)).map_err(|e|ControlError::Invalid(e.to_string()))?;
-                    slot.with_owner(&authority,end)
+                let mut slot = self.apk.borrow_mut().take().expect("original APK slot");
+                let result = (|| {
+                    let authority =
+                        acquire(Some(end)).map_err(|e| ControlError::Invalid(e.to_string()))?;
+                    slot.with_owner(&authority, end)
                 })();
-                if let Err(error)=result {
+                if let Err(error) = result {
                     slot.retire()?;
                     return Err(error);
                 }
                 if self.apk.borrow().is_some() {
                     slot.retire()?;
-                    return Err(ControlError::Invalid("APK slot was replaced during its owner callback".into()));
+                    return Err(ControlError::Invalid(
+                        "APK slot was replaced during its owner callback".into(),
+                    ));
                 }
-                *self.apk.borrow_mut()=Some(slot);
+                *self.apk.borrow_mut() = Some(slot);
                 return Ok(None);
             }
             Some(Ok(apk_session::Progress::Done)) => {
-                if let Some(mut slot)=self.apk.borrow_mut().take(){slot.retire()?;}
+                if let Some(mut slot) = self.apk.borrow_mut().take() {
+                    slot.retire()?;
+                }
             }
             Some(Err(error)) => {
-                if let Some(mut slot)=self.apk.borrow_mut().take(){slot.retire()?;}
+                if let Some(mut slot) = self.apk.borrow_mut().take() {
+                    slot.retire()?;
+                }
                 return Err(error);
             }
             Some(Ok(apk_session::Progress::Idle)) | None => {}
@@ -127,37 +136,74 @@ impl EarlyApplicationControl {
                 return Ok(None);
             }
         }
-        let metadata=crate::native_leaf_directory_metadata_transport::is_request(
-            accepted.stream().map_err(|e|io_error("classify fixed directory metadata stream",e))?.as_raw_fd())
-            .map_err(|e|io_error("classify fixed directory metadata magic",e))?;
+        let metadata = crate::native_leaf_directory_metadata_transport::is_request(
+            accepted
+                .stream()
+                .map_err(|e| io_error("classify fixed directory metadata stream", e))?
+                .as_raw_fd(),
+        )
+        .map_err(|e| io_error("classify fixed directory metadata magic", e))?;
         if metadata {
             struct Active<'a>(&'a std::cell::Cell<bool>);
-            impl Drop for Active<'_>{fn drop(&mut self){self.0.set(false);}}
-            self.metadata_active.set(true);let _active=Active(&self.metadata_active);
-            let stream=accepted.stream_mut().map_err(|e|io_error("retain original metadata stream",e))?;
+            impl Drop for Active<'_> {
+                fn drop(&mut self) {
+                    self.0.set(false);
+                }
+            }
+            self.metadata_active.set(true);
+            let _active = Active(&self.metadata_active);
+            let stream = accepted
+                .stream_mut()
+                .map_err(|e| io_error("retain original metadata stream", e))?;
             crate::native_leaf_directory_metadata_transport::enable_credentials(stream.as_raw_fd())
-                .map_err(|e|io_error("bind original metadata stream credentials",e))?;
-            let intake=Instant::now()+crate::native_leaf_directory_metadata::ROUND_LIMIT;
-            let received:crate::native_leaf_directory_metadata_transport::Received<crate::native_leaf_directory_metadata::Begin>=
-                crate::native_leaf_directory_metadata_transport::receive_stream(stream.as_raw_fd(),intake)
-                    .map_err(|e|io_error("read bounded metadata Begin",e))?;
-            if !received.files.is_empty(){return Err(ControlError::Invalid("broker metadata Begin cannot carry application directories".into()));}
-            let end=received.value.deadline().map_err(ControlError::Invalid)?.min(intake);
-            let owner=acquire(Some(end)).map_err(|e|ControlError::Invalid(e.to_string()))?;
-            crate::production_application::leaf_directory_metadata_server::serve(stream,&owner,received.value,received.peer,end)
-                .map_err(|e|ControlError::Invalid(e.to_string()))?;
-            accepted.stream().map_err(|e|io_error("revalidate original metadata accepted peer",e))?;
+                .map_err(|e| io_error("bind original metadata stream credentials", e))?;
+            let intake = Instant::now() + crate::native_leaf_directory_metadata::ROUND_LIMIT;
+            let received: crate::native_leaf_directory_metadata_transport::Received<
+                crate::native_leaf_directory_metadata::Begin,
+            > = crate::native_leaf_directory_metadata_transport::receive_stream(
+                stream.as_raw_fd(),
+                intake,
+            )
+            .map_err(|e| io_error("read bounded metadata Begin", e))?;
+            if !received.files.is_empty() {
+                return Err(ControlError::Invalid(
+                    "broker metadata Begin cannot carry application directories".into(),
+                ));
+            }
+            let end = received
+                .value
+                .deadline()
+                .map_err(ControlError::Invalid)?
+                .min(intake);
+            let owner = acquire(Some(end)).map_err(|e| ControlError::Invalid(e.to_string()))?;
+            crate::production_application::leaf_directory_metadata_server::serve(
+                stream,
+                &owner,
+                received.value,
+                received.peer,
+                end,
+            )
+            .map_err(|e| ControlError::Invalid(e.to_string()))?;
+            accepted
+                .stream()
+                .map_err(|e| io_error("revalidate original metadata accepted peer", e))?;
             return Ok(None);
         }
         let apk = crate::production_application::apk_transport::is_apk(
-            accepted.stream().map_err(|e|io_error("classify original APK session",e))?.as_raw_fd())
-            .map_err(|e|io_error("classify bounded APK magic",e))?;
+            accepted
+                .stream()
+                .map_err(|e| io_error("classify original APK session", e))?
+                .as_raw_fd(),
+        )
+        .map_err(|e| io_error("classify bounded APK magic", e))?;
         if apk {
             if self.apk.borrow().is_some() {
-                return Err(ControlError::Invalid("one original APK session is already active".into()));
+                return Err(ControlError::Invalid(
+                    "one original APK session is already active".into(),
+                ));
             }
-            let slot=apk_session::Slot::accept(accepted.into_apk()?)?;
-            *self.apk.borrow_mut()=Some(slot);
+            let slot = apk_session::Slot::accept(accepted.into_apk()?)?;
+            *self.apk.borrow_mut() = Some(slot);
             return Ok(None);
         }
         let stream = accepted
@@ -219,13 +265,17 @@ impl EarlyApplicationControl {
                 _ => None,
             };
             if let Some(end) = fixed_preparation_end {
-                if matches!(&request,ControlRequest::InstallEmptyMeituan{..}) {
-                    empty_meituan_peer=Some(crate::control::package::EmptyMeituanPeer::bind(stream,end)
-                        .map_err(|e|io_error("admit fixed independent EMPTY peer",e))?);
-                } else { preparation_peer = Some(
-                    crate::control::package::PreparationPeer::bind(stream, end)
-                        .map_err(|e| io_error("admit fixed preparation query peer", e))?,
-                ); }
+                if matches!(&request, ControlRequest::InstallEmptyMeituan { .. }) {
+                    empty_meituan_peer = Some(
+                        crate::control::package::EmptyMeituanPeer::bind(stream, end)
+                            .map_err(|e| io_error("admit fixed independent EMPTY peer", e))?,
+                    );
+                } else {
+                    preparation_peer = Some(
+                        crate::control::package::PreparationPeer::bind(stream, end)
+                            .map_err(|e| io_error("admit fixed preparation query peer", e))?,
+                    );
+                }
                 preparation_end = Some(end);
             } else {
                 authorize_uid(peer, host_uid)?;
@@ -241,14 +291,17 @@ impl EarlyApplicationControl {
             }
             if let ControlRequest::NativeFixture { request } = &request {
                 request.validate().map_err(ControlError::Invalid)?;
-                let end=request.deadline().map_err(ControlError::Invalid)?;
-                native_ui_deadline=Some(end);
-                native_ui_peer=Some(crate::control::package::NativeUiPeer::bind(stream,end)
-                    .map_err(|e|io_error("admit actual physical fixture peer",e))?);
+                let end = request.deadline().map_err(ControlError::Invalid)?;
+                native_ui_deadline = Some(end);
+                native_ui_peer = Some(
+                    crate::control::package::NativeUiPeer::bind(stream, end)
+                        .map_err(|e| io_error("admit actual physical fixture peer", e))?,
+                );
             }
             let installation = matches!(
                 &request,
-                ControlRequest::Install { .. } | ControlRequest::InstallMultiple { .. }
+                ControlRequest::Install { .. }
+                    | ControlRequest::InstallMultiple { .. }
                     | ControlRequest::InstallWorkingOriginals { .. }
                     | ControlRequest::InstallEmptyMeituan { .. }
             );
@@ -273,7 +326,8 @@ impl EarlyApplicationControl {
                     | ControlRequest::ObserveApplicationAccountState { .. }
             )
             .then(crate::production_application::RuntimeVintfBudget::start);
-            let observation_deadline = preparation_end.or(native_ui_deadline)
+            let observation_deadline = preparation_end
+                .or(native_ui_deadline)
                 .or_else(|| vintf_budget.as_ref().map(|budget| budget.work_deadline()));
             // Request-local acquisition starts only after transport admission.
             // While original init is crossing stock exec, report Starting to
@@ -300,19 +354,33 @@ impl EarlyApplicationControl {
             let progress = Reporter::new(stream, streaming)?;
             match request {
                 ControlRequest::InstallEmptyMeituan { request } => {
-                    let end=preparation_end.expect("admitted independent EMPTY end");
-                    let caller=empty_meituan_peer.as_ref().expect("actual fixed EMPTY peer");
-                    caller.revalidate(stream,end).map_err(|e|io_error("EMPTY caller precheck",e))?;
-                    let payload=file.ok_or_else(||ControlError::Invalid("complete fixed official APK payload absent".into()))?;
-                    let reply=crate::production_application::install_empty_meituan(authority,request,payload,end)
-                        .map_err(|e|{preparation_failure=Some(classify_vintf_failure(&e,end));
-                            early_application_error(e,&mut acquisition_quarantined)})?;
-                    caller.revalidate(stream,end).map_err(|e|io_error("EMPTY caller postcheck",e))?;
-                    let body=serde_json::to_string(&reply)?;
-                    if body.len()>crate::native_empty_meituan_install::MAX_REPLY_BYTES {
-                        return Err(ControlError::Invalid("complete EMPTY installation response exceeded bound".into()));
+                    let end = preparation_end.expect("admitted independent EMPTY end");
+                    let caller = empty_meituan_peer
+                        .as_ref()
+                        .expect("actual fixed EMPTY peer");
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("EMPTY caller precheck", e))?;
+                    let payload = file.ok_or_else(|| {
+                        ControlError::Invalid("complete fixed official APK payload absent".into())
+                    })?;
+                    let reply = crate::production_application::install_empty_meituan(
+                        authority, request, payload, end,
+                    )
+                    .map_err(|e| {
+                        preparation_failure = Some(classify_vintf_failure(&e, end));
+                        early_application_error(e, &mut acquisition_quarantined)
+                    })?;
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("EMPTY caller postcheck", e))?;
+                    let body = serde_json::to_string(&reply)?;
+                    if body.len() > crate::native_empty_meituan_install::MAX_REPLY_BYTES {
+                        return Err(ControlError::Invalid(
+                            "complete EMPTY installation response exceeded bound".into(),
+                        ));
                     }
-                    response.diagnostics=Some(body);
+                    response.diagnostics = Some(body);
                     response.message="One official APK create-only transaction retired on the independent EMPTY generation; original data migration and business acceptance remain unqualified".into();
                 }
                 ControlRequest::ObservePreparationRead { request } => {
@@ -363,10 +431,8 @@ impl EarlyApplicationControl {
                         early_application_error(e, &mut acquisition_quarantined)
                     })?;
                     let reply =
-                        crate::native_package_help::PackageHelpReply::from_observation(
-                            &observed,
-                        )
-                        .map_err(ControlError::Invalid)?;
+                        crate::native_package_help::PackageHelpReply::from_observation(&observed)
+                            .map_err(ControlError::Invalid)?;
                     caller
                         .revalidate(stream, end)
                         .map_err(|e| io_error("finish preparation caller bookend", e))?;
@@ -380,70 +446,113 @@ impl EarlyApplicationControl {
                     response.message = "Fixed cmd package help actually retired in the original Main; no UI or application acceptance issued".into();
                 }
                 ControlRequest::InstallWorkingOriginals { request } => {
-                    let end = preparation_end.expect("admitted original public APK installation end");
-                    let caller = preparation_peer.as_ref().expect("actual fixed preparation peer");
-                    caller.revalidate(stream, end).map_err(|e| io_error("public APK caller precheck", e))?;
-                    let payload = file.ok_or_else(|| ControlError::Invalid("complete original APK payload absent".into()))?;
-                    let reply = crate::production_application::install_working_originals(authority, request, payload, end)
-                        .map_err(|e| {
-                            preparation_failure = Some(classify_vintf_failure(&e, end));
-                            early_application_error(e, &mut acquisition_quarantined)
-                        })?;
-                    caller.revalidate(stream, end).map_err(|e| io_error("public APK caller postcheck", e))?;
+                    let end =
+                        preparation_end.expect("admitted original public APK installation end");
+                    let caller = preparation_peer
+                        .as_ref()
+                        .expect("actual fixed preparation peer");
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("public APK caller precheck", e))?;
+                    let payload = file.ok_or_else(|| {
+                        ControlError::Invalid("complete original APK payload absent".into())
+                    })?;
+                    let reply = crate::production_application::install_working_originals(
+                        authority, request, payload, end,
+                    )
+                    .map_err(|e| {
+                        preparation_failure = Some(classify_vintf_failure(&e, end));
+                        early_application_error(e, &mut acquisition_quarantined)
+                    })?;
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("public APK caller postcheck", e))?;
                     let body = serde_json::to_string(&reply)?;
                     if body.len() > crate::native_working_install::MAX_REPLY_BYTES {
-                        return Err(ControlError::Invalid("complete public APK install reply exceeds its bound".into()));
+                        return Err(ControlError::Invalid(
+                            "complete public APK install reply exceeds its bound".into(),
+                        ));
                     }
                     response.diagnostics = Some(body);
                     response.message = "Normal original APK replace transaction retired in the same working-copy Main; fresh PM and business verification remain pending".into();
                 }
                 ControlRequest::InstallIhgHelper { request } => {
                     let end = preparation_end.expect("admitted original IHG installation end");
-                    let caller = preparation_peer.as_ref().expect("admitted actual preparation peer");
-                    caller.revalidate(stream,end).map_err(|e|io_error("IHG preparation caller precheck",e))?;
-                    let reply = crate::production_application::install_ihg_helper(authority,request,end)
-                        .map_err(|e| {
-                            preparation_failure=Some(classify_vintf_failure(&e,end));
-                            early_application_error(e,&mut acquisition_quarantined)
-                        })?;
-                    caller.revalidate(stream,end).map_err(|e|io_error("IHG preparation caller postcheck",e))?;
-                    let body=serde_json::to_string(&reply)?;
-                    if body.len()>crate::native_ihg_helper::MAX_RESPONSE_BYTES {
-                        return Err(ControlError::Invalid("complete IHG installation reply too large".into()));
+                    let caller = preparation_peer
+                        .as_ref()
+                        .expect("admitted actual preparation peer");
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("IHG preparation caller precheck", e))?;
+                    let reply =
+                        crate::production_application::install_ihg_helper(authority, request, end)
+                            .map_err(|e| {
+                                preparation_failure = Some(classify_vintf_failure(&e, end));
+                                early_application_error(e, &mut acquisition_quarantined)
+                            })?;
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("IHG preparation caller postcheck", e))?;
+                    let body = serde_json::to_string(&reply)?;
+                    if body.len() > crate::native_ihg_helper::MAX_RESPONSE_BYTES {
+                        return Err(ControlError::Invalid(
+                            "complete IHG installation reply too large".into(),
+                        ));
                     }
-                    response.diagnostics=Some(body);
+                    response.diagnostics = Some(body);
                     response.message="Source-fixed IHG helper create-only transaction retired; actual Main and complete inventory bookends retained".into();
                 }
                 ControlRequest::ObserveIhgHelperState { request } => {
-                    let end=preparation_end.expect("admitted original IHG state end");
-                    let caller=preparation_peer.as_ref().expect("admitted actual preparation peer");
-                    caller.revalidate(stream,end).map_err(|e|io_error("IHG state caller precheck",e))?;
-                    let reply=crate::production_application::observe_ihg_helper_state(authority,request,end)
-                        .map_err(|e| {
-                            preparation_failure=Some(classify_vintf_failure(&e,end));
-                            early_application_error(e,&mut acquisition_quarantined)
-                        })?;
-                    caller.revalidate(stream,end).map_err(|e|io_error("IHG state caller postcheck",e))?;
-                    let body=serde_json::to_string(&reply)?;
-                    if body.len()>crate::native_ihg_helper::MAX_RESPONSE_BYTES {
-                        return Err(ControlError::Invalid("complete IHG state reply too large".into()));
+                    let end = preparation_end.expect("admitted original IHG state end");
+                    let caller = preparation_peer
+                        .as_ref()
+                        .expect("admitted actual preparation peer");
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("IHG state caller precheck", e))?;
+                    let reply = crate::production_application::observe_ihg_helper_state(
+                        authority, request, end,
+                    )
+                    .map_err(|e| {
+                        preparation_failure = Some(classify_vintf_failure(&e, end));
+                        early_application_error(e, &mut acquisition_quarantined)
+                    })?;
+                    caller
+                        .revalidate(stream, end)
+                        .map_err(|e| io_error("IHG state caller postcheck", e))?;
+                    let body = serde_json::to_string(&reply)?;
+                    if body.len() > crate::native_ihg_helper::MAX_RESPONSE_BYTES {
+                        return Err(ControlError::Invalid(
+                            "complete IHG state reply too large".into(),
+                        ));
                     }
-                    response.diagnostics=Some(body);
+                    response.diagnostics = Some(body);
                     response.message="Fixed IHG state-only instrumentation retired in the same original Main; no target launch or business acceptance issued".into();
                 }
                 ControlRequest::NativeFixture { request } => {
-                    let end=native_ui_deadline.expect("admitted original fixture operation end");
-                    let caller=native_ui_peer.take().expect("actual normal physical fixture peer");
-                    let value=fixture_slot::Slot::execute(&self.fixture,authority,stream,caller,request,end)
-                        .map_err(|e|{
-                            vintf_failure=Some(classify_vintf_failure(&e,end));
-                            early_application_error(e,&mut acquisition_quarantined)
-                        })?;
-                    let body=serde_json::to_string(&value)?;
-                    if body.len()>crate::native_leaf_fixture::MAX_RESPONSE_BYTES {
-                        return Err(ControlError::Invalid("complete actual fixture reply exceeds its fixed bound".into()));
+                    let end = native_ui_deadline.expect("admitted original fixture operation end");
+                    let caller = native_ui_peer
+                        .take()
+                        .expect("actual normal physical fixture peer");
+                    let value = fixture_slot::Slot::execute(
+                        &self.fixture,
+                        authority,
+                        stream,
+                        caller,
+                        request,
+                        end,
+                    )
+                    .map_err(|e| {
+                        vintf_failure = Some(classify_vintf_failure(&e, end));
+                        early_application_error(e, &mut acquisition_quarantined)
+                    })?;
+                    let body = serde_json::to_string(&value)?;
+                    if body.len() > crate::native_leaf_fixture::MAX_RESPONSE_BYTES {
+                        return Err(ControlError::Invalid(
+                            "complete actual fixture reply exceeds its fixed bound".into(),
+                        ));
                     }
-                    response.diagnostics=Some(body);
+                    response.diagnostics = Some(body);
                     response.message="Source-owned fixture transaction retired in the same Main; no business or production acceptance issued".into();
                 }
                 ControlRequest::RunNativeUi { request } => {
@@ -936,6 +1045,21 @@ impl EarlyApplicationControl {
                     response.diagnostics = Some(serde_json::to_string(&observed)?);
                     response.message = "Current package task metadata observed in the original early generation; host pixels, close authority and business acceptance remain pending".into();
                 }
+                ControlRequest::ObserveDialerContactsFixture { contacts, provider } => {
+                    progress.report("Reading the fixed local Dialer fixture and preserving the complete CP2 metadata preimage...");
+                    let observed = crate::production_application::observe_dialer_contacts_early(
+                        authority, &contacts, &provider,
+                    )
+                    .map_err(|e| early_application_error(e, &mut acquisition_quarantined))?;
+                    let body = serde_json::to_string(&observed)?;
+                    if body.len() > crate::application_contacts_fixture::MAX_WIRE_BYTES {
+                        return Err(ControlError::Invalid(
+                            "fixed CP2 snapshot exceeded its source bound".into(),
+                        ));
+                    }
+                    response.diagnostics = Some(body);
+                    response.message="Actual fixed CP2 snapshot read twice in the original Main; this comparison alone grants no fixture, deletion or Dialer acceptance".into();
+                }
                 ControlRequest::InspectContactsFixture { contacts, provider } => {
                     progress.report("Reading the fixed Contacts provider baseline...");
                     let observed = crate::production_application::inspect_contacts_baseline_early(
@@ -1029,8 +1153,16 @@ impl EarlyApplicationControl {
                 &mut response,
                 preparation_failure,
                 end,
-                || authority.as_ref().map_or(Ok(()), |owner| owner.revalidate()),
-                || authority.as_ref().map_or(Ok(()), |owner| owner.expired_request_bookend(end)),
+                || {
+                    authority
+                        .as_ref()
+                        .map_or(Ok(()), |owner| owner.revalidate())
+                },
+                || {
+                    authority
+                        .as_ref()
+                        .map_or(Ok(()), |owner| owner.expired_request_bookend(end))
+                },
                 "Fixed preparation request exhausted its original absolute deadline; no result was accepted",
             )
         } else if let Some(deadline) = native_ui_deadline
@@ -1081,8 +1213,10 @@ impl EarlyApplicationControl {
         original.map(|()| None)
     }
     pub(crate) fn retire(self) -> Result<(), ControlError> {
-        if let Some(mut slot)=self.apk.into_inner() {slot.retire()?;}
-        let fixture=self.fixture.into_inner().require_retired();
+        if let Some(mut slot) = self.apk.into_inner() {
+            slot.retire()?;
+        }
+        let fixture = self.fixture.into_inner().require_retired();
         self.listener.retire()?;
         fixture
     }

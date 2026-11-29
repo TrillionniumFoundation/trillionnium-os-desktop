@@ -33,6 +33,7 @@ FILES = frozenset((
         "production_package_peer.rs", "production_persistent_data_backings.rs",
         "production_persistent_data_custody.rs", "production_persistent_data_fixture_backings.rs",
         "production_persistent_data_fresh.rs", "production_persistent_data_policy.rs",
+        "production_query_input_profile.rs",
         # run_budget() derives its one observation/shutdown allowance from
         # these actual normal units and UNIT above, without renewing a deadline.
         "droidloom-manager-label.service", "droidloom-instance-factory.service",
@@ -41,7 +42,8 @@ FILES = frozenset((
     *(FIXTURE + name for name in (
         "main.rs", "boot.rs", "boot_release.rs", "boot_empty_meituan.rs",
         "boot_vm.rs", "boot_collect.rs", "boot_empty_meituan_capture.rs",
-        "boot_empty_meituan_plan.rs", "boot_owned_evidence.rs")),
+        "boot_empty_meituan_plan.rs", "boot_owned_evidence.rs",
+        "boot_query.rs", "boot_query_image.rs", "boot_runtime.rs")),
 ))
 UNIT_VALUES = {
     "ConditionPathExists": APK, "Type": "exec", "User": "root", "Group": "root",

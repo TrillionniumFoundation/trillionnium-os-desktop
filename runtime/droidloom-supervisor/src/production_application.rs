@@ -58,10 +58,14 @@ pub(crate) use catalog::{CatalogCommand, catalog_early};
 
 #[path = "production_application_ihg_helper.rs"]
 mod ihg_helper;
-pub(crate) use ihg_helper::{ihg_helper_execution_profile, install_ihg_helper, observe_ihg_helper_state};
+pub(crate) use ihg_helper::{
+    ihg_helper_execution_profile, install_ihg_helper, observe_ihg_helper_state,
+};
 #[path = "production_native_leaf_fixture.rs"]
 mod native_fixture;
-pub(crate) use native_fixture::{begin_native_fixture, fixture_state_execution_profile, NativeFixtureLease};
+pub(crate) use native_fixture::{
+    NativeFixtureLease, begin_native_fixture, fixture_state_execution_profile,
+};
 
 #[path = "production_application_package_help.rs"]
 mod package_help;
@@ -72,7 +76,8 @@ pub(crate) use package_help::{
 #[path = "production_application_preparation_read.rs"]
 mod preparation_read;
 pub(crate) use preparation_read::{
-    PreparationReadExecutionProfile, PreparationReadObservation, execute_preparation_read, preparation_read_execution_profile,
+    PreparationReadExecutionProfile, PreparationReadObservation, execute_preparation_read,
+    preparation_read_execution_profile,
 };
 
 #[path = "production_application_vintf.rs"]
@@ -130,7 +135,9 @@ mod calendar_counts;
 
 #[path = "production_application_native_ui.rs"]
 mod native_ui;
-pub(crate) use native_ui::{NativeUiExecutionProfile, NativeUiObservation, execute_native_ui, native_ui_execution_profile};
+pub(crate) use native_ui::{
+    NativeUiExecutionProfile, NativeUiObservation, execute_native_ui, native_ui_execution_profile,
+};
 
 #[path = "production_application_art_profile.rs"]
 mod art_profile;
@@ -140,24 +147,24 @@ pub(crate) use launch_command::LaunchCommand;
 use operation::ApplicationOperation;
 pub(crate) use operation::{BrowserCommand, OperationDomain};
 
-#[path = "native_leaf_apk_scope.rs"]
-pub(crate) mod apk_scope;
-#[path = "native_leaf_apk_protocol.rs"]
-pub(crate) mod apk_protocol;
 #[path = "production_native_leaf_apk_files.rs"]
 mod apk_files;
 #[path = "production_native_leaf_apk_io.rs"]
 mod apk_io;
+#[path = "native_leaf_apk_protocol.rs"]
+pub(crate) mod apk_protocol;
 #[path = "production_native_leaf_apk_reader.rs"]
 pub(crate) mod apk_reader;
-#[path = "production_working_apk_payload.rs"]
-pub(crate) mod working_payload;
-#[path = "production_working_payload_birth.rs"]
-pub(crate) mod working_payload_birth;
+#[path = "native_leaf_apk_scope.rs"]
+pub(crate) mod apk_scope;
 #[path = "production_native_leaf_apk.rs"]
 pub(crate) mod apk_session_owner;
 #[path = "native_leaf_apk_transport.rs"]
 pub(crate) mod apk_transport;
+#[path = "production_working_apk_payload.rs"]
+pub(crate) mod working_payload;
+#[path = "production_working_payload_birth.rs"]
+pub(crate) mod working_payload_birth;
 
 #[path = "production_metadata_observer.rs"]
 mod metadata_observer;
@@ -169,16 +176,19 @@ pub(crate) use metadata_observer::{
 mod engine_observer;
 pub(crate) use engine_observer::{EngineSample, EngineTarget, observe as observe_engine};
 pub(crate) fn metadata_retirement_failed() -> bool {
-    metadata_observer::retirement_failed() || engine_observer::retirement_failed() || apk_reader::retirement_failed()
-        || working_payload::retirement_failed() || working_payload_birth::retirement_failed()
+    metadata_observer::retirement_failed()
+        || engine_observer::retirement_failed()
+        || apk_reader::retirement_failed()
+        || working_payload::retirement_failed()
+        || working_payload_birth::retirement_failed()
         || leaf_directory_metadata::retirement_failed()
 }
+#[path = "production_application_engine.rs"]
+mod engine;
 #[path = "production_leaf_directory_metadata.rs"]
 mod leaf_directory_metadata;
 #[path = "production_leaf_directory_metadata_server.rs"]
 pub(crate) mod leaf_directory_metadata_server;
-#[path = "production_application_engine.rs"]
-mod engine;
 pub(crate) use engine::observe_running_engine;
 
 #[path = "production_application_camera.rs"]
@@ -749,6 +759,14 @@ pub(crate) fn open_browser_early(
     business::open(Workflow::Early(authority), expected, url)
 }
 
+pub(crate) fn observe_dialer_contacts_early(
+    authority: &crate::production_selection::early_generation::EarlyApplicationAuthority<'_>,
+    contacts: &ApplicationInspection,
+    provider: &ApplicationInspection,
+) -> Result<crate::application_contacts_fixture::ContactsFixtureFacts> {
+    contacts::observe_dialer_snapshot(Workflow::Early(authority), contacts, provider)
+}
+
 pub(crate) fn inspect_contacts_baseline_early(
     authority: &crate::production_selection::early_generation::EarlyApplicationAuthority<'_>,
     contacts: &ApplicationInspection,
@@ -833,8 +851,12 @@ pub(crate) fn inspect_early(
     package: &str,
     user: u32,
 ) -> Result<ApplicationInspection> {
-    inspect_early_before(authority, package, user,
-        std::time::Instant::now() + std::time::Duration::from_secs(240))
+    inspect_early_before(
+        authority,
+        package,
+        user,
+        std::time::Instant::now() + std::time::Duration::from_secs(240),
+    )
 }
 
 /// Same complete normal PM/APK inspection, bounded by an already admitted

@@ -242,11 +242,20 @@ impl QualificationCase {
             budget::SETTINGS_PERMISSION_CASE_SECONDS
         } else if self == Self::FamilyCtrip {
             budget::CTRIP_CASE_SECONDS
-        } else if matches!(self,
-            Self::FamilyHyatt | Self::FamilyMobileTicket | Self::FamilyNational
-            | Self::FamilyHertz | Self::FamilyHilton | Self::FamilyMarriott
-            | Self::FamilyAirChina | Self::FamilyChinaEastern | Self::FamilySzzc
-            | Self::FamilyUnited | Self::FamilyAna) {
+        } else if matches!(
+            self,
+            Self::FamilyHyatt
+                | Self::FamilyMobileTicket
+                | Self::FamilyNational
+                | Self::FamilyHertz
+                | Self::FamilyHilton
+                | Self::FamilyMarriott
+                | Self::FamilyAirChina
+                | Self::FamilyChinaEastern
+                | Self::FamilySzzc
+                | Self::FamilyUnited
+                | Self::FamilyAna
+        ) {
             budget::TRAVEL_CASE_SECONDS
         } else if self == Self::FamilyFeishu {
             budget::COLLABORATION_CASE_SECONDS
@@ -256,10 +265,22 @@ impl QualificationCase {
             budget::HOUSING_CASE_SECONDS
         } else if self == Self::FamilyZhubajie {
             budget::SERVICES_CASE_SECONDS
+        } else if self == Self::FamilyFirefox {
+            budget::BROWSER_CASE_SECONDS
+        } else if self == Self::FamilyDialer {
+            budget::DIALER_CASE_SECONDS
+        } else if self == Self::FamilyMeituan {
+            budget::DELIVERY_START_CASE_SECONDS
         } else if self == Self::FamilyBilibili {
             budget::VIDEO_SEARCH_CASE_SECONDS
-        } else if matches!(self, Self::FamilyAmazon | Self::FamilyBestBuy
-            | Self::FamilyJingdong | Self::FamilyTaobao | Self::FamilyPinduoduo) {
+        } else if matches!(
+            self,
+            Self::FamilyAmazon
+                | Self::FamilyBestBuy
+                | Self::FamilyJingdong
+                | Self::FamilyTaobao
+                | Self::FamilyPinduoduo
+        ) {
             budget::RETAIL_CASE_SECONDS
         } else {
             budget::NATIVE_CASE_WINDOWS
@@ -742,35 +763,50 @@ mod tests {
         assert_eq!(total, 33_200 + 6 * 1_707);
         assert_eq!(total, 43_442);
         assert_eq!(total, budget::NATIVE_SECONDS);
-        assert_eq!(total + budget::FAMILY_SECONDS
-            + budget::CAMERA_PHOTO_CASE_SECONDS + budget::SETTINGS_PERMISSION_CASE_SECONDS
-            + 140 + 120, SUITE_SECONDS);
-        assert_eq!(SUITE_SECONDS, 629_237);
-        assert_eq!(budget::TRAVEL_CASE_COUNT,11);
-        assert_eq!(budget::CTRIP_CASE_COUNT,1);
-        assert_eq!(budget::TRAVEL_ADDITIONAL_SECONDS,18_330);
-        assert_eq!(budget::CTRIP_ADDITIONAL_SECONDS,41_610);
-        assert_eq!(QualificationCase::FamilyUnited.window_seconds(),25_490);
-        assert_eq!(QualificationCase::FamilyCtrip.window_seconds(),48_770);
+        assert_eq!(
+            total
+                + budget::FAMILY_SECONDS
+                + budget::CAMERA_PHOTO_CASE_SECONDS
+                + budget::SETTINGS_PERMISSION_CASE_SECONDS
+                + 140
+                + 120,
+            SUITE_SECONDS
+        );
+        assert_eq!(SUITE_SECONDS, 666_482);
+        assert_eq!(budget::TRAVEL_CASE_COUNT, 11);
+        assert_eq!(budget::CTRIP_CASE_COUNT, 1);
+        assert_eq!(budget::TRAVEL_ADDITIONAL_SECONDS, 18_330);
+        assert_eq!(budget::CTRIP_ADDITIONAL_SECONDS, 41_610);
+        assert_eq!(QualificationCase::FamilyUnited.window_seconds(), 25_490);
+        assert_eq!(QualificationCase::FamilyCtrip.window_seconds(), 48_770);
         assert_eq!(CASE_COUNT, 49);
         assert_eq!(budget::RETAIL_CASE_COUNT, 5);
         assert_eq!(budget::RETAIL_ADDITIONAL_SECONDS, 8_090);
         assert_eq!(budget::COLLABORATION_CASE_COUNT, 1);
         assert_eq!(budget::COLLABORATION_ADDITIONAL_SECONDS, 10_320);
-        assert_eq!(QualificationCase::FamilyFeishu.window_seconds(),17_480);
+        assert_eq!(QualificationCase::FamilyFeishu.window_seconds(), 17_480);
         assert_eq!(budget::NEWS_CASE_COUNT, 1);
         assert_eq!(budget::NEWS_ADDITIONAL_SECONDS, 10_540);
         assert_eq!(QualificationCase::FamilyToutiao.window_seconds(), 17_700);
-        assert_eq!(budget::VIDEO_SEARCH_CASE_COUNT,1);
-        assert_eq!(budget::VIDEO_SEARCH_ADDITIONAL_SECONDS,3_955);
-        assert_eq!(QualificationCase::FamilyBilibili.window_seconds(),11_115);
-        assert_eq!(budget::SERVICES_CASE_COUNT,1);
-        assert_eq!(budget::SERVICES_ADDITIONAL_SECONDS,4_925);
-        assert_eq!(QualificationCase::FamilyZhubajie.window_seconds(),12_085);
-        assert_eq!(budget::HOUSING_CASE_COUNT,2);
-        assert_eq!(budget::HOUSING_ADDITIONAL_SECONDS,12_170);
-        assert_eq!(QualificationCase::FamilyBeike.window_seconds(),19_330);
-        assert_eq!(QualificationCase::FamilyStreetEasy.window_seconds(),19_330);
+        assert_eq!(budget::BROWSER_CASE_COUNT, 1);
+        assert_eq!(budget::BROWSER_ADDITIONAL_SECONDS, 13_165);
+        assert_eq!(QualificationCase::FamilyFirefox.window_seconds(), 20_325);
+        assert_eq!(budget::DIALER_CASE_COUNT, 1);
+        assert_eq!(budget::DIALER_ADDITIONAL_SECONDS, 19_155);
+        assert_eq!(QualificationCase::FamilyDialer.window_seconds(), 26_315);
+        assert_eq!(budget::DELIVERY_START_CASE_COUNT, 1);
+        assert_eq!(budget::DELIVERY_START_ADDITIONAL_SECONDS, 4_925);
+        assert_eq!(QualificationCase::FamilyMeituan.window_seconds(), 12_085);
+        assert_eq!(budget::VIDEO_SEARCH_CASE_COUNT, 1);
+        assert_eq!(budget::VIDEO_SEARCH_ADDITIONAL_SECONDS, 3_955);
+        assert_eq!(QualificationCase::FamilyBilibili.window_seconds(), 11_115);
+        assert_eq!(budget::SERVICES_CASE_COUNT, 1);
+        assert_eq!(budget::SERVICES_ADDITIONAL_SECONDS, 4_925);
+        assert_eq!(QualificationCase::FamilyZhubajie.window_seconds(), 12_085);
+        assert_eq!(budget::HOUSING_CASE_COUNT, 2);
+        assert_eq!(budget::HOUSING_ADDITIONAL_SECONDS, 12_170);
+        assert_eq!(QualificationCase::FamilyBeike.window_seconds(), 19_330);
+        assert_eq!(QualificationCase::FamilyStreetEasy.window_seconds(), 19_330);
         assert_eq!(QualificationCase::FamilyAmazon.window_seconds(), 15_250);
         assert_eq!(QualificationCase::FamilyQuickSearch.window_seconds(), 7_160);
         assert_eq!(SETTINGS_CASE_COUNT, 1);
@@ -835,9 +871,18 @@ mod tests {
                     17_480
                 } else if case == QualificationCase::FamilyToutiao {
                     17_700
-                } else if matches!(case, QualificationCase::FamilyBeike | QualificationCase::FamilyStreetEasy) {
+                } else if matches!(
+                    case,
+                    QualificationCase::FamilyBeike | QualificationCase::FamilyStreetEasy
+                ) {
                     19_330
                 } else if case == QualificationCase::FamilyZhubajie {
+                    12_085
+                } else if case == QualificationCase::FamilyFirefox {
+                    20_325
+                } else if case == QualificationCase::FamilyDialer {
+                    26_315
+                } else if case == QualificationCase::FamilyMeituan {
                     12_085
                 } else if case == QualificationCase::FamilyBilibili {
                     11_115
@@ -882,7 +927,7 @@ mod tests {
             assert!(lines.contains(line.as_str()), "{line}");
         }
         assert_eq!(NOFILE_LIMIT, 262_144);
-        assert_eq!(SERVICE_SECONDS, 629_417);
+        assert_eq!(SERVICE_SECONDS, 666_662);
         assert!(lines.contains("MemoryMax=2147483648"));
         assert!(lines.contains("MemorySwapMax=0"));
         assert!(lines.contains("CPUQuota=200%"));

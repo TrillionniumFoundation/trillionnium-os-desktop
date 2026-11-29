@@ -18,6 +18,9 @@ class EmptyMeituanTests(unittest.TestCase):
             copy.mkdir(parents=True)
             for name in (
                     e.FIXTURE + "boot_empty_meituan_capture.rs",
+                    e.FIXTURE + "boot_empty_meituan_plan.rs",
+                    e.FIXTURE + "boot_query.rs",
+                    e.RUNTIME + "production_query_input_profile.rs",
                     e.FIXTURE + "boot_owned_evidence.rs",
                     e.RUNTIME + "production_persistent_data_backings.rs",
                     e.RUNTIME + "droidloom-early-observer.service"):
@@ -42,6 +45,9 @@ class EmptyMeituanTests(unittest.TestCase):
                 target.write_bytes((original / name).read_bytes())
             for name in (
                     e.FIXTURE + "boot_empty_meituan_capture.rs",
+                    e.FIXTURE + "boot_empty_meituan_plan.rs",
+                    e.FIXTURE + "boot_query.rs",
+                    e.RUNTIME + "production_query_input_profile.rs",
                     e.FIXTURE + "boot_vm.rs",
                     e.RUNTIME + "production_persistent_data_backings.rs",
                     e.RUNTIME + "droidloom-production.service"):

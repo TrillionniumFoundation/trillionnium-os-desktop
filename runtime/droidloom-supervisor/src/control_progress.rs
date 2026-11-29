@@ -18,10 +18,18 @@ use super::{
 pub(super) const LOG_HINT: &str = "Check the logs with:\n  journalctl -b -u droidloomd.service -n 200 --no-pager\n  journalctl --user -b -u droidloom.service -n 100 --no-pager";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(250);
 const GALLERY_CUSTODY_RESPONSE_TIMEOUT: Duration = Duration::from_secs(330);
+const BROWSER_RESPONSE_TIMEOUT: Duration = Duration::from_secs(330);
 const UPDATE_INTERVAL: Duration = Duration::from_secs(10);
 
 pub(super) fn response_timeout(request: &ControlRequest) -> Duration {
     match request {
+        // The normal Firefox producer keeps its existing 300-second workflow.
+        // This transport tail must not expire before the owned operation does.
+        ControlRequest::OpenBrowser { expected, .. }
+            if expected.package == "org.mozilla.firefox" && expected.user == 0 =>
+        {
+            BROWSER_RESPONSE_TIMEOUT
+        }
         ControlRequest::InspectApplication { package, user: 0 }
             if package == super::application_custody::GALLERY_PACKAGE =>
         {
@@ -464,6 +472,29 @@ mod tests {
         .unwrap();
         assert!(value.ok);
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn normal_user_zero_firefox_wait_covers_the_existing_three_hundred_second_owner() {
+        use super::super::application_probe::{ApplicationInspection, RuntimeEpoch};
+        let mut app = ApplicationInspection {
+            package: "org.mozilla.firefox".into(), user: 0, uid: 10_123, version_code: 1,
+            epoch: RuntimeEpoch {
+                boot_id: "comparison-only".into(), cell_host_pid: 1,
+                framework_host_pid: 2, framework_start_ticks: 3,
+            },
+            apks: vec![],
+        };
+        let request = |expected| ControlRequest::OpenBrowser {
+            expected, url: "https://www.selenium.dev/selenium/web/formPage.html".into(),
+        };
+        assert_eq!(response_timeout(&request(app.clone())), Duration::from_secs(330));
+        app.user = 1;
+        assert_eq!(response_timeout(&request(app.clone())), Duration::from_secs(250));
+        app.user = 0;
+        app.package.push_str(".other");
+        assert_eq!(response_timeout(&request(app)), Duration::from_secs(250));
+        // This comparison performs no request and grants no package authority.
     }
 
     #[test]

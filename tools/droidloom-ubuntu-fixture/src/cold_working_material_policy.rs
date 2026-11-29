@@ -1,7 +1,7 @@
-//! Source-owned public-material boundary for the separate returned-copy stage.
-//! This does not change the first-once r6 contract. The four commitments come
-//! from the same compiled applications source table; neither a caller batch name
-//! nor an input report can add an admission.
+//! Source-owned public materials for initial and returned-copy qualification.
+//! New admissions use the same compiled current application table. Exact r6
+//! history remains readable for recovery; neither a caller batch name nor an
+//! input report can authorize an older batch for a new first boot.
 use crate::{
     Result,
     boot_files::FilePin,
@@ -19,6 +19,7 @@ pub(super) use publication::PublishedApks;
 const ADMISSIONS: &str =
     include_str!("../../../runtime/droidloom-applications/src/runtime_identity_admissions.json");
 const CURRENT_BATCH: &str = "p4-continued-production-20261127-2ab09bea-r1-apps41-current-r2";
+const LEGACY_ONCE_BATCH: &str = "p4-public-apk-candidate-4b91-r6";
 const MAX_DOCUMENT: u64 = 16 * 1024 * 1024;
 
 #[derive(Deserialize, Serialize)]
@@ -63,7 +64,7 @@ struct Admissions {
     batches: Vec<Admission>,
 }
 
-fn current_admission(source: &str) -> Result<Admission> {
+fn admissions(source: &str) -> Result<Vec<Admission>> {
     let values: Admissions = serde_json::from_str(source)?;
     ensure(
         values.schema == "droidloom.application-material-admissions.v1"
@@ -73,11 +74,13 @@ fn current_admission(source: &str) -> Result<Admission> {
     )?;
     let mut ids = BTreeSet::new();
     let mut selections = BTreeSet::new();
+    let mut imports = BTreeSet::new();
     for a in &values.batches {
         ensure(
             !a.id.is_empty()
                 && ids.insert(a.id.as_str())
                 && selections.insert((a.selection.bytes, a.selection.sha256.as_str()))
+                && imports.insert((a.normal_import.bytes, a.normal_import.sha256.as_str()))
                 && matches!(a.package_count, 39 | 41)
                 && a.apk_file_count >= a.package_count
                 && a.apk_file_count <= a.package_count * 32
@@ -93,8 +96,28 @@ fn current_admission(source: &str) -> Result<Admission> {
             "compiled application admission is malformed or ambiguous",
         )?;
     }
-    values.batches.into_iter().find(|a| a.id == CURRENT_BATCH)
-        .ok_or_else(|| "new working qualification requires its source-reviewed current 41-app admission; historical inputs remain first once".into())
+    Ok(values.batches)
+}
+
+fn current_admission(source: &str) -> Result<Admission> {
+    admissions(source)?
+        .into_iter()
+        .find(|a| a.id == CURRENT_BATCH)
+        .ok_or_else(|| {
+            "new qualification requires its source-reviewed current application admission".into()
+        })
+}
+
+fn first_once_admission(source: &str, input: &FilePin, returned: bool) -> Result<Admission> {
+    admissions(source)?
+        .into_iter()
+        .find(|a| {
+            (a.id == CURRENT_BATCH || (returned && a.id == LEGACY_ONCE_BATCH))
+                && a.normal_import.matches(input)
+        })
+        .ok_or_else(|| {
+            "first-once public input differs from its permitted exact source admission".into()
+        })
 }
 
 fn source_rows(value: &Value) -> Result<BTreeMap<String, (u64, String, bool)>> {
@@ -132,7 +155,7 @@ fn normal_report(value: &Value, admission: &Admission) -> Result<()> {
             && value["application_business_accepted"] == false
             && value["guest_qualified"] == false
             && value["production_ready"] == false,
-        "working material input is not the exact normal source-only contract",
+        "public material input is not the exact normal source-only contract",
     )?;
     let rows = source_rows(value)?;
     let apks: Vec<_> = rows.values().filter(|row| row.2).collect();
@@ -142,8 +165,72 @@ fn normal_report(value: &Value, admission: &Admission) -> Result<()> {
         .ok_or("public APK total overflow")?;
     ensure(
         apks.len() == admission.apk_file_count && bytes == admission.apk_total_bytes,
-        "actual normal public APK closure differs from the compiled current admission",
+        "actual normal public APK closure differs from its compiled admission",
     )
+}
+
+fn first_once_report(input: &FilePin, report: &Value, admission: &Admission) -> Result<()> {
+    normal_report(report, admission)?;
+    let recorded: FilePin = serde_json::from_value(report["import"].clone())?;
+    ensure(
+        super::same_pin(&recorded, input)
+            && admission.normal_import.matches(input)
+            && report["files_staged"] == false
+            && report["original_userdata_imported"] == false,
+        "first-once source report changed its exact import or claimed runtime effects",
+    )?;
+    let rows = source_rows(report)?;
+    let preparation = &report["prospective_runtime_preparation_inputs"];
+    let selection: FilePin = serde_json::from_value(preparation["selection"].clone())?;
+    let signature: FilePin = serde_json::from_value(preparation["source_receipt"].clone())?;
+    ensure(
+        admission.selection.matches(&selection) && admission.signature_receipt.matches(&signature),
+        "first-once source report mixed selected or signer commitments",
+    )?;
+    ensure(
+        rows.get(&fs::absolute_string(&input.path)?)
+            == Some(&(input.bytes, input.sha256.clone(), false)),
+        "first-once source report lost its completely verified import",
+    )?;
+    // Preparation pins name future guest destinations, whereas source rows
+    // retain original input paths. Compare their complete byte commitments.
+    for pin in [&selection, &signature] {
+        ensure(
+            rows.values()
+                .filter(|row| **row == (pin.bytes, pin.sha256.clone(), false))
+                .count()
+                == 1,
+            "first-once source report lost a unique verified selected or signer document",
+        )?;
+    }
+    Ok(())
+}
+
+/// Reject obsolete inputs before acquiring a new owner or creating its work.
+/// Restoring an existing r6 transaction is a separate, history-bound path below.
+pub(super) fn require_current_first_once_input(input: &FilePin) -> Result<()> {
+    first_once_admission(ADMISSIONS, input, false)?;
+    Ok(())
+}
+
+/// This runs the ordinary full-byte verifier; it never stages or installs APKs.
+pub(super) fn verify_first_once_public_inputs(input: &FilePin) -> Result<Value> {
+    let admission = first_once_admission(ADMISSIONS, input, false)?;
+    let actual = boot_public_apks::observe_inputs(&input.path, &input.sha256)?;
+    first_once_report(input, actual.report(), &admission)?;
+    actual.revalidate()?;
+    Ok(actual.report().clone())
+}
+
+/// The caller already holds the actual saved plan, admitted report and journal.
+/// Only those exact r6/current41 commitments may describe a returned transaction;
+/// this check neither creates a new owner nor advances its boot/return history.
+pub(super) fn verify_returned_first_once_public_inputs(
+    input: &FilePin,
+    report: &Value,
+) -> Result<()> {
+    let admission = first_once_admission(ADMISSIONS, input, true)?;
+    first_once_report(input, report, &admission)
 }
 
 /// Only the actual normal verifier and compiled source table construct this.
@@ -263,6 +350,202 @@ mod tests {
             "normal_import":pin("c"),"normal_input_verification":pin("d"),
             "package_count":39,"apk_file_count":39,"apk_total_bytes":39
         }]})
+    }
+
+    fn compiled(id: &str) -> Admission {
+        admissions(ADMISSIONS)
+            .unwrap()
+            .into_iter()
+            .find(|a| a.id == id)
+            .unwrap()
+    }
+
+    fn once_input(admission: &Admission) -> FilePin {
+        FilePin {
+            path: format!("/public/{}/IMPORT.json", admission.id).into(),
+            bytes: admission.normal_import.bytes,
+            sha256: admission.normal_import.sha256.clone(),
+        }
+    }
+
+    // These are report-binding fixtures, not constructors for an owner, a
+    // verified file descriptor or a real boot/return event.
+    fn once_report(admission: &Admission, input: &FilePin) -> Value {
+        let document = |name: &str, expected: &BytesPin| FilePin {
+            path: format!("/public/{}/{name}", admission.id).into(),
+            bytes: expected.bytes,
+            sha256: expected.sha256.clone(),
+        };
+        let mut selected = document("SELECTED.json", &admission.selection);
+        let mut signature = document("SIGNATURE-HANDOFF.json", &admission.signature_receipt);
+        let mut sources = [input, &selected, &signature]
+            .into_iter()
+            .map(|pin| {
+                json!({
+                    "source":pin,"apk":false,"complete_sha256_verified":true
+                })
+            })
+            .collect::<Vec<_>>();
+        let per_apk = admission.apk_total_bytes / admission.apk_file_count as u64;
+        for index in 0..admission.apk_file_count {
+            let bytes = if index + 1 == admission.apk_file_count {
+                admission.apk_total_bytes - per_apk * index as u64
+            } else {
+                per_apk
+            };
+            sources.push(json!({"source":{
+                "path":format!("/public/{}/payloads/{index}.apk",admission.id),
+                "bytes":bytes,"sha256":fs::digest(index.to_string().as_bytes())
+            },"apk":true,"complete_sha256_verified":true}));
+        }
+        // The real verifier deliberately reports guest paths here, not the
+        // original paths above; recovery must not mistake this for substitution.
+        selected.path = format!(
+            "{}/selected{}-source-selection.json",
+            boot_public_apks::STAGE,
+            admission.package_count
+        )
+        .into();
+        signature.path = format!("{}/source-signatures.json", boot_public_apks::STAGE).into();
+        json!({"schema":"droidloom.public-apk-inputs-verified.v1",
+            "scope":"source_materials_only","import":input,
+            "package_count":admission.package_count,"apk_file_count":admission.apk_file_count,
+            "files_staged":false,"original_userdata_imported":false,
+            "applications_installed":0,"application_business_accepted":false,
+            "guest_qualified":false,"production_ready":false,"sources":sources,
+            "prospective_runtime_preparation_inputs":{"selection":selected,"source_receipt":signature}})
+    }
+
+    #[test]
+    fn first_once_new_admission_requires_exact_compiled_current41() -> Result<()> {
+        let current = compiled(CURRENT_BATCH);
+        assert_eq!((current.package_count, current.apk_file_count), (41, 67));
+        let input = once_input(&current);
+        require_current_first_once_input(&input)?;
+        first_once_report(&input, &once_report(&current, &input), &current)?;
+        for old in [
+            LEGACY_ONCE_BATCH,
+            "p4-public-apk-candidate-4b91-r5",
+            "p4-public-apk-candidate-4b91-r7",
+        ] {
+            assert!(require_current_first_once_input(&once_input(&compiled(old))).is_err());
+        }
+        let mut changed = input.clone();
+        changed.bytes += 1;
+        assert!(require_current_first_once_input(&changed).is_err());
+        changed = input;
+        changed.sha256 = "0".repeat(64);
+        assert!(require_current_first_once_input(&changed).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn first_once_recovery_preserves_only_exact_r6_or_current41_history() -> Result<()> {
+        for id in [LEGACY_ONCE_BATCH, CURRENT_BATCH] {
+            let admission = compiled(id);
+            let input = once_input(&admission);
+            verify_returned_first_once_public_inputs(&input, &once_report(&admission, &input))?;
+        }
+        for id in [
+            "p4-public-apk-candidate-4b91-r5",
+            "p4-public-apk-candidate-4b91-r7",
+        ] {
+            let admission = compiled(id);
+            let input = once_input(&admission);
+            assert!(
+                verify_returned_first_once_public_inputs(&input, &once_report(&admission, &input))
+                    .is_err()
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn first_once_recovery_rejects_mixed_pins_counts_byte_rosters_and_runtime_credit() -> Result<()>
+    {
+        let current = compiled(CURRENT_BATCH);
+        let old = compiled(LEGACY_ONCE_BATCH);
+        let input = once_input(&current);
+        let old_input = once_input(&old);
+        let valid = once_report(&current, &input);
+        assert!(
+            verify_returned_first_once_public_inputs(&input, &once_report(&old, &old_input))
+                .is_err()
+        );
+        assert!(verify_returned_first_once_public_inputs(&old_input, &valid).is_err());
+        for case in 0..12 {
+            let mut changed = valid.clone();
+            match case {
+                0 => changed["import"]["path"] = json!("/public/another/IMPORT.json"),
+                1 => {
+                    changed["prospective_runtime_preparation_inputs"]["selection"]["sha256"] =
+                        json!(old.selection.sha256)
+                }
+                2 => {
+                    changed["prospective_runtime_preparation_inputs"]["source_receipt"]["bytes"] =
+                        json!(old.signature_receipt.bytes)
+                }
+                3 => changed["package_count"] = json!(39),
+                4 => changed["apk_file_count"] = json!(65),
+                5 => {
+                    changed["sources"][3]["source"]["bytes"] =
+                        json!(changed["sources"][3]["source"]["bytes"].as_u64().unwrap() + 1)
+                }
+                6 => {
+                    changed["sources"].as_array_mut().unwrap().pop();
+                }
+                7 => changed["sources"][0]["complete_sha256_verified"] = json!(false),
+                8 => changed["sources"][1]["source"]["sha256"] = json!("0".repeat(64)),
+                9 => changed["applications_installed"] = json!(1),
+                10 => changed["production_ready"] = json!(true),
+                _ => changed["files_staged"] = json!(true),
+            }
+            assert!(
+                verify_returned_first_once_public_inputs(&input, &changed).is_err(),
+                "case {case}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn first_once_source_table_cannot_alias_current_and_historical_imports() {
+        let mut value: Value = serde_json::from_str(ADMISSIONS).unwrap();
+        let current = value["batches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == CURRENT_BATCH)
+            .unwrap()["normal_import"]
+            .clone();
+        let historical = value["batches"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|row| row["id"] == LEGACY_ONCE_BATCH)
+            .unwrap();
+        historical["normal_import"] = current;
+        assert!(admissions(&value.to_string()).is_err());
+    }
+
+    #[test]
+    fn first_once_complete_file_bytes_cannot_be_replaced_by_a_claimed_pin() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("IMPORT.json");
+        std::fs::write(&path, b"original material bytes")?;
+        let input = crate::boot_files::pin_file(&path)?;
+        let mut source = table(CURRENT_BATCH);
+        source["batches"][0]["normal_import"] = json!({"bytes":input.bytes,"sha256":input.sha256});
+        first_once_admission(&source.to_string(), &input, false)?;
+        crate::boot_files::checked_file(&input)?;
+        // Same size, different complete payload: retaining the old caller pin
+        // cannot pass the real verifier's checked-file boundary.
+        std::fs::write(&path, b"tampered material bytes")?;
+        assert_eq!(std::fs::metadata(&path)?.len(), input.bytes);
+        assert!(crate::boot_files::checked_file(&input).is_err());
+        let changed = crate::boot_files::pin_file(&path)?;
+        assert!(first_once_admission(&source.to_string(), &changed, false).is_err());
+        Ok(())
     }
     #[test]
     fn compiled_working_material_policy_has_current_41_and_distinct_first_once_history() {

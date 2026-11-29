@@ -32,6 +32,8 @@ mod gallery_resources;
 mod native_application_ui_entry;
 pub use application_leaf_unit::{NativeOwnedLeafUnit, OwnedLeafProfile};
 pub use native_application_ui_entry::{
+    NativeBrowserFixture, NativeBrowserOpen, native_browser_open_window_seconds,
+    native_browser_reference_rgba,
     NativeGmsIdentityEvidence, observe_native_gms_identity,
     NativeFamilyUiEvidence, family_ui_retained_members_bound, family_ui_window_seconds, observe_native_family_ui,
     CameraPhotoCaseObservation, CameraPhotoObservation, CameraPhotoSceneObservation,
