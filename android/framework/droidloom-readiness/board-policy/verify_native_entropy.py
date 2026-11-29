@@ -17,7 +17,7 @@ EXPECTED = {
 }
 SOURCE_PINS = {
     "runtime/droidloom-early-boot/linux_run_label.c":
-        (88695, "2b077a453505bd7d9912a105993effe16c4278bc9cd247c300b3af0a66716d60"),
+        (88715, "50d8af87e078ff3c4eb3465d52d70d61c36632c54a16238e569dcee9b07cd6e9"),
     "runtime/droidloom-early-boot/linux_run_label.h":
         (4939, "cf67eb6b96cf8bf09e0b70c763b3407c10fd4ee5580ade5761579f368eadaf94"),
     "runtime/droidloom-early-boot/board_init.c":

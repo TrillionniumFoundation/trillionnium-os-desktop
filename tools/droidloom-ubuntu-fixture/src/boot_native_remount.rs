@@ -1,4 +1,4 @@
-//! Admit the exact normal remount unit and its two executable package inodes.
+//! Admit the two normal remount executables and both selected systemd units.
 //! This is a read-only check of a newly materialized complete native root.
 use crate::complete_native::{CompleteManifest, normalize_package};
 use crate::complete_snapshot::Snapshot;
@@ -81,6 +81,10 @@ fn validate(c: &Closure) -> Result<()> {
         ),
         (
             "/usr/lib/systemd/system/systemd-remount-fs.service",
+            (0o644, "p4_linux_unit_file_t", "p4_linux_unit_file_t"),
+        ),
+        (
+            "/usr/lib/systemd/system/tmp.mount",
             (0o644, "p4_linux_unit_file_t", "p4_linux_unit_file_t"),
         ),
     ]);
@@ -216,6 +220,33 @@ mod tests {
         assert!(validate(&c).is_err());
         let mut c: Closure = serde_json::from_str(SOURCE).unwrap();
         c.files[0].path = "/usr/bin/umount".into();
+        assert!(validate(&c).is_err());
+    }
+
+    #[test]
+    fn remount_contract_requires_the_selected_tmp_mount_unit() {
+        let mut c: Closure = serde_json::from_str(SOURCE).unwrap();
+        validate(&c).unwrap();
+        let index = c
+            .files
+            .iter()
+            .position(|r| r.path == "/usr/lib/systemd/system/tmp.mount")
+            .unwrap();
+        let selected = c.files.remove(index);
+        assert!(validate(&c).is_err());
+        c.files.insert(index, selected.clone());
+        validate(&c).unwrap();
+
+        c.files[index].path = "/usr/lib/systemd/system/var-tmp.mount".into();
+        assert!(validate(&c).is_err());
+        c.files[index] = selected.clone();
+        c.files[index].mode = 0o755;
+        assert!(validate(&c).is_err());
+        c.files[index] = selected.clone();
+        c.files[index].target_type = "p4_linux_remount_exec_t".into();
+        assert!(validate(&c).is_err());
+        c.files[index] = selected.clone();
+        c.files.push(selected);
         assert!(validate(&c).is_err());
     }
 

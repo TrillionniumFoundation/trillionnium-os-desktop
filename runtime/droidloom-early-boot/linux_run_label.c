@@ -883,7 +883,7 @@ static int tmpfiles_run_identity(const struct droidloom_linux_run *run,
 {
     struct stat held, named;
     struct statfs fs;
-    uint64_t found, named_mount;
+    uint64_t found = 0, named_mount = 0;
     if (!run || run->fd < 0)
         return vt_fail(EINVAL);
     int fd = vt_open_path(AT_FDCWD, "/run", true);
@@ -928,7 +928,7 @@ static int tmpfiles_verify(const struct droidloom_linux_run *run,
 {
     struct stat current, named;
     struct statfs fs;
-    uint64_t parent_mount, current_mount, named_mount;
+    uint64_t parent_mount = 0, current_mount = 0, named_mount = 0;
     if (!held || !held->prepared || held->directory.fd < 0)
         return vt_fail(EINVAL);
     if (tmpfiles_run_identity(run, &parent_mount) < 0 ||

@@ -103,8 +103,8 @@ DROPIN_SHA256 = '6a8391acd73957bfc0a81aa8b2353e702c120342aeee2d1b2b4f05244f895a7
 DROPIN_BYTES = 240
 EARLY_FILES = {'runtime/droidloom-early-boot/board_policy.c': (58619,
                                                  'feb5ad943565e5ee8f716c8c86ee3d9bd874d433959636c271100faf207daa43'),
- 'runtime/droidloom-early-boot/linux_run_label.c': (88695,
-                                                    '2b077a453505bd7d9912a105993effe16c4278bc9cd247c300b3af0a66716d60'),
+ 'runtime/droidloom-early-boot/linux_run_label.c': (88715,
+                                                    '50d8af87e078ff3c4eb3465d52d70d61c36632c54a16238e569dcee9b07cd6e9'),
  'runtime/droidloom-early-boot/linux_run_label.h': (4939,
                                                     'cf67eb6b96cf8bf09e0b70c763b3407c10fd4ee5580ade5761579f368eadaf94')}
 
