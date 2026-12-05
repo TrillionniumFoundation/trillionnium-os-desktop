@@ -1,0 +1,48 @@
+--- a/bounded_unlink-r1.py
++++ b/bounded-unlink-shared-ctime.py
+@@ -1,5 +1,6 @@
+ def bounded_unlink(rootfd, nodes, progress):
+     removed_links = collections.Counter()
++    expected_ctime = {}
+     removed = 0
+     files = [r for r in nodes if r and not stat.S_ISDIR(nodes[r]["m"])]
+     dirs = [r for r in nodes if r and stat.S_ISDIR(nodes[r]["m"])]
+@@ -7,24 +8,35 @@
+         before()
+         parent, sep, leaf = rel.rpartition("/")
+         fd = relative_dir(rootfd, parent)
++        held = None
+         try:
+             expected = nodes[rel]
+-            now = snapshot(os.stat(leaf, dir_fd=fd, follow_symlinks=False))
++            held = os.open(leaf, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
++            now = snapshot(os.fstat(held))
++            need(snapshot(os.stat(leaf, dir_fd=fd, follow_symlinks=False)) == now,
++                 "original member name changed at O_PATH open: " + rel)
+             identity = (expected["d"], expected["i"])
+             count = removed_links[identity]
+             for key in ["d", "i", "m", "u", "g", "z", "mt", "b"]:
+                 need(now[key] == expected[key], "original member changed before unlink: " + rel)
+             need(now["n"] == expected["n"] - count, "link count changed outside owned unlink: " + rel)
+-            if count == 0:
+-                need(now["ct"] == expected["ct"], "member ctime changed before unlink: " + rel)
++            need(now["ct"] == expected_ctime.get(identity, expected["ct"]),
++                 "member ctime differs from owned unlink ledger: " + rel)
+             if "l" in expected:
+                 need(os.readlink(leaf, dir_fd=fd) == expected["l"], "symlink target changed")
+             os.unlink(leaf, dir_fd=fd)
++            after = snapshot(os.fstat(held))
++            need(all(after[key] == now[key] for key in ["d", "i", "m", "u", "g", "z", "mt", "b"])
++                 and after["n"] == now["n"] - 1,
++                 "held original inode changed outside the one unlink: " + rel)
++            expected_ctime[identity] = after["ct"]
+             removed_links[identity] += 1
+             removed += 1
+             if removed % 2000 == 0:
+                 progress(removed)
+         finally:
++            if held is not None:
++                os.close(held)
+             os.close(fd)
+     for rel in sorted(dirs, key=lambda r: (r.count("/"), r), reverse=True):
+         before()

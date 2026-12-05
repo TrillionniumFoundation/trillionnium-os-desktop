@@ -1,0 +1,63 @@
+{
+  "schema": "p4.pdd-saved-products-focused-tests.v1",
+  "source_base": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
+  "tests": [
+    {
+      "package": "droidloom-supervisor",
+      "argv": [
+        "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "-p",
+        "droidloom-supervisor",
+        "--lib",
+        "pinduoduo_saved_products",
+        "--",
+        "--nocapture"
+      ],
+      "started_utc": "2026-12-05T16:28:30Z",
+      "finished_utc": "2026-12-05T16:30:03Z",
+      "exit_code": 0,
+      "exactly_one_passed": true,
+      "expected_test_name": "pinduoduo_saved_products_cannot_alias_cart_or_another_account_contract",
+      "stdout_path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PDD-SAVED-PRODUCTS-TEST-r30-r1-droidloom-supervisor.stdout",
+      "stderr_path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PDD-SAVED-PRODUCTS-TEST-r30-r1-droidloom-supervisor.stderr"
+    },
+    {
+      "package": "droidloom-applications",
+      "argv": [
+        "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "-p",
+        "droidloom-applications",
+        "--lib",
+        "pinduoduo_saved_products",
+        "--",
+        "--nocapture"
+      ],
+      "started_utc": "2026-12-05T16:30:03Z",
+      "finished_utc": "2026-12-05T16:31:51Z",
+      "exit_code": 0,
+      "exactly_one_passed": true,
+      "expected_test_name": "pinduoduo_saved_products_requires_its_actual_surface_and_never_selects_a_write",
+      "stdout_path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PDD-SAVED-PRODUCTS-TEST-r30-r1-droidloom-applications.stdout",
+      "stderr_path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PDD-SAVED-PRODUCTS-TEST-r30-r1-droidloom-applications.stderr"
+    }
+  ],
+  "passed": true,
+  "runtime_ui_observed": false,
+  "candidate_sha256": {
+    "runtime/droidloom-applications/src/family_readonly_account.rs": "1695457e63a0d46183ba204d7b1db045dd40a08334aa2f225a2c834cc1537649",
+    "runtime/droidloom-applications/src/family_readonly_account_routes.rs": "27f483de4706268e42290cef23e9f43e912e8d625367aff1b8b43454fff6f058",
+    "runtime/droidloom-supervisor/src/native_account_readonly_contract.rs": "3cc007f00bbafead5d808e38f2dbdb11126fe8277f560e49091ebee56c8906ce"
+  }
+}

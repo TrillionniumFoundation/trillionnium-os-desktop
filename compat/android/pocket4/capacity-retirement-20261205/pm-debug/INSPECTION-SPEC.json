@@ -1,0 +1,123 @@
+{
+  "schema": "p4.exact-pm-debug-readonly-spec.v1",
+  "repository": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source",
+  "candidate_root": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/continuation-74dffb61/pm-target",
+  "candidate": "/home/qq/work/p4-continued-production-20261127-2ab09bea-r1/continuation-74dffb61/pm-target/debug",
+  "parent_node": [
+    66306,
+    72382183,
+    16832,
+    1000,
+    1000,
+    4,
+    4096,
+    1796402353048110085,
+    1796402353048110085
+  ],
+  "debug_node": [
+    66306,
+    72382185,
+    16832,
+    1000,
+    1000,
+    7,
+    4096,
+    1796447378791449920,
+    1796447378791449920
+  ],
+  "marker_node": [
+    66306,
+    72382988,
+    33152,
+    1000,
+    1000,
+    1,
+    248,
+    1796402353048631377,
+    1796402353048631377
+  ],
+  "debug_members": [
+    ".cargo-lock",
+    ".fingerprint",
+    "build",
+    "deps",
+    "droidloom-runtime-inputs",
+    "droidloom-source",
+    "droidloom-source.d",
+    "droidloom-update",
+    "examples",
+    "incremental",
+    "normal-complete-original-producer-build",
+    "normal-complete-original-producer-build.d",
+    "sms-original-guardian-check",
+    "sms-original-guardian-check.d"
+  ],
+  "source_guard": {
+    "schema": "p4.r32.exact-nine-frozen-source-comparison.v1",
+    "base_head": "34f4dbe04326a196d903928c509b092adba80acd",
+    "base_tree": "ec46e7ce11d55437d3775f7435e6cfca18ec1b4b",
+    "expected_git_status_stripped": "M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-application\n M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-privateprep\n M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification\n M android/framework/droidloom-readiness/board-policy/ubuntu-real-root-file_contexts\n M android/framework/droidloom-readiness/board-policy/verify_working_qualification.py\n M runtime/droidloom-supervisor/src/working_qualification.rs\n M runtime/droidloom-supervisor/src/working_qualification_source.rs\n M runtime/droidloom-supervisor/src/working_qualification_witness.rs\n?? runtime/droidloom-supervisor/src/working_qualification_inputs.rs",
+    "expected_staged_paths": [],
+    "files": {
+      "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-application": {
+        "bytes": 22110,
+        "sha256": "1c5f354df72eb5b8040c3dcc0126507de78e1b8da8af6de2c275066a4d571942"
+      },
+      "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-privateprep": {
+        "bytes": 33772,
+        "sha256": "35e0299d72937c9b01b5c07f2cfaae88a49b6322b4889eeb4f16734b9ff21320"
+      },
+      "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification": {
+        "bytes": 8510,
+        "sha256": "5036f7f811be09163c7ca5cea3a09f8084fba650ea329d264e7e2f19b95279f9"
+      },
+      "android/framework/droidloom-readiness/board-policy/ubuntu-real-root-file_contexts": {
+        "bytes": 49081,
+        "sha256": "5ff4cb6fc0c8353f97a95744a09d0f9f3b52e23ce4ffa0f08f73a5e34d60e4d8"
+      },
+      "android/framework/droidloom-readiness/board-policy/verify_working_qualification.py": {
+        "bytes": 304535,
+        "sha256": "2e1d4dccb7697f08890e17a607514a5b33bbc4580de7aacb08fb4273d6c8c67c"
+      },
+      "runtime/droidloom-supervisor/src/working_qualification.rs": {
+        "bytes": 26989,
+        "sha256": "2b6aeb16cbaf4e8f775af2391e4ec6c78dbddeb307810313214bcc91dc98f541"
+      },
+      "runtime/droidloom-supervisor/src/working_qualification_inputs.rs": {
+        "bytes": 23548,
+        "sha256": "b61c6ceabaee69f081ccb0d5969ea17c36aaa54f5896ad23128e4e92349cf381"
+      },
+      "runtime/droidloom-supervisor/src/working_qualification_source.rs": {
+        "bytes": 19489,
+        "sha256": "ea1d54e0120663665567e903ea3ee012de1088e106a2d9d7e00baebe6ac4ca11"
+      },
+      "runtime/droidloom-supervisor/src/working_qualification_witness.rs": {
+        "bytes": 10828,
+        "sha256": "355706491104f1cdc612b7c6a689ade47d6562667cc73ef1d5b217108da2c1f6"
+      }
+    },
+    "six_core_unchanged": {
+      "runtime/droidloom-supervisor/src/working_qualification_boot.rs": "fd12a3b3073266af78df2c7955949b838507047021d6c6318ed1a2b0f0235537",
+      "runtime/droidloom-supervisor/src/native_working_contract.rs": "507f2f31f2798e3ade851662735eda3236ac9d0d322c1fad8ef7d6a6181311a7",
+      "runtime/droidloom-supervisor/src/normal_boot_contract.rs": "2e7da754d3ed48f0ea399f76c2f9eeecfaecc2c85be0f1d96b818a090f982c2a",
+      "runtime/droidloom-supervisor/src/production_commit_source.rs": "6d14505e8f48c887513aeb018c3c2039db71c6831c84eba689eed4c8e5f32a42",
+      "runtime/droidloom-supervisor/src/physical_qualification_socket.rs": "a43053dbdd5a076728cef5066fc166b38d8e777bb04752d35bdd41a4fd0ba59d",
+      "runtime/droidloom-applications/src/working_dispatch.rs": "240938db82626e69e81d4d151f12619ad03a4fe9cf8638cde790cf9f311395c8"
+    },
+    "actual_fixture_receipt_sha256": "2ff6a8982ebd846d2e6c5cfc57250f48cd95e51529ced3d11287c5810c8d298a",
+    "actual_label_receipt_sha256": "6df0c3fd959ba1b45bb90021585f6746996322e609cebe37bb97f690cd4de30a",
+    "source_writer_frozen": true,
+    "actual_future_snapshot_required": true,
+    "source_is_clean": false
+  },
+  "control_roots": [
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1",
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff",
+    "/home/qq/work/p4-webview15958-post-native-077a-20261205-r1/controls"
+  ],
+  "prior_layout": {
+    "path": "/workspace/scratch/cc15097a39fc/p4-capacity-results/p4-secondary-layouts-offload-qualification-r1.json",
+    "sha256": "585c6ac2bb956be27d21407f2cbbd1ecd14eb18b751f3c35afcda1ace695863e"
+  },
+  "authorized_effects": "audit files only; no rename/unlink/stop/signal"
+}

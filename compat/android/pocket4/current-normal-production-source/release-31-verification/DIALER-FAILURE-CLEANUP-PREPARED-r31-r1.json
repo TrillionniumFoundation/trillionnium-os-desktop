@@ -1,0 +1,28 @@
+{
+  "schema": "p4.dialer-failure-cleanup-source-prepared.v1",
+  "source": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source",
+  "base_head": "984c31bee28894c990e65cb9485a0c6fc711b661",
+  "source_patch_review_sha256": "7f48314e702cd6d41b3f040269538789f36731d703d89c0b0891f142546e4cb0",
+  "files_before_sha256": {
+    "packaging/arch/version.json": "befc76f90f551a2494c0c885a0297de6caaf775453992c983c1e330ed5578ccc",
+    "runtime/droidloom-applications/src/family_dialer_case.rs": "40cf4b20af87f0fa3bed16d9fffa2c263c5b10edcacabbdb1bf364df6cae9d17",
+    "runtime/droidloom-supervisor/src/native_application_ui_telephone.rs": "de21e27f66ec910509b26a0ac1357a38b45531a5e2e93d7ad683ee27f784301c"
+  },
+  "candidate_sha256": {
+    "runtime/droidloom-applications/src/family_dialer_case.rs": "2ede9f3eb1f5a42fe719e1796e169b638bf033101226f0962e2d4e2f127cb6b0",
+    "runtime/droidloom-supervisor/src/native_application_ui_telephone.rs": "1034937d6981d0a4daac0e4fe1d1f2263a5e9f8a0893b18e0163670920cb9076"
+  },
+  "formatting": [
+    {
+      "path": "runtime/droidloom-supervisor/src/native_application_ui_telephone.rs",
+      "only_new_test_function": true,
+      "original_block_bytes": 3752,
+      "formatted_block_bytes": 3711
+    }
+  ],
+  "package_release_before": 30,
+  "communication_actions_executed": false,
+  "active_token_cloned": false,
+  "original_trip_deadline_unchanged": true,
+  "already_attempted_effect_retry": false
+}

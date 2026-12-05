@@ -1,0 +1,1096 @@
+{
+  "aosp": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-aosp-isolation-r1/source",
+  "argv": [
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/producer-r8/droidloom-update",
+    "--source",
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source",
+    "-j",
+    "4",
+    "complete-android17-r2-build",
+    "--aosp",
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-aosp-isolation-r1/source",
+    "--engine",
+    "/home/qq/work/p4-vendor-source-fix-20261118-162b-r1/teto-engine-source-r1",
+    "--work",
+    "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/work",
+    "--out",
+    "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/out",
+    "--linux-board",
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/android/framework/droidloom-readiness/board-policy/pocket4-linux-board.cil",
+    "--rust-toolchain",
+    "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu",
+    "--ubuntu-apparmor-archive",
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/inputs/ubuntu-apparmor.profiles",
+    "--publish-pocket4"
+  ],
+  "build_cpus": [
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "closed_public_inputs": [
+    {
+      "pin": {
+        "f9": [
+          66306,
+          69747293,
+          33024,
+          1,
+          1000,
+          1000,
+          5663265,
+          1796472672297947042,
+          1796472672318044800
+        ],
+        "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/inputs/ubuntu-apparmor.profiles",
+        "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/inputs/ubuntu-apparmor.profiles",
+        "sha256": "16ad7370417d3ae76e5b873371a315681078e67a44c70672aa4043875be92889"
+      },
+      "role": "ubuntu_apparmor"
+    },
+    {
+      "pin": {
+        "f9": [
+          66306,
+          69739860,
+          33188,
+          1,
+          1000,
+          1000,
+          23912,
+          1796472654743592076,
+          1796472654743592076
+        ],
+        "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/android/framework/droidloom-readiness/board-policy/pocket4-linux-board.cil",
+        "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/android/framework/droidloom-readiness/board-policy/pocket4-linux-board.cil",
+        "sha256": "f3ac05e9bce4b6f9e0264e5df8937ad3469a9897133f07dd2fd34570da6b9772"
+      },
+      "role": "linux_board"
+    },
+    {
+      "pin": {
+        "f9": [
+          66306,
+          69762439,
+          33152,
+          1,
+          1000,
+          1000,
+          2803,
+          1796491654899667503,
+          1796491654899667503
+        ],
+        "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PRODUCER-RESULT-r8.json",
+        "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/PRODUCER-RESULT-r8.json",
+        "sha256": "374b20c565cadbda4a98d007d515b3dfc36a0173a31d9bdcead8728df7544c22"
+      },
+      "role": "current_producer_receipt"
+    }
+  ],
+  "controller_cpu": 24,
+  "engine": "/home/qq/work/p4-vendor-source-fix-20261118-162b-r1/teto-engine-source-r1",
+  "environment": {
+    "HOME": "/home/qq",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "LOGNAME": "qq",
+    "PATH": "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "RUSTC": "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin/rustc",
+    "RUSTDOC": "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin/rustdoc",
+    "RUSTFLAGS": "-C target-feature=-crt-static",
+    "TMPDIR": "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/tmp",
+    "USER": "qq"
+  },
+  "free_floor_bytes": 137438953472,
+  "inputs_ready": false,
+  "jobs": 4,
+  "linux_board": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/android/framework/droidloom-readiness/board-policy/pocket4-linux-board.cil",
+  "memory_max_bytes": 68719476736,
+  "native22_fresh_name": "full-normal-native22-r1",
+  "native22_helper": {
+    "f9": [
+      66306,
+      82466529,
+      33261,
+      1,
+      0,
+      0,
+      430757456,
+      1796491794693944626,
+      1796491795523915135
+    ],
+    "path": "/usr/libexec/droidloom-build-inputs/apps41/64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42/droidloom-update",
+    "resolved": "/usr/libexec/droidloom-build-inputs/apps41/64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42/droidloom-update",
+    "sha256": "9ef63d28e5da91158d14b6952ba7c265a53088d93195c8105813dd723bb625bd"
+  },
+  "native22_original_base_f9": [
+    66306,
+    11309043,
+    16832,
+    2,
+    0,
+    0,
+    4096,
+    1796325224095390047,
+    1796325224095390047
+  ],
+  "native22_original_inputs": [
+    {
+      "f9": [
+        66306,
+        11272596,
+        33060,
+        1,
+        0,
+        0,
+        379516,
+        1795658963642633171,
+        1795658963642633171
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/apparmor/apparmor-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/apparmor/apparmor-old.deb",
+      "sha256": "8621170a44534ef32ab4f7e26a5cacabb2077a5a95bcb5236c0652f118032820"
+    },
+    {
+      "f9": [
+        66306,
+        11800475,
+        33024,
+        1,
+        0,
+        0,
+        73680,
+        1796437668269588447,
+        1796437668269588447
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95-1ubuntu1+p4radio25.debian.tar.xz",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95-1ubuntu1+p4radio25.debian.tar.xz",
+      "sha256": "c22ae37bea563506f8aa649b4c9f2e4d903aac28ce9364b0833cd8d23f045c31"
+    },
+    {
+      "f9": [
+        66306,
+        11800477,
+        33024,
+        1,
+        0,
+        0,
+        2374,
+        1796437668270588412,
+        1796437668270588412
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95-1ubuntu1+p4radio25.dsc",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95-1ubuntu1+p4radio25.dsc",
+      "sha256": "17769b4536a52e148878e2e738a26dc86358d805904602b99d91a3d4d90285c8"
+    },
+    {
+      "f9": [
+        66306,
+        11800514,
+        33024,
+        1,
+        0,
+        0,
+        1415596,
+        1796437668271588376,
+        1796437668271588376
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95.orig.tar.xz",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25-uac-r1/modemmanager_1.25.95.orig.tar.xz",
+      "sha256": "4d93ffd677b4c9f7f773197a77bfe2cc40f3a6fea94409f91ffd51dd7c20c64d"
+    },
+    {
+      "f9": [
+        66306,
+        11309390,
+        33024,
+        1,
+        0,
+        0,
+        74750,
+        1796405093318756316,
+        1796405093318756316
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/gir1.2-modemmanager-1.0_1.25.95-1ubuntu1_amd64.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/gir1.2-modemmanager-1.0_1.25.95-1ubuntu1_amd64.deb",
+      "sha256": "383c147b6f8a19d22eb63ac60bed725679fd6b072b11e296c20e3fed31e4d5d4"
+    },
+    {
+      "f9": [
+        66306,
+        11309391,
+        33024,
+        1,
+        0,
+        0,
+        251764,
+        1796405093320160651,
+        1796405093320160651
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/libmm-glib-dev_1.25.95-1ubuntu1_amd64.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/libmm-glib-dev_1.25.95-1ubuntu1_amd64.deb",
+      "sha256": "5f4cbb80d73ab06911f4802d19f144e4e57bac8236736152a42727806f3caa03"
+    },
+    {
+      "f9": [
+        66306,
+        11309392,
+        33024,
+        1,
+        0,
+        0,
+        260106,
+        1796405093321077779,
+        1796405093321077779
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/libmm-glib0_1.25.95-1ubuntu1_amd64.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/libmm-glib0_1.25.95-1ubuntu1_amd64.deb",
+      "sha256": "8f77d6a2bbc4900ba736de74f62b2d78bb5d73e84383ac46e95936131ec92c89"
+    },
+    {
+      "f9": [
+        66306,
+        11309393,
+        33024,
+        1,
+        0,
+        0,
+        66308,
+        1796405093322176461,
+        1796405093322176461
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/modemmanager-dev_1.25.95-1ubuntu1_amd64.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/modemmanager-dev_1.25.95-1ubuntu1_amd64.deb",
+      "sha256": "2462b49f546283c7e017a606b56de5e541493a8ed8617c156e784109a43df3bc"
+    },
+    {
+      "f9": [
+        66306,
+        11309396,
+        33024,
+        1,
+        0,
+        0,
+        1177868,
+        1796405093323756140,
+        1796405093323756140
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/modemmanager_1.25.95-1ubuntu1_amd64.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/modemmanager-radio-r25/modemmanager_1.25.95-1ubuntu1_amd64.deb",
+      "sha256": "230439882a79b3f1fd11ed715b658f86213e6355a4b5ed38ee91cbd1f71aface"
+    },
+    {
+      "f9": [
+        66306,
+        11272488,
+        33060,
+        1,
+        0,
+        0,
+        246294,
+        1795658963450730791,
+        1795658963450730791
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-gdm.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-gdm.deb",
+      "sha256": "6d979c79ce3492236e9a2467c5a11e4f5355f087f08ca0dfc0e0e3320b5d2aae"
+    },
+    {
+      "f9": [
+        66306,
+        11272490,
+        33060,
+        1,
+        0,
+        0,
+        10004,
+        1795658963452528288,
+        1795658963452528288
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-gir.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-gir.deb",
+      "sha256": "a82639e1bb188eeb7cf985f3739427d6e701cbeb69526c020eb39a780570b8ee"
+    },
+    {
+      "f9": [
+        66306,
+        11272492,
+        33060,
+        1,
+        0,
+        0,
+        51292,
+        1795658963453801143,
+        1795658963453801143
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libapparmor.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libapparmor.deb",
+      "sha256": "50570ebe581bbfeead4403571b75ee275955c6bcbd1b4bf342228772549162b9"
+    },
+    {
+      "f9": [
+        66306,
+        11272494,
+        33060,
+        1,
+        0,
+        0,
+        60486,
+        1795658963455181525,
+        1795658963455181525
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libgdm.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libgdm.deb",
+      "sha256": "044e3825d2979ebf3d3a6846f9fcd54d71c65ba6459e6704aec10b53f349e5c8"
+    },
+    {
+      "f9": [
+        66306,
+        11272496,
+        33060,
+        1,
+        0,
+        0,
+        90316,
+        1795658963456617044,
+        1795658963456617044
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libselinux.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/old-libselinux.deb",
+      "sha256": "3ce3aea44b2ec00780c48b1b8e1f7e672166ec3ccac14b0eae8890e55983061e"
+    },
+    {
+      "f9": [
+        66306,
+        11272498,
+        33060,
+        1,
+        0,
+        0,
+        120104,
+        1795658963458161550,
+        1795658963458161550
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-01.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-01.bin",
+      "sha256": "2e57678579e74b2c1bbc9eba8be75c1ad369fb6c0012c0dccc482dd647d0a717"
+    },
+    {
+      "f9": [
+        66306,
+        11272499,
+        33060,
+        1,
+        0,
+        0,
+        2671,
+        1795658963458877675,
+        1795658963458877675
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-02.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-02.bin",
+      "sha256": "8a1ff20b7db0f1bffb95460b6a608597b349674b7b894d40969d65e730220a45"
+    },
+    {
+      "f9": [
+        66306,
+        11272502,
+        33060,
+        1,
+        0,
+        0,
+        7613576,
+        1795658963471639291,
+        1795658963471639291
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-05.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-apparmor-05.bin",
+      "sha256": "c02ff05f1831a42940d8a20194ed05128b9535db44afec13088b5aae57863327"
+    },
+    {
+      "f9": [
+        66306,
+        11272508,
+        33060,
+        1,
+        0,
+        0,
+        115888,
+        1795658963480638969,
+        1795658963480638969
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-01.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-01.bin",
+      "sha256": "1b1e1b1aaf8ce0ed550c3ad7fc57d085b91251c154f94f9c844cefe8d439ef94"
+    },
+    {
+      "f9": [
+        66306,
+        11272509,
+        33060,
+        1,
+        0,
+        0,
+        2546,
+        1795658963482053191,
+        1795658963482053191
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-02.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-02.bin",
+      "sha256": "88e30e5b6f5fd1a5e602ba750bcd62f125a47793b58121eeaa1a802fc1c8867d"
+    },
+    {
+      "f9": [
+        66306,
+        11272512,
+        33060,
+        1,
+        0,
+        0,
+        1003888,
+        1795658963484638826,
+        1795658963484638826
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-05.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-gdm3-05.bin",
+      "sha256": "770159373512192410f412b5d0c4678ec1573f1ae4b39c81fe75861fe8890174"
+    },
+    {
+      "f9": [
+        66306,
+        11272516,
+        33060,
+        1,
+        0,
+        0,
+        40116,
+        1795658963488693247,
+        1795658963488693247
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-02.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-02.bin",
+      "sha256": "ccb7b3b6dea1c1239ff2324552e82bdeeee7b010a9af4078f0e2d2c6d64fc504"
+    },
+    {
+      "f9": [
+        66306,
+        11272517,
+        33060,
+        1,
+        0,
+        0,
+        2299,
+        1795658963489395233,
+        1795658963489395233
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-03.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-03.bin",
+      "sha256": "2dbdbbc080e12e55b7d54567601049894f63c00c4b01f25f9faaecf931cf1115"
+    },
+    {
+      "f9": [
+        66306,
+        11272524,
+        33060,
+        1,
+        0,
+        0,
+        205334,
+        1795658963492439446,
+        1795658963492439446
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-08.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-08.bin",
+      "sha256": "e7ee2c01dba64a0c35c9d7c9c0e06209d8186b325b0638a0d83f915cc3c101e8"
+    },
+    {
+      "f9": [
+        66306,
+        11272525,
+        33060,
+        1,
+        0,
+        0,
+        833,
+        1795658963492638539,
+        1795658963492638539
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-09.bin",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/native-five/source-libselinux-09.bin",
+      "sha256": "3529c5a905fdfa9e0a8e926ce0333f508213cccd9f6e35ca1011e37412042ca5"
+    },
+    {
+      "f9": [
+        66306,
+        11272599,
+        33060,
+        1,
+        0,
+        0,
+        175796,
+        1795658963644633099,
+        1795658963644633099
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libselinux-dev-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libselinux-dev-old.deb",
+      "sha256": "300abd658047ee4aeeef8e120c1950d1c253c0a4c27acf9999e232393a4fb385"
+    },
+    {
+      "f9": [
+        66306,
+        11272601,
+        33060,
+        1,
+        0,
+        0,
+        1366204,
+        1795658963650632884,
+        1795658963650632884
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libsystemd-dev-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libsystemd-dev-old.deb",
+      "sha256": "f074150505b62b572d3ff2c621be1b0a55bb860c7a497fde6563baf5d2371ab7"
+    },
+    {
+      "f9": [
+        66306,
+        11272603,
+        33060,
+        1,
+        0,
+        0,
+        22014,
+        1795658963654151525,
+        1795658963654151525
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libudev-dev-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/libudev-dev-old.deb",
+      "sha256": "e9e142b9b0f287a58dc0cef550bc8200cddad495fdf9ba6245c76be615d24048"
+    },
+    {
+      "f9": [
+        66306,
+        11272608,
+        33060,
+        1,
+        0,
+        0,
+        124792,
+        1795658963679173436,
+        1795658963679173436
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-cryptsetup-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-cryptsetup-old.deb",
+      "sha256": "8fb5cdacd68b3f6ab91ae621f953c859868c641d9aa07c6910da1a489393b2bf"
+    },
+    {
+      "f9": [
+        66306,
+        11272610,
+        33060,
+        1,
+        0,
+        0,
+        64626,
+        1795658963680797939,
+        1795658963680797939
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-dev-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-dev-old.deb",
+      "sha256": "c90b3b9ba3ca609ed4516303dbb13d7a9b7c7339b4e570786453e5e1f2ca9ac2"
+    },
+    {
+      "f9": [
+        66306,
+        11272612,
+        33060,
+        1,
+        0,
+        0,
+        40542,
+        1795658963682120833,
+        1795658963682120833
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-oomd-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/original-extras/systemd-oomd-old.deb",
+      "sha256": "c2c7b4e3e51384ee2de3870c44212233e34876764a495775f1db493ec6e6dde8"
+    },
+    {
+      "f9": [
+        66306,
+        11272540,
+        33060,
+        1,
+        0,
+        0,
+        226710,
+        1795658963527637287,
+        1795658963527637287
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libnss-systemd-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libnss-systemd-old.deb",
+      "sha256": "9dedf0a0680089779e1ea439b435f4793f8d477620b9ef430e00169e0d1540c3"
+    },
+    {
+      "f9": [
+        66306,
+        11272544,
+        33060,
+        1,
+        0,
+        0,
+        272986,
+        1795658963531637143,
+        1795658963531637143
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libpam-systemd-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libpam-systemd-old.deb",
+      "sha256": "872c0c6ffe9ce1f8c0574d8629834f17d1f0f1741fc371e9aa62cb282de9c47a"
+    },
+    {
+      "f9": [
+        66306,
+        11272548,
+        33060,
+        1,
+        0,
+        0,
+        2473420,
+        1795658963543636714,
+        1795658963543636714
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libsystemd-shared-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libsystemd-shared-old.deb",
+      "sha256": "c9b8ee0c0dff4f25a3d27b3d8ac344e7cc31d2f02fd65c75d818562a86aea8ab"
+    },
+    {
+      "f9": [
+        66306,
+        11272552,
+        33060,
+        1,
+        0,
+        0,
+        481432,
+        1795658963549636499,
+        1795658963549636499
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libsystemd0-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libsystemd0-old.deb",
+      "sha256": "b255521b18a289d40149e93aef1ee881fb8d25c16fa0993db97c4168f4f82bb1"
+    },
+    {
+      "f9": [
+        66306,
+        11272556,
+        33060,
+        1,
+        0,
+        0,
+        150822,
+        1795658963553303418,
+        1795658963553303418
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libudev1-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/libudev1-old.deb",
+      "sha256": "578af34e1b720ffdf3e816e168dd4719d06f2efd15cc0c193a34b9d9ee6237ca"
+    },
+    {
+      "f9": [
+        66306,
+        11272563,
+        33060,
+        1,
+        0,
+        0,
+        257024,
+        1795658963567635855,
+        1795658963567635855
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-new.debian.tar.xz",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-new.debian.tar.xz",
+      "sha256": "cdb5bcaa31aac8628b2b6db46740b6679e302b987fce49cb0d0cfc846e093907"
+    },
+    {
+      "f9": [
+        66306,
+        11272564,
+        33060,
+        1,
+        0,
+        0,
+        7936,
+        1795658963568635819,
+        1795658963568635819
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-new.dsc",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-new.dsc",
+      "sha256": "08baf3a2743332119166a805dc2a022d8ed17735fc8d8ea4cc6519fa54141f67"
+    },
+    {
+      "f9": [
+        66306,
+        11272566,
+        33060,
+        1,
+        0,
+        0,
+        3137006,
+        1795658963575635569,
+        1795658963575635569
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-old.deb",
+      "sha256": "f4189a9737929afa8c7e9fcb3cc86ec4d93982477d272c55e67fb4e34a0a13b8"
+    },
+    {
+      "f9": [
+        66306,
+        11272572,
+        33060,
+        1,
+        0,
+        0,
+        300016,
+        1795658963584635247,
+        1795658963584635247
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-resolved-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-resolved-old.deb",
+      "sha256": "e6f8f287f6c094d0999f6ed78018e9763d5450d8efa28fc30c64650e8c92de4f"
+    },
+    {
+      "f9": [
+        66306,
+        11272576,
+        33060,
+        1,
+        0,
+        0,
+        9420,
+        1795658963587635139,
+        1795658963587635139
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-sysv-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-sysv-old.deb",
+      "sha256": "23944d67a293918a2eecb4e3f0de747c8f0ad434805d638850f7bab50dff2923"
+    },
+    {
+      "f9": [
+        66306,
+        11272586,
+        33060,
+        1,
+        0,
+        0,
+        41176,
+        1795658963591026253,
+        1795658963591026253
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-timesyncd-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd-timesyncd-old.deb",
+      "sha256": "ad0162f0f7613ab91f95fd46f95b21e7d631441e4ab7643cb29bb32f2ccbd7c7"
+    },
+    {
+      "f9": [
+        66306,
+        11272587,
+        33060,
+        1,
+        0,
+        0,
+        17618264,
+        1795658963616634101,
+        1795658963616634101
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd.orig.tar.gz",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/systemd.orig.tar.gz",
+      "sha256": "6ac77a1baf0539b835193eec46cdb1c73abb42d7f87aa977009150e9d8375757"
+    },
+    {
+      "f9": [
+        66306,
+        11272591,
+        33060,
+        1,
+        0,
+        0,
+        1525236,
+        1795658963637633349,
+        1795658963637633349
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/udev-old.deb",
+      "resolved": "/var/lib/droidloom-qualification/p4-original-native22-credentials-release-4b91-r2/systemd/udev-old.deb",
+      "sha256": "8b7e29109bf3d0e32199b1f2111535740c9cb81e9d4273ec6f05682459cfc3f4"
+    },
+    {
+      "f9": [
+        66306,
+        12231156,
+        33188,
+        1,
+        0,
+        0,
+        407744,
+        1795567242305533554,
+        1795655255852590720
+      ],
+      "path": "/var/lib/droidloom-qualification/p4-systemd-credential-build-4b91-r6/root/var/lib/dpkg/status",
+      "resolved": "/var/lib/droidloom-qualification/p4-systemd-credential-build-4b91-r6/root/var/lib/dpkg/status",
+      "sha256": "05fc1f2f8aa33ea59eeef827c00d27a05737978d372baea89e2a2ddee9f64e57"
+    },
+    {
+      "f9": [
+        66306,
+        69742818,
+        33188,
+        1,
+        1000,
+        1000,
+        5732,
+        1796472655565883424,
+        1796472655565883424
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libselinux/p4-native-lsm-exec-attribute.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libselinux/p4-native-lsm-exec-attribute.patch",
+      "sha256": "a6218f989b03744ec1bf249be29de59201bf61efc4ec5007a6d4ab1846511116"
+    },
+    {
+      "f9": [
+        66306,
+        69742810,
+        33188,
+        1,
+        1000,
+        1000,
+        2724,
+        1796472655562019065,
+        1796472655562019065
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libapparmor/notify-login-test-fixture.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libapparmor/notify-login-test-fixture.patch",
+      "sha256": "e5ee2368787105e50d61e076e297185ebb314eba0aae63ab022a76b4900af009"
+    },
+    {
+      "f9": [
+        66306,
+        69742811,
+        33188,
+        1,
+        1000,
+        1000,
+        2654,
+        1796472655562528287,
+        1796472655562528287
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libapparmor/p4-readonly-socket-peer-lsm.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/libapparmor/p4-readonly-socket-peer-lsm.patch",
+      "sha256": "77e1b551509a0e888d16409e0c1d1a15fc7ea015a0bb3de37abeef63b747aa42"
+    },
+    {
+      "f9": [
+        66306,
+        69742801,
+        33188,
+        1,
+        1000,
+        1000,
+        42158,
+        1796472655557982181,
+        1796472655558097747
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-dynamic-directory-lifecycle.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-dynamic-directory-lifecycle.patch",
+      "sha256": "b7d664974982dac23a3ec2790d9f29e48490a96f5b4aa66e282b1be8db6b945a"
+    },
+    {
+      "f9": [
+        66306,
+        69742802,
+        33188,
+        1,
+        1000,
+        1000,
+        21048,
+        1796472655558609510,
+        1796472655558609510
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-dynamic-environment-credentials.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-dynamic-environment-credentials.patch",
+      "sha256": "dff79e6c432425d9c156a3bf536aece8eefdb2cb020c2c0cbf240804172c5cf7"
+    },
+    {
+      "f9": [
+        66306,
+        69742803,
+        33188,
+        1,
+        1000,
+        1000,
+        52395,
+        1796472655559193800,
+        1796472655559193800
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-persistent-inode-publication.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/gdm/p4-persistent-inode-publication.patch",
+      "sha256": "f19bb6b7154a2b82d00cedde5823e2898010b5b9cdc9b6318553d97a1e4738e2"
+    },
+    {
+      "f9": [
+        66306,
+        69742855,
+        33188,
+        1,
+        1000,
+        1000,
+        11765,
+        1796472655587435335,
+        1796472655587435335
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/systemd/p4-native-generator-tmpfs.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/systemd/p4-native-generator-tmpfs.patch",
+      "sha256": "4bde81c270d5208097f56d008527df24b2df9babe8ddfdbaa00089eb9b52c9d7"
+    },
+    {
+      "f9": [
+        66306,
+        69747143,
+        33188,
+        1,
+        1000,
+        1000,
+        153964,
+        1796472655570622887,
+        1796472655570622887
+      ],
+      "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/modemmanager/droidloom-owned-radio.patch",
+      "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source/packaging/ubuntu/modemmanager/droidloom-owned-radio.patch",
+      "sha256": "872f765391496b6210c6acea81658323a021297fd4186a2353d6cb655667847e"
+    }
+  ],
+  "native22_original_parent_chain": [
+    {
+      "f9": [
+        66306,
+        2,
+        16877,
+        20,
+        0,
+        0,
+        4096,
+        1795966498843907937,
+        1795966498843907937
+      ],
+      "names": null,
+      "path": "/",
+      "root_no_nonroot_write": true
+    },
+    {
+      "f9": [
+        66306,
+        107216897,
+        16877,
+        14,
+        0,
+        0,
+        4096,
+        1791041135359778760,
+        1791041135359778760
+      ],
+      "names": null,
+      "path": "/var",
+      "root_no_nonroot_write": true
+    },
+    {
+      "f9": [
+        66306,
+        107216903,
+        16877,
+        145,
+        0,
+        0,
+        12288,
+        1796495066570358134,
+        1796495066570358134
+      ],
+      "names": null,
+      "path": "/var/lib",
+      "root_no_nonroot_write": true
+    },
+    {
+      "f9": [
+        66306,
+        10878977,
+        16832,
+        325,
+        0,
+        0,
+        36864,
+        1796494640478314340,
+        1796494640478314340
+      ],
+      "names": null,
+      "path": "/var/lib/droidloom-qualification",
+      "root_no_nonroot_write": true
+    }
+  ],
+  "nofile": 1048576,
+  "normal_seconds": 86400,
+  "out": "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/out",
+  "package_release": 31,
+  "pending_inputs": [
+    "real signed native WebView exact ten original files and materializer terminal result",
+    "app-owned clean successor containing real tracked WebView SOURCE.json",
+    "same-successor actual producer and canonical root helper pins",
+    "reviewed fresh CPU/RAM budget and current original pin bookends"
+  ],
+  "producer": {
+    "f9": [
+      66306,
+      69999592,
+      33088,
+      1,
+      1000,
+      1000,
+      430757456,
+      1796491652833016460,
+      1796491654828944794
+    ],
+    "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/producer-r8/droidloom-update",
+    "resolved": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/producer-r8/droidloom-update",
+    "sha256": "9ef63d28e5da91158d14b6952ba7c265a53088d93195c8105813dd723bb625bd"
+  },
+  "publish_pocket4": true,
+  "repository": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/source",
+  "rust_toolchain": "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu",
+  "schema": "p4.current-full-normal-existing-volume-build.v1",
+  "source_head": "34f4dbe04326a196d903928c509b092adba80acd",
+  "source_tree": "ec46e7ce11d55437d3775f7435e6cfca18ec1b4b",
+  "tasks_max": 16384,
+  "tmp": "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/tmp",
+  "ubuntu_apparmor_archive": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/inputs/ubuntu-apparmor.profiles",
+  "unbound_business_qualification": [
+    "communication endpoints/explicit actions",
+    "real readonly account selections"
+  ],
+  "unit_cpus": [
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "webview_originals": [],
+  "work": "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1/work",
+  "working_communication_fixtures": null,
+  "working_readonly_fixtures": null,
+  "workspace_name": "full-normal-product-r1",
+  "workspace_path": "/run/p4-full-normal-volume-cc15097a-20261205-r1/mnt/full-normal-product-r1"
+}

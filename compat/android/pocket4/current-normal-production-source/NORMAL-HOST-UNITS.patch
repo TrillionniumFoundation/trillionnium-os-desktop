@@ -1,0 +1,262 @@
+diff --git a/packaging/arch/version.json b/packaging/arch/version.json
+index 2e21741..ad1dd4b 100644
+--- a/packaging/arch/version.json
++++ b/packaging/arch/version.json
+@@ -1,5 +1,5 @@
+ {
+   "version": "0.1.0",
+-  "release": 27,
++  "release": 28,
+   "architecture": "x86_64"
+ }
+diff --git a/tools/droidloom-update/src/normal_physical_receiver.rs b/tools/droidloom-update/src/normal_physical_receiver.rs
+index 3b339b5..4573184 100644
+--- a/tools/droidloom-update/src/normal_physical_receiver.rs
++++ b/tools/droidloom-update/src/normal_physical_receiver.rs
+@@ -25,6 +25,8 @@ use crate::normal_physical_wire::{
+ };
+ #[path = "normal_physical_unit_bindings.rs"]
+ mod unit_bindings;
++#[cfg(test)]
++pub(crate) use unit_bindings::UNITS as TEST_PUBLISHED_UNITS;
+ use crate::util::{Result, fail};
+ use droidloom_supervisor::production_identity::FirstIdentityReservation;
+ use sha2::{Digest, Sha256};
+diff --git a/tools/droidloom-update/src/normal_physical_service_quiescence.rs b/tools/droidloom-update/src/normal_physical_service_quiescence.rs
+index 7eeadba..5d8fe6b 100644
+--- a/tools/droidloom-update/src/normal_physical_service_quiescence.rs
++++ b/tools/droidloom-update/src/normal_physical_service_quiescence.rs
+@@ -1,4 +1,4 @@
+-//! Live read-only quiescence of the six fixed physical Droidloom services.
++//! Live read-only quiescence of the eight fixed physical Droidloom services.
+ //! The sole constructor borrows InstalledNative and its original maintenance
+ //! owner; neither saved state nor a comparison can construct this authority.
+ //! No LoadUnit, start, stop, enable, reload, signal or reboot operation exists.
+@@ -27,10 +27,12 @@ const SO_PEERPIDFD: c_int = 77;
+ const PROC_MAGIC: libc::c_long = 0x9fa0;
+ const NS_MAGIC: libc::c_long = 0x6e736673;
+ const CGROUP_MAGIC: libc::c_long = 0x63677270;
+-const UNITS: [&str; 6] = [
++pub(crate) const UNITS: [&str; 8] = [
+     "droidloom-working-qualification.service",
+     "droidloom-production.service",
+     "droidloom-instance-launcher.service",
++    "droidloom-instance-factory.service",
++    "droidloom-manager-label.service",
+     "droidloom-early-observer.service",
+     "droidloom-working-qualification-return.service",
+     "droidloom-host-health.service",
+@@ -1036,7 +1038,7 @@ struct UnitState {
+ fn fixed_unit_path(unit: &str) -> io::Result<String> {
+     require(
+         UNITS.contains(&unit),
+-        "query escaped the six compiled service names",
++        "query escaped the eight compiled service names",
+     )?;
+     let mut leaf = String::new();
+     for b in unit.bytes() {
+@@ -1541,7 +1543,7 @@ mod tests {
+     #[test]
+     fn normal_service_quiescence_return_cannot_hide_behind_missing_unit_files() {
+         let unit = "droidloom-working-qualification-return.service";
+-        assert_eq!(UNITS.len(), 6);
++        assert_eq!(UNITS.len(), 8);
+         assert!(UNITS.contains(&unit));
+         let path = fixed_unit_path(unit).unwrap();
+         assert_eq!(
+diff --git a/tools/droidloom-update/src/normal_physical_unit_bindings.rs b/tools/droidloom-update/src/normal_physical_unit_bindings.rs
+index b8572de..29b1851 100644
+--- a/tools/droidloom-update/src/normal_physical_unit_bindings.rs
++++ b/tools/droidloom-update/src/normal_physical_unit_bindings.rs
+@@ -1,5 +1,5 @@
+ //! The actual manager's ordered unit search paths and original absent fixed
+-//! service names. Publication replaces only the six same-owner /usr/lib
++//! service names. Publication replaces only the eight same-owner /usr/lib
+ //! unit slots; every higher-priority alias and drop-in remains absent.
+ use crate::normal_native22_install::InstalledNative;
+ use crate::normal_physical_publication_plan::PublishedNormalPublicRelease;
+@@ -22,17 +22,19 @@ use std::{
+ };
+ 
+ const PUBLISHED: &str = "/usr/lib/systemd/system";
+-const UNITS: [&str; 6] = [
++pub(crate) const UNITS: [&str; 8] = [
+     "droidloom-host-health.service",
+     "droidloom-working-qualification.service",
+     "droidloom-production.service",
+     "droidloom-instance-launcher.service",
++    "droidloom-instance-factory.service",
++    "droidloom-manager-label.service",
+     "droidloom-early-observer.service",
+     "droidloom-working-qualification-return.service",
+ ];
+ // The runtime peers require DropInPaths to be empty. Include each fixed
+ // service's dash-prefix hierarchy and the service-type-wide directory.
+-const DROP_INS: [&str; 13] = [
++const DROP_INS: [&str; 16] = [
+     "droidloom-host-.service.d",
+     "droidloom-host-health.service.d",
+     "service.d",
+@@ -44,6 +46,9 @@ const DROP_INS: [&str; 13] = [
+     "droidloom-working-qualification.service.d",
+     "droidloom-production.service.d",
+     "droidloom-instance-launcher.service.d",
++    "droidloom-instance-factory.service.d",
++    "droidloom-manager-.service.d",
++    "droidloom-manager-label.service.d",
+     "droidloom-early-observer.service.d",
+     "droidloom-working-qualification-return.service.d",
+ ];
+diff --git a/tools/droidloom-update/src/package.rs b/tools/droidloom-update/src/package.rs
+index b101788..6ca7476 100644
+--- a/tools/droidloom-update/src/package.rs
++++ b/tools/droidloom-update/src/package.rs
+@@ -86,6 +86,16 @@ const NORMAL_PRODUCTION_UNITS: &[&str] = &[
+     "droidloom-container-guest.socket",
+     "droidloom-early-observer.service",
+ ];
++// Only the normal publisher installs this boot-born dependency closure. The
++// portable payload keeps its templates inactive; the OCI container units are
++// not part of the original early-factory path.
++const NORMAL_SYSTEM_UNITS: &[&str] = &[
++    "droidloom-production.service",
++    "droidloom-instance-launcher.service",
++    "droidloom-instance-factory.service",
++    "droidloom-manager-label.service",
++    "droidloom-early-observer.service",
++];
+ pub(crate) const NORMAL_HOST_EMPTY_DIRECTORIES: &[(&str, u32)] = &[
+     ("var/lib/droidloom-mac-calibration", 0o700),
+     ("var/lib/droidloom-public-apks", 0o755),
+@@ -119,6 +129,9 @@ pub(crate) fn normal_host_layout() -> Result<std::collections::BTreeMap<std::pat
+             0o644,
+         )?;
+     }
++    for unit in NORMAL_SYSTEM_UNITS {
++        insert(Path::new("usr/lib/systemd/system").join(unit), 0o644)?;
++    }
+     for name in [
+         "droidloom-original-once.target",
+         "droidloom-original-once-return.service",
+@@ -198,6 +211,14 @@ pub(crate) fn stage_normal_host_files(repo: &Path, host: &Path, destination: &Pa
+     }
+     fs::DirBuilder::new().mode(0o700).create(destination)?;
+     production_host_files(repo, host, destination)?;
++    // Preserve independent same-generation originals at PID 1's actual lookup
++    // paths. This stages files only: no enable links or service operations.
++    for unit in NORMAL_SYSTEM_UNITS {
++        let template = destination.join("usr/share/droidloom/production").join(unit);
++        let target = destination.join("usr/lib/systemd/system").join(unit);
++        copy(&template, &target)?;
++        mode(&target, 0o644)?;
++    }
+     early_boot_package::stage_normal_native_configuration(destination)?;
+     Ok(())
+ }
+@@ -1146,6 +1167,106 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn normal_host_stage_supplies_target_units_and_original_factory_dependencies() {
++        let directory = tempfile::tempdir().unwrap();
++        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
++            .join("../..")
++            .canonicalize()
++            .unwrap();
++        let host = directory.path().join("release");
++        let runtime = directory.path().join("normal-host");
++        fs::create_dir(&host).unwrap();
++        for (_, binary) in NORMAL_HOST_BINARIES {
++            fs::write(host.join(binary), format!("package-copy fixture: {binary}")).unwrap();
++        }
++        stage_normal_host_files(&repo, &host, &runtime).unwrap();
++        let layout = normal_host_layout().unwrap();
++        assert_eq!(
++            std::collections::BTreeSet::from(crate::normal_physical_receiver::TEST_PUBLISHED_UNITS),
++            std::collections::BTreeSet::from(crate::normal_physical_service_quiescence::UNITS),
++            "published unit lookup and live PID 1 quiescence must protect the same dependency closure"
++        );
++
++        // Use the receiver's actual required roster, not another test-only
++        // list: each selected service must be a normal Host original.
++        for name in crate::normal_physical_receiver::TEST_PUBLISHED_UNITS {
++            let relative = Path::new("usr/lib/systemd/system").join(name);
++            let expected_mode = *layout
++                .get(&relative)
++                .expect("target unit absent from Host layout");
++            let metadata = fs::symlink_metadata(runtime.join(&relative)).unwrap();
++            assert!(metadata.is_file() && !metadata.file_type().is_symlink());
++            assert_eq!(metadata.nlink(), 1);
++            assert_eq!(metadata.mode() & 0o7777, expected_mode);
++            let body = fs::read_to_string(runtime.join(&relative)).unwrap();
++            for dependency in body
++                .lines()
++                .filter_map(|line| {
++                    let (key, value) = line.split_once('=')?;
++                    matches!(
++                        key,
++                        "Requires" | "BindsTo" | "PartOf" | "Wants" | "OnFailure"
++                    )
++                    .then_some(value)
++                })
++                .flat_map(str::split_whitespace)
++                .filter(|name| name.starts_with("droidloom-"))
++            {
++                let relative = Path::new("usr/lib/systemd/system").join(dependency);
++                assert!(
++                    layout.contains_key(&relative),
++                    "missing normal dependency: {dependency}"
++                );
++                assert!(
++                    runtime.join(relative).is_file(),
++                    "unstaged normal dependency: {dependency}"
++                );
++            }
++        }
++        for name in NORMAL_SYSTEM_UNITS {
++            let template = runtime.join("usr/share/droidloom/production").join(name);
++            let installed = runtime.join("usr/lib/systemd/system").join(name);
++            assert_eq!(fs::read(&installed).unwrap(), fs::read(&template).unwrap());
++            assert_eq!(
++                fs::read(&installed).unwrap(),
++                fs::read(repo.join("runtime/droidloom-supervisor/src").join(name)).unwrap()
++            );
++            assert_ne!(
++                fs::metadata(&installed).unwrap().ino(),
++                fs::metadata(&template).unwrap().ino()
++            );
++            assert!(!runtime.join("etc/systemd/system").join(name).exists());
++            assert!(
++                !runtime
++                    .join("etc/systemd/system/multi-user.target.wants")
++                    .join(name)
++                    .exists()
++            );
++        }
++        let factory = fs::read_to_string(
++            runtime.join("usr/lib/systemd/system/droidloom-instance-factory.service"),
++        )
++        .unwrap();
++        assert!(factory.lines().any(|line| line
++            == "ExecStart=/usr/lib/droidloom/production/current/droidloomd --adopt-early-factory"));
++        assert!(!factory.contains("--serve-early-instances"));
++        assert!(
++            !factory
++                .lines()
++                .any(|line| line == "[Install]" || line.starts_with("WantedBy="))
++        );
++        for legacy in [
++            "droidloom-container-entry.service",
++            "droidloom-container-guest.socket",
++            "droidloom-container-services.target",
++            "droidloom-container-oci.service",
++            "droidloomd.service",
++        ] {
++            assert!(!runtime.join("usr/lib/systemd/system").join(legacy).exists());
++        }
++    }
++
+     #[test]
+     fn portable_recipe_has_no_builder_identity_or_local_storage() {
+         let mut template: Value = serde_json::from_str(include_str!(

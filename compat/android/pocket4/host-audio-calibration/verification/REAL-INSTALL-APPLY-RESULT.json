@@ -1,0 +1,1055 @@
+{
+  "actions": [
+    {
+      "action": "publish_guard_noreplace",
+      "attempted": true,
+      "completed": true
+    },
+    {
+      "action": "atomic_replace",
+      "attempted": true,
+      "completed": true,
+      "name": "boot-hda-calibrate.py"
+    },
+    {
+      "action": "atomic_replace",
+      "attempted": true,
+      "completed": true,
+      "name": "usb-uplink-volume-boot.py"
+    },
+    {
+      "action": "start_unit",
+      "attempted": true,
+      "completed": true,
+      "name": "pocket4-voice-boot-calibration.service",
+      "start_us": 1796487495132750
+    },
+    {
+      "action": "start_unit",
+      "attempted": true,
+      "completed": true,
+      "name": "pocket4-usb-uplink-volume.service",
+      "start_us": 1796487496323406
+    }
+  ],
+  "boot_id_after": "35b00187-d384-4dc5-adbf-e74fa843b88c",
+  "boot_id_before": "35b00187-d384-4dc5-adbf-e74fa843b88c",
+  "checks": [
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/boot-hda-calibrate.py",
+        "--check"
+      ],
+      "comparison": {
+        "mixer_raw_limits": {
+          "Capture": [
+            0,
+            63
+          ],
+          "Internal Mic Boost": [
+            0,
+            3
+          ],
+          "Master": [
+            0,
+            87
+          ],
+          "PCM": [
+            0,
+            255
+          ],
+          "Speaker": [
+            0,
+            87
+          ]
+        },
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "mic": [
+            42,
+            513517,
+            58,
+            513509
+          ],
+          "speaker": [
+            39,
+            513516,
+            58,
+            513509
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/boot-hda-calibrate.py",
+      "stderr": "",
+      "stdout": "CALIBRATION_PREFLIGHT_PASS\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"speaker\": [39, 513516, 58, 513509], \"mic\": [42, 513517, 58, 513509]}, \"mixer_raw_limits\": {\"Master\": [0, 87], \"Capture\": [0, 63], \"Internal Mic Boost\": [0, 3], \"Speaker\": [0, 87], \"PCM\": [0, 255]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/usb-uplink-volume-boot.py",
+        "--check"
+      ],
+      "comparison": {
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "usb": [
+            51,
+            513518,
+            35,
+            513510
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/usb-uplink-volume-boot.py",
+      "stderr": "",
+      "stdout": "UPLINK_USB_IDENTITY_VERIFIED\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"usb\": [51, 513518, 35, 513510]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/boot-hda-calibrate.py",
+        "--check"
+      ],
+      "comparison": {
+        "mixer_raw_limits": {
+          "Capture": [
+            0,
+            63
+          ],
+          "Internal Mic Boost": [
+            0,
+            3
+          ],
+          "Master": [
+            0,
+            87
+          ],
+          "PCM": [
+            0,
+            255
+          ],
+          "Speaker": [
+            0,
+            87
+          ]
+        },
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "mic": [
+            42,
+            513517,
+            58,
+            513509
+          ],
+          "speaker": [
+            39,
+            513516,
+            58,
+            513509
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/boot-hda-calibrate.py",
+      "stderr": "",
+      "stdout": "CALIBRATION_PREFLIGHT_PASS\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"speaker\": [39, 513516, 58, 513509], \"mic\": [42, 513517, 58, 513509]}, \"mixer_raw_limits\": {\"Master\": [0, 87], \"Capture\": [0, 63], \"Internal Mic Boost\": [0, 3], \"Speaker\": [0, 87], \"PCM\": [0, 255]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+        "--check"
+      ],
+      "comparison": {
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "usb": [
+            51,
+            513518,
+            35,
+            513510
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+      "stderr": "",
+      "stdout": "UPLINK_USB_IDENTITY_VERIFIED\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"usb\": [51, 513518, 35, 513510]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/boot-hda-calibrate.py",
+        "--check"
+      ],
+      "comparison": {
+        "mixer_raw_limits": {
+          "Capture": [
+            0,
+            63
+          ],
+          "Internal Mic Boost": [
+            0,
+            3
+          ],
+          "Master": [
+            0,
+            87
+          ],
+          "PCM": [
+            0,
+            255
+          ],
+          "Speaker": [
+            0,
+            87
+          ]
+        },
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "mic": [
+            42,
+            513517,
+            58,
+            513509
+          ],
+          "speaker": [
+            39,
+            513516,
+            58,
+            513509
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/boot-hda-calibrate.py",
+      "stderr": "",
+      "stdout": "CALIBRATION_PREFLIGHT_PASS\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"speaker\": [39, 513516, 58, 513509], \"mic\": [42, 513517, 58, 513509]}, \"mixer_raw_limits\": {\"Master\": [0, 87], \"Capture\": [0, 63], \"Internal Mic Boost\": [0, 3], \"Speaker\": [0, 87], \"PCM\": [0, 255]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+        "--check"
+      ],
+      "comparison": {
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "usb": [
+            51,
+            513518,
+            35,
+            513510
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+      "stderr": "",
+      "stdout": "UPLINK_USB_IDENTITY_VERIFIED\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"usb\": [51, 513518, 35, 513510]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/boot-hda-calibrate.py",
+        "--check"
+      ],
+      "comparison": {
+        "mixer_raw_limits": {
+          "Capture": [
+            0,
+            63
+          ],
+          "Internal Mic Boost": [
+            0,
+            3
+          ],
+          "Master": [
+            0,
+            87
+          ],
+          "PCM": [
+            0,
+            255
+          ],
+          "Speaker": [
+            0,
+            87
+          ]
+        },
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "mic": [
+            42,
+            513517,
+            58,
+            513509
+          ],
+          "speaker": [
+            39,
+            513516,
+            58,
+            513509
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/boot-hda-calibrate.py",
+      "stderr": "",
+      "stdout": "CALIBRATION_PREFLIGHT_PASS\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"speaker\": [39, 513516, 58, 513509], \"mic\": [42, 513517, 58, 513509]}, \"mixer_raw_limits\": {\"Master\": [0, 87], \"Capture\": [0, 63], \"Internal Mic Boost\": [0, 3], \"Speaker\": [0, 87], \"PCM\": [0, 255]}}\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+        "--check"
+      ],
+      "comparison": {
+        "modem_guard": {
+          "birth_ticks": 635,
+          "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+          "original_pidfd_held": true,
+          "original_usb_fd_held": true,
+          "pid": 2597,
+          "unique_owner": ":1.18",
+          "usb_device_inode": [
+            25,
+            208791
+          ]
+        },
+        "nodes": {
+          "usb": [
+            51,
+            513518,
+            35,
+            513510
+          ]
+        }
+      },
+      "exit_code": 0,
+      "script": "/opt/pocket4-telephony/usb-uplink-volume-boot.py",
+      "stderr": "",
+      "stdout": "UPLINK_USB_IDENTITY_VERIFIED\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"usb\": [51, 513518, 35, 513510]}}\n"
+    }
+  ],
+  "completed_at_utc": "2026-12-05T16:18:16.907930+00:00",
+  "elapsed_seconds": 2.7487400830723345,
+  "formal_duplex_acceptance": false,
+  "installed": {
+    "boot-hda-calibrate.py": {
+      "bytes": 10576,
+      "f9": {
+        "st_ctime_ns": 1796487494618180327,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520612,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494540238729,
+        "st_nlink": 1,
+        "st_size": 10576,
+        "st_uid": 0
+      },
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6"
+    },
+    "modem_idle_guard.py": {
+      "bytes": 10504,
+      "f9": {
+        "st_ctime_ns": 1796487494600179862,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520614,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494541161656,
+        "st_nlink": 1,
+        "st_size": 10504,
+        "st_uid": 0
+      },
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 7033,
+      "f9": {
+        "st_ctime_ns": 1796487494634180741,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520613,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494540696190,
+        "st_nlink": 1,
+        "st_size": 7033,
+        "st_uid": 0
+      },
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79"
+    }
+  },
+  "installed_after": {
+    "boot-hda-calibrate.py": {
+      "bytes": 10576,
+      "f9": {
+        "st_ctime_ns": 1796487494618180327,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520612,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494540238729,
+        "st_nlink": 1,
+        "st_size": 10576,
+        "st_uid": 0
+      },
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6"
+    },
+    "modem_idle_guard.py": {
+      "bytes": 10504,
+      "f9": {
+        "st_ctime_ns": 1796487494600179862,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520614,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494541161656,
+        "st_nlink": 1,
+        "st_size": 10504,
+        "st_uid": 0
+      },
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 7033,
+      "f9": {
+        "st_ctime_ns": 1796487494634180741,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520613,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487494540696190,
+        "st_nlink": 1,
+        "st_size": 7033,
+        "st_uid": 0
+      },
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79"
+    }
+  },
+  "mixer_after": {
+    "argv": [
+      "/usr/bin/sudo",
+      "-n",
+      "-u",
+      "alex",
+      "--",
+      "/usr/bin/env",
+      "-i",
+      "PATH=/usr/bin:/bin",
+      "LANG=C",
+      "LC_ALL=C",
+      "XDG_RUNTIME_DIR=/run/user/1000",
+      "PIPEWIRE_REMOTE=pipewire-0",
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+      "/usr/bin/amixer",
+      "-c",
+      "Generic_1",
+      "scontents"
+    ],
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Simple mixer control 'Master',0\n  Capabilities: pvolume pvolume-joined pswitch pswitch-joined\n  Playback channels: Mono\n  Limits: Playback 0 - 87\n  Mono: Playback 87 [100%] [0.00dB] [on]\nSimple mixer control 'Headphone',0\n  Capabilities: pvolume pswitch\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 87\n  Mono:\n  Front Left: Playback 0 [0%] [-65.25dB] [off]\n  Front Right: Playback 0 [0%] [-65.25dB] [off]\nSimple mixer control 'Speaker',0\n  Capabilities: pvolume pswitch\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 87\n  Mono:\n  Front Left: Playback 87 [100%] [0.00dB] [on]\n  Front Right: Playback 87 [100%] [0.00dB] [on]\nSimple mixer control 'PCM',0\n  Capabilities: pvolume\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 255\n  Mono:\n  Front Left: Playback 253 [99%] [-0.40dB]\n  Front Right: Playback 253 [99%] [-0.40dB]\nSimple mixer control 'Mic Boost',0\n  Capabilities: volume\n  Playback channels: Front Left - Front Right\n  Capture channels: Front Left - Front Right\n  Limits: 0 - 3\n  Front Left: 0 [0%] [0.00dB]\n  Front Right: 0 [0%] [0.00dB]\nSimple mixer control 'Capture',0\n  Capabilities: cvolume cswitch\n  Capture channels: Front Left - Front Right\n  Limits: Capture 0 - 63\n  Front Left: Capture 23 [37%] [0.00dB] [on]\n  Front Right: Capture 23 [37%] [0.00dB] [on]\nSimple mixer control 'Auto-Mute Mode',0\n  Capabilities: enum\n  Items: 'Disabled' 'Enabled'\n  Item0: 'Disabled'\nSimple mixer control 'Internal Mic Boost',0\n  Capabilities: volume\n  Playback channels: Front Left - Front Right\n  Capture channels: Front Left - Front Right\n  Limits: 0 - 3\n  Front Left: 1 [33%] [10.00dB]\n  Front Right: 1 [33%] [10.00dB]\n"
+  },
+  "mixer_before": {
+    "argv": [
+      "/usr/bin/sudo",
+      "-n",
+      "-u",
+      "alex",
+      "--",
+      "/usr/bin/env",
+      "-i",
+      "PATH=/usr/bin:/bin",
+      "LANG=C",
+      "LC_ALL=C",
+      "XDG_RUNTIME_DIR=/run/user/1000",
+      "PIPEWIRE_REMOTE=pipewire-0",
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+      "/usr/bin/amixer",
+      "-c",
+      "Generic_1",
+      "scontents"
+    ],
+    "exit_code": 0,
+    "stderr": "",
+    "stdout": "Simple mixer control 'Master',0\n  Capabilities: pvolume pvolume-joined pswitch pswitch-joined\n  Playback channels: Mono\n  Limits: Playback 0 - 87\n  Mono: Playback 56 [64%] [-23.25dB] [on]\nSimple mixer control 'Headphone',0\n  Capabilities: pvolume pswitch\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 87\n  Mono:\n  Front Left: Playback 0 [0%] [-65.25dB] [off]\n  Front Right: Playback 0 [0%] [-65.25dB] [off]\nSimple mixer control 'Speaker',0\n  Capabilities: pvolume pswitch\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 87\n  Mono:\n  Front Left: Playback 87 [100%] [0.00dB] [on]\n  Front Right: Playback 87 [100%] [0.00dB] [on]\nSimple mixer control 'PCM',0\n  Capabilities: pvolume\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 255\n  Mono:\n  Front Left: Playback 252 [99%] [-0.60dB]\n  Front Right: Playback 252 [99%] [-0.60dB]\nSimple mixer control 'Mic Boost',0\n  Capabilities: volume\n  Playback channels: Front Left - Front Right\n  Capture channels: Front Left - Front Right\n  Limits: 0 - 3\n  Front Left: 0 [0%] [0.00dB]\n  Front Right: 0 [0%] [0.00dB]\nSimple mixer control 'Capture',0\n  Capabilities: cvolume cswitch\n  Capture channels: Front Left - Front Right\n  Limits: Capture 0 - 63\n  Front Left: Capture 63 [100%] [30.00dB] [on]\n  Front Right: Capture 63 [100%] [30.00dB] [on]\nSimple mixer control 'Auto-Mute Mode',0\n  Capabilities: enum\n  Items: 'Disabled' 'Enabled'\n  Item0: 'Disabled'\nSimple mixer control 'Internal Mic Boost',0\n  Capabilities: volume\n  Playback channels: Front Left - Front Right\n  Capture channels: Front Left - Front Right\n  Limits: 0 - 3\n  Front Left: 3 [100%] [30.00dB]\n  Front Right: 3 [100%] [30.00dB]\n"
+  },
+  "modem_after": {
+    "birth_ticks": 635,
+    "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+    "original_pidfd_held": true,
+    "original_usb_fd_held": true,
+    "pid": 2597,
+    "unique_owner": ":1.18",
+    "usb_device_inode": [
+      25,
+      208791
+    ]
+  },
+  "original_modem": {
+    "birth_ticks": 635,
+    "modem_path": "/org/freedesktop/ModemManager1/Modem/2",
+    "original_pidfd_held": true,
+    "original_usb_fd_held": true,
+    "pid": 2597,
+    "unique_owner": ":1.18",
+    "usb_device_inode": [
+      25,
+      208791
+    ]
+  },
+  "originals_before": {
+    "boot-hda-calibrate.py": {
+      "bytes": 5798,
+      "f9": {
+        "st_ctime_ns": 1792910634603000782,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520620,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792910634603000782,
+        "st_nlink": 1,
+        "st_size": 5798,
+        "st_uid": 0
+      },
+      "sha256": "7c0e2b4cc3adeea6b97c4ea9ef836e5da9cf4fdbefc411bc3693534650cdcf38"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 3386,
+      "f9": {
+        "st_ctime_ns": 1792857446377136017,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520693,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792857446376756100,
+        "st_nlink": 1,
+        "st_size": 3386,
+        "st_uid": 0
+      },
+      "sha256": "ed2f5ae770f6dc3d5d421efcd02d9b1ff75883e539e6ac8df513d131e3583938"
+    }
+  },
+  "schema": "p4.host-calibration-install-apply.v1",
+  "software_volumes": {
+    "39": {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/wpctl",
+        "get-volume",
+        "39"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "Volume: 1.00\n"
+    },
+    "42": {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/wpctl",
+        "get-volume",
+        "42"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "Volume: 1.00\n"
+    },
+    "51": {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+        "/usr/bin/wpctl",
+        "get-volume",
+        "51"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "Volume: 1.00\n"
+    }
+  },
+  "stage": {
+    "boot-hda-calibrate.py": {
+      "bytes": 10576,
+      "f9": {
+        "st_ctime_ns": 1796487094123831489,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520606,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094123831489,
+        "st_nlink": 1,
+        "st_size": 10576,
+        "st_uid": 0
+      },
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6"
+    },
+    "modem_idle_guard.py": {
+      "bytes": 10504,
+      "f9": {
+        "st_ctime_ns": 1796487094124996487,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520608,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094124996487,
+        "st_nlink": 1,
+        "st_size": 10504,
+        "st_uid": 0
+      },
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 7033,
+      "f9": {
+        "st_ctime_ns": 1796487094124480024,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520607,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094124480024,
+        "st_nlink": 1,
+        "st_size": 7033,
+        "st_uid": 0
+      },
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79"
+    }
+  },
+  "started_at_utc": "2026-12-05T16:18:14.159187+00:00",
+  "success": true,
+  "unit_files_after": {
+    "pocket4-usb-uplink-volume.service": {
+      "bytes": 467,
+      "f9": {
+        "st_ctime_ns": 1792857446377298373,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 76546424,
+        "st_mode": 33188,
+        "st_mtime_ns": 1792857446377298373,
+        "st_nlink": 1,
+        "st_size": 467,
+        "st_uid": 0
+      },
+      "sha256": "5dc4f7e7ddf7102f27b9adb7dfee0c56350be6744365a9b9a4e04edfe1ef0606"
+    },
+    "pocket4-voice-boot-calibration.service": {
+      "bytes": 482,
+      "f9": {
+        "st_ctime_ns": 1792855342283249199,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 76604717,
+        "st_mode": 33188,
+        "st_mtime_ns": 1792855314027162208,
+        "st_nlink": 1,
+        "st_size": 482,
+        "st_uid": 0
+      },
+      "sha256": "6e6740efbb55cd180db21d2ccb08ded2702afea9941e25a29f098fdf12e7a7db"
+    }
+  },
+  "unit_files_before": {
+    "pocket4-usb-uplink-volume.service": {
+      "bytes": 467,
+      "f9": {
+        "st_ctime_ns": 1792857446377298373,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 76546424,
+        "st_mode": 33188,
+        "st_mtime_ns": 1792857446377298373,
+        "st_nlink": 1,
+        "st_size": 467,
+        "st_uid": 0
+      },
+      "sha256": "5dc4f7e7ddf7102f27b9adb7dfee0c56350be6744365a9b9a4e04edfe1ef0606"
+    },
+    "pocket4-voice-boot-calibration.service": {
+      "bytes": 482,
+      "f9": {
+        "st_ctime_ns": 1792855342283249199,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 76604717,
+        "st_mode": 33188,
+        "st_mtime_ns": 1792855314027162208,
+        "st_nlink": 1,
+        "st_size": 482,
+        "st_uid": 0
+      },
+      "sha256": "6e6740efbb55cd180db21d2ccb08ded2702afea9941e25a29f098fdf12e7a7db"
+    }
+  },
+  "unit_runs": [
+    {
+      "command": {
+        "argv": [
+          "/usr/bin/sudo",
+          "-n",
+          "-u",
+          "alex",
+          "--",
+          "/usr/bin/env",
+          "-i",
+          "PATH=/usr/bin:/bin",
+          "LANG=C",
+          "LC_ALL=C",
+          "XDG_RUNTIME_DIR=/run/user/1000",
+          "PIPEWIRE_REMOTE=pipewire-0",
+          "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+          "/usr/bin/systemctl",
+          "--user",
+          "start",
+          "pocket4-voice-boot-calibration.service"
+        ],
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "journal": [
+        {
+          "MESSAGE": "{\"call_active\": false, \"mic_boost\": \"10dB\", \"mic_capture_hw\": \"0dB\", \"mic_software\": \"100%\", \"modem_guard\": {\"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"original_pidfd_held\": true, \"original_usb_fd_held\": true, \"pid\": 2597, \"unique_owner\": \":1.18\", \"usb_device_inode\": [25, 208791]}, \"modem_mutated\": false, \"speaker_hw\": \"0dB\", \"speaker_software\": \"100%\", \"status\": \"post_boot_calibration_verified\"}",
+          "_SYSTEMD_INVOCATION_ID": "2e79a8a7e21440fd915bcd721ec56801",
+          "_SYSTEMD_USER_UNIT": "pocket4-voice-boot-calibration.service",
+          "__REALTIME_TIMESTAMP": "1796487496092834"
+        }
+      ],
+      "state": {
+        "ActiveState": "inactive",
+        "DropInPaths": "",
+        "ExecMainCode": "1",
+        "ExecMainExitTimestampMonotonic": "708856862180",
+        "ExecMainStartTimestampMonotonic": "708855912685",
+        "ExecMainStatus": "0",
+        "ExecStart": "{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -I /opt/pocket4-telephony/boot-hda-calibrate.py --apply ; ignore_errors=no ; start_time=[Sat 2026-12-05 08:18:15 PST] ; stop_time=[Sat 2026-12-05 08:18:16 PST] ; pid=1716359 ; code=exited ; status=0 }",
+        "FragmentPath": "/etc/systemd/user/pocket4-voice-boot-calibration.service",
+        "InvocationID": "2e79a8a7e21440fd915bcd721ec56801",
+        "LoadState": "loaded",
+        "MainPID": "0",
+        "Result": "success",
+        "SubState": "dead",
+        "TimeoutStartUSec": "25s",
+        "UnitFileState": "enabled"
+      },
+      "unit": "pocket4-voice-boot-calibration.service"
+    },
+    {
+      "command": {
+        "argv": [
+          "/usr/bin/sudo",
+          "-n",
+          "-u",
+          "alex",
+          "--",
+          "/usr/bin/env",
+          "-i",
+          "PATH=/usr/bin:/bin",
+          "LANG=C",
+          "LC_ALL=C",
+          "XDG_RUNTIME_DIR=/run/user/1000",
+          "PIPEWIRE_REMOTE=pipewire-0",
+          "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus",
+          "/usr/bin/systemctl",
+          "--user",
+          "start",
+          "pocket4-usb-uplink-volume.service"
+        ],
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "journal": [
+        {
+          "MESSAGE": "{\"status\": \"EG25_UPLINK_PCM_GAIN_UNITY\", \"no_modem_AT\": true, \"no_phone_call\": true, \"volume\": 1.0, \"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}}",
+          "_SYSTEMD_INVOCATION_ID": "54a64645247e47038ef2bb04d64b2b65",
+          "_SYSTEMD_USER_UNIT": "pocket4-usb-uplink-volume.service",
+          "__REALTIME_TIMESTAMP": "1796487496519515"
+        }
+      ],
+      "state": {
+        "ActiveState": "inactive",
+        "DropInPaths": "",
+        "ExecMainCode": "1",
+        "ExecMainExitTimestampMonotonic": "708857290885",
+        "ExecMainStartTimestampMonotonic": "708857101899",
+        "ExecMainStatus": "0",
+        "ExecStart": "{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -I /opt/pocket4-telephony/usb-uplink-volume-boot.py --apply ; ignore_errors=no ; start_time=[Sat 2026-12-05 08:18:16 PST] ; stop_time=[Sat 2026-12-05 08:18:16 PST] ; pid=1716701 ; code=exited ; status=0 }",
+        "FragmentPath": "/etc/systemd/user/pocket4-usb-uplink-volume.service",
+        "InvocationID": "54a64645247e47038ef2bb04d64b2b65",
+        "LoadState": "loaded",
+        "MainPID": "0",
+        "Result": "success",
+        "SubState": "dead",
+        "TimeoutStartUSec": "25s",
+        "UnitFileState": "enabled"
+      },
+      "unit": "pocket4-usb-uplink-volume.service"
+    }
+  ],
+  "unit_states_before": {
+    "pocket4-usb-uplink-volume.service": {
+      "ActiveState": "failed",
+      "DropInPaths": "",
+      "ExecMainCode": "1",
+      "ExecMainExitTimestampMonotonic": "586629918992",
+      "ExecMainStartTimestampMonotonic": "586629829467",
+      "ExecMainStatus": "1",
+      "ExecStart": "{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -I /opt/pocket4-telephony/usb-uplink-volume-boot.py --apply ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
+      "FragmentPath": "/etc/systemd/user/pocket4-usb-uplink-volume.service",
+      "InvocationID": "3d97f95410734f9994d00a142d967c0c",
+      "LoadState": "loaded",
+      "MainPID": "0",
+      "Result": "exit-code",
+      "SubState": "failed",
+      "TimeoutStartUSec": "25s",
+      "UnitFileState": "enabled"
+    },
+    "pocket4-voice-boot-calibration.service": {
+      "ActiveState": "failed",
+      "DropInPaths": "",
+      "ExecMainCode": "1",
+      "ExecMainExitTimestampMonotonic": "586647044030",
+      "ExecMainStartTimestampMonotonic": "586629831920",
+      "ExecMainStatus": "1",
+      "ExecStart": "{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -I /opt/pocket4-telephony/boot-hda-calibrate.py --apply ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
+      "FragmentPath": "/etc/systemd/user/pocket4-voice-boot-calibration.service",
+      "InvocationID": "203898ac1b384ad9b139e99658892053",
+      "LoadState": "loaded",
+      "MainPID": "0",
+      "Result": "exit-code",
+      "SubState": "failed",
+      "TimeoutStartUSec": "25s",
+      "UnitFileState": "enabled"
+    }
+  }
+}

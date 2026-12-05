@@ -1,0 +1,431 @@
+{
+  "all_original_pidfds_terminal": true,
+  "cgroup_after": {
+    "events": "populated 0\nfrozen 0",
+    "exists": true,
+    "pids": []
+  },
+  "editor_input_sent": false,
+  "finished_utc": "2026-12-05T18:17:33Z",
+  "git_commit_or_abort_executed": false,
+  "no_live_descendants": true,
+  "old_git_operation_success_claimed": false,
+  "original_invocation": "7b6610fab40a493d9d054fd72f5127cd",
+  "original_pidfd_terminal_events": [
+    {
+      "flags": 1,
+      "monotonic_ns": 3520414233725527,
+      "observed_utc": "2026-12-05T18:17:32Z",
+      "pid": 289395
+    },
+    {
+      "flags": 1,
+      "monotonic_ns": 3520414233741047,
+      "observed_utc": "2026-12-05T18:17:32Z",
+      "pid": 289404
+    },
+    {
+      "flags": 1,
+      "monotonic_ns": 3520414234381159,
+      "observed_utc": "2026-12-05T18:17:32Z",
+      "pid": 289393
+    },
+    {
+      "flags": 1,
+      "monotonic_ns": 3520414270131329,
+      "observed_utc": "2026-12-05T18:17:32Z",
+      "pid": 289422
+    },
+    {
+      "flags": 1,
+      "monotonic_ns": 3520414309340540,
+      "observed_utc": "2026-12-05T18:17:32Z",
+      "pid": 289392
+    }
+  ],
+  "original_terminal_archive_retained": {
+    "exit.json": {
+      "bytes": 255,
+      "node": [
+        66306,
+        114085787,
+        33152,
+        1000,
+        1000,
+        1,
+        255,
+        1796494652614960560,
+        1796494652631960063
+      ],
+      "record": {
+        "boot": "b1620269-aaef-43e7-bf47-bc6eb1c1a447",
+        "bytes_seen": 2,
+        "bytes_stored": 2,
+        "capture_error": null,
+        "closed": true,
+        "created_unix_ms": 1796432672206,
+        "exit_code": -15,
+        "output_complete": true,
+        "owner_pid": 289392,
+        "pid": 289393,
+        "state": "exited"
+      },
+      "sha256": "ee333fd53c96c67a63c7acd52c7514825d55d495d9c1dbdd6432e4dcb3fde504"
+    },
+    "owner.py": {
+      "bytes": 15784,
+      "node": [
+        66306,
+        114082075,
+        33216,
+        1000,
+        1000,
+        1,
+        15784,
+        1796432672166767061,
+        1796432672166767061
+      ],
+      "sha256": "efd2222278a9ceb237f1ad733b182f9eeee2f4b83a281b0b396504275275e939"
+    },
+    "request.json": {
+      "bytes": 1499,
+      "node": [
+        66306,
+        114082074,
+        33152,
+        1000,
+        1000,
+        1,
+        1499,
+        1796432672165705448,
+        1796432672165705448
+      ],
+      "sha256": "870bacf664d613e875e964175c4e614bee9ca67260781135798536e417d71f18"
+    },
+    "started.json": {
+      "bytes": 164,
+      "node": [
+        66306,
+        114082077,
+        33152,
+        1000,
+        1000,
+        1,
+        164,
+        1796432672206854092,
+        1796432672206854092
+      ],
+      "sha256": "7d1cd4cd48ec8c1770a70584412efa7aaee601c4fcdf92466a8597e97b7aed53"
+    }
+  },
+  "processes_after": {
+    "289392": {
+      "birth": 345843382,
+      "cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/hepta-terminal-dpty-f555d65821228480a13eee348d0993e2c782f3359cae0800ca529d3d8849d2e4.service",
+      "comm": "python3",
+      "pgid": 289392,
+      "pid": 289392,
+      "ppid": 2570,
+      "same_original_birth": true,
+      "sid": 289392,
+      "state": "Z"
+    },
+    "289393": {
+      "absent": true
+    },
+    "289395": {
+      "absent": true
+    },
+    "289404": {
+      "absent": true
+    },
+    "289422": {
+      "absent": true
+    }
+  },
+  "schema": "p4.original-terminal-retirement-result.v1",
+  "session_id": "dpty-f555d65821228480a13eee348d0993e2c782f3359cae0800ca529d3d8849d2e4",
+  "signal_or_stop_by_guard": false,
+  "source_and_old_git_state_unchanged": true,
+  "sources_after": {
+    "current": {
+      "head": "34f4dbe04326a196d903928c509b092adba80acd",
+      "status": ""
+    },
+    "current_head_index": {
+      "HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          69747041,
+          33152,
+          1000,
+          1000,
+          1,
+          51,
+          1796472654253680761,
+          1796472654253680761
+        ],
+        "sha256": "88dd19ecc232b0807137fbd996d5f8e270b6777a35f532eb3479d47fbf7aad9b"
+      },
+      "index": {
+        "exists": true,
+        "node": [
+          66306,
+          69758387,
+          33152,
+          1000,
+          1000,
+          1,
+          724540,
+          1796491607081659222,
+          1796491607082659446
+        ],
+        "sha256": "c85eac8a7b0e8f3019ac7bffdc9c67e0c7931987e8e2e61076e099e19816a471"
+      }
+    },
+    "old": {
+      "head": "20d216d9c04e2c5782270c8ff141b07ebde0911f",
+      "status": ""
+    },
+    "old_head_index_and_operation": {
+      "CHERRY_PICK_HEAD": {
+        "exists": false
+      },
+      "COMMIT_EDITMSG": {
+        "exists": true,
+        "node": [
+          66306,
+          90210193,
+          33152,
+          1000,
+          1000,
+          1,
+          77,
+          1796436506186042095,
+          1796436506186042095
+        ],
+        "sha256": "c9a13cdb83ae5b6fbfcde32309ef5d407dcefe49e67675163ff6788b9b1ee793"
+      },
+      "HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          90229252,
+          33152,
+          1000,
+          1000,
+          1,
+          41,
+          1796436506186042095,
+          1796436506187000932
+        ],
+        "sha256": "d58da16bbced6d4de26447153b9706b212f8a4b46567e939d9aee96075ec7a0b"
+      },
+      "ORIG_HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          90229133,
+          33152,
+          1000,
+          1000,
+          1,
+          41,
+          1796434537471037002,
+          1796434537471037002
+        ],
+        "sha256": "f41b95541a40a4f6f6f970cb3a5e53f97727fd8be78bf15da901811a4e557d04"
+      },
+      "index": {
+        "exists": true,
+        "node": [
+          66306,
+          90229132,
+          33152,
+          1000,
+          1000,
+          1,
+          729063,
+          1796436506184001038,
+          1796436506185087838
+        ],
+        "sha256": "82b7ba665d89f42cc608599cb305e34f14152a079382f0018f6d6f7073fb69d0"
+      },
+      "index.lock": {
+        "exists": false
+      },
+      "sequencer": {
+        "exists": false
+      }
+    },
+    "old_worktree_git_file": {
+      "exists": true,
+      "node": [
+        66306,
+        90201281,
+        33152,
+        1000,
+        1000,
+        1,
+        140,
+        1796432044467041020,
+        1796432044467041020
+      ],
+      "sha256": "c6f1d7213eef04004519ef858a9c3bac966135fd3c1cb2e201713c7b2691debc"
+    }
+  },
+  "sources_before": {
+    "current": {
+      "head": "34f4dbe04326a196d903928c509b092adba80acd",
+      "status": ""
+    },
+    "current_head_index": {
+      "HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          69747041,
+          33152,
+          1000,
+          1000,
+          1,
+          51,
+          1796472654253680761,
+          1796472654253680761
+        ],
+        "sha256": "88dd19ecc232b0807137fbd996d5f8e270b6777a35f532eb3479d47fbf7aad9b"
+      },
+      "index": {
+        "exists": true,
+        "node": [
+          66306,
+          69758387,
+          33152,
+          1000,
+          1000,
+          1,
+          724540,
+          1796491607081659222,
+          1796491607082659446
+        ],
+        "sha256": "c85eac8a7b0e8f3019ac7bffdc9c67e0c7931987e8e2e61076e099e19816a471"
+      }
+    },
+    "old": {
+      "head": "20d216d9c04e2c5782270c8ff141b07ebde0911f",
+      "status": ""
+    },
+    "old_head_index_and_operation": {
+      "CHERRY_PICK_HEAD": {
+        "exists": false
+      },
+      "COMMIT_EDITMSG": {
+        "exists": true,
+        "node": [
+          66306,
+          90210193,
+          33152,
+          1000,
+          1000,
+          1,
+          77,
+          1796436506186042095,
+          1796436506186042095
+        ],
+        "sha256": "c9a13cdb83ae5b6fbfcde32309ef5d407dcefe49e67675163ff6788b9b1ee793"
+      },
+      "HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          90229252,
+          33152,
+          1000,
+          1000,
+          1,
+          41,
+          1796436506186042095,
+          1796436506187000932
+        ],
+        "sha256": "d58da16bbced6d4de26447153b9706b212f8a4b46567e939d9aee96075ec7a0b"
+      },
+      "ORIG_HEAD": {
+        "exists": true,
+        "node": [
+          66306,
+          90229133,
+          33152,
+          1000,
+          1000,
+          1,
+          41,
+          1796434537471037002,
+          1796434537471037002
+        ],
+        "sha256": "f41b95541a40a4f6f6f970cb3a5e53f97727fd8be78bf15da901811a4e557d04"
+      },
+      "index": {
+        "exists": true,
+        "node": [
+          66306,
+          90229132,
+          33152,
+          1000,
+          1000,
+          1,
+          729063,
+          1796436506184001038,
+          1796436506185087838
+        ],
+        "sha256": "82b7ba665d89f42cc608599cb305e34f14152a079382f0018f6d6f7073fb69d0"
+      },
+      "index.lock": {
+        "exists": false
+      },
+      "sequencer": {
+        "exists": false
+      }
+    },
+    "old_worktree_git_file": {
+      "exists": true,
+      "node": [
+        66306,
+        90201281,
+        33152,
+        1000,
+        1000,
+        1,
+        140,
+        1796432044467041020,
+        1796432044467041020
+      ],
+      "sha256": "c6f1d7213eef04004519ef858a9c3bac966135fd3c1cb2e201713c7b2691debc"
+    }
+  },
+  "success": true,
+  "targets_deleted": false,
+  "unit": "hepta-terminal-dpty-f555d65821228480a13eee348d0993e2c782f3359cae0800ca529d3d8849d2e4.service",
+  "unit_after": {
+    "ActiveState": "inactive",
+    "ControlGroup": "",
+    "ControlPID": "0",
+    "ExecMainPID": "0",
+    "InvocationID": "",
+    "Job": "",
+    "KillMode": "control-group",
+    "KillSignal": "15",
+    "LoadState": "not-found",
+    "MainPID": "0",
+    "NRestarts": "0",
+    "OnFailure": "",
+    "OnSuccess": "",
+    "RequiredBy": "",
+    "Restart": "no",
+    "SendSIGKILL": "yes",
+    "SubState": "dead",
+    "Transient": "no",
+    "TriggeredBy": "",
+    "WantedBy": ""
+  }
+}

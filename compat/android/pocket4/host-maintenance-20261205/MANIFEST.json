@@ -1,0 +1,64 @@
+{
+  "schema": "p4.host-maintenance-completed.cc15097a.r1",
+  "boot_id": "35b00187-d384-4dc5-adbf-e74fa843b88c",
+  "operations": [
+    {
+      "kind": "obsolete_duplicate_logrotate_definition",
+      "host": "pocket4",
+      "job_id": "1a2471abc0d-e37d-10b1f",
+      "actual_status": "succeeded",
+      "exit_code": 0,
+      "finished_utc": "2026-12-05T16:47:45.289193+00:00"
+    },
+    {
+      "kind": "exact_old_failed_transient_units",
+      "host": "pocket4",
+      "job_id": "1a247270dc4-e37d-10be6",
+      "actual_status": "succeeded",
+      "exit_code": 0,
+      "retired_count": 13,
+      "retained_count": 0,
+      "unknown_count": 0,
+      "finished_utc": "2026-12-05T17:01:13.507569+00:00"
+    }
+  ],
+  "historical_failed_tasks_changed_to_success": false,
+  "production_ready": false,
+  "files": [
+    {
+      "path": "logrotate/executor.py",
+      "bytes": 13232,
+      "sha256": "911853ff37352da6188e95b0d2b3df5547f552168bbd13b86fb650912357be9e"
+    },
+    {
+      "path": "logrotate/RESULT.json",
+      "bytes": 24915,
+      "sha256": "a25e5224b80d23dcc2f9567b7018567fa4310bab0e5914eea8957238b9593357"
+    },
+    {
+      "path": "logrotate/JOB-STATUS.json",
+      "bytes": 733,
+      "sha256": "b7eb625ae056fbfece53a86e5210316c0948598a1a86dae86df7ef2dc2edb274"
+    },
+    {
+      "path": "failed-transient-units/executor.py",
+      "bytes": 32626,
+      "sha256": "3f9a48ebb0dbaa1c3968e8b6e6a6c02b379c573ffdb0d5ba6bec8d66784d3093"
+    },
+    {
+      "path": "failed-transient-units/PREFLIGHT.json",
+      "bytes": 63530,
+      "sha256": "fc1b98d0d71e898df08fd91b5690c8e8a44bc4c1d1b1661b0938c9aedcc5585f"
+    },
+    {
+      "path": "failed-transient-units/RESULT.json",
+      "bytes": 104951,
+      "sha256": "4d3cdb3c49986b765b5fd4a929d93056c703c3714e649b20cbae87c2ca8bb0d9"
+    },
+    {
+      "path": "failed-transient-units/JOB-STATUS.json",
+      "bytes": 734,
+      "sha256": "d9e41184255a90c2a131b3a970f7cb397ea16db5c667403fb0b594f000142a84"
+    }
+  ]
+}

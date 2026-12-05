@@ -1,0 +1,210 @@
+diff --git a/packaging/arch/version.json b/packaging/arch/version.json
+index e1001fc..61b1cf3 100644
+--- a/packaging/arch/version.json
++++ b/packaging/arch/version.json
+@@ -1,5 +1,5 @@
+ {
+   "version": "0.1.0",
+-  "release": 30,
++  "release": 31,
+   "architecture": "x86_64"
+ }
+diff --git a/runtime/droidloom-applications/src/family_dialer_case.rs b/runtime/droidloom-applications/src/family_dialer_case.rs
+index d341553..8bf6d15 100644
+--- a/runtime/droidloom-applications/src/family_dialer_case.rs
++++ b/runtime/droidloom-applications/src/family_dialer_case.rs
+@@ -213,7 +213,17 @@ fn run_telephone_ui(
+         poll_task_transition(trip_end, "InCall", || {
+             trip.poll_entered(inspector, window.before())
+         })?;
+-        let active = window.wait_active(trip_end).map_err(|e| e.to_string())?;
++        window.wait_active(trip_end).map_err(|e| e.to_string())
++    })();
++    let active = match observed {
++        Ok(value) => value,
++        Err(error) => {
++            let original = trip.fail(inspector, error);
++            return Err(cancel_telephone(window, end, original));
++        }
++    };
++    // Keep the original non-Clone Active alive across a later UI failure.
++    let observed = (|| {
+         trip.capture_connected(inspector, window.before(), &active)?;
+         trip.hangup(inspector, window.before(), &active)?;
+         let ended = window
+@@ -222,12 +232,31 @@ fn run_telephone_ui(
+         poll_task_transition(trip_end, "return", || {
+             trip.poll_returned(inspector, window.before(), &active, &ended)
+         })?;
+-        Ok::<_, String>((active, ended))
++        Ok::<_, String>(ended)
+     })();
+-    let (active, ended) = match observed {
++    let ended = match observed {
+         Ok(value) => value,
+         Err(error) => {
+-            let original = trip.fail(inspector, error);
++            let cleanup = (|| {
++                if !trip.hangup_after_failure(inspector, window.before(), &active, &error)? {
++                    return Ok(false);
++                }
++                let ended = window
++                    .wait_ended(&active, trip_end)
++                    .map_err(|e| e.to_string())?;
++                poll_task_transition(trip_end, "failure return", || {
++                    trip.poll_returned(inspector, window.before(), &active, &ended)
++                })?;
++                Ok::<_, String>(true)
++            })();
++            let cleanup = match cleanup {
++                Ok(true) => "original Hangup, Ended and task return observed".to_owned(),
++                Ok(false) => "original call is ineligible for a first failure Hangup".to_owned(),
++                Err(cleanup) => format!("original call retirement remains unproved: {cleanup}"),
++            };
++            // Even a completed cleanup retains the original failure. It never
++            // enters finish_return or creates telephone history/accepted gates.
++            let original = trip.fail(inspector, format!("{error}; failure cleanup: {cleanup}"));
+             return Err(cancel_telephone(window, end, original));
+         }
+     };
+diff --git a/runtime/droidloom-supervisor/src/native_application_ui_telephone.rs b/runtime/droidloom-supervisor/src/native_application_ui_telephone.rs
+index 71dd6a1..e9ddd83 100644
+--- a/runtime/droidloom-supervisor/src/native_application_ui_telephone.rs
++++ b/runtime/droidloom-supervisor/src/native_application_ui_telephone.rs
+@@ -413,6 +413,14 @@ enum Stage {
+     Returned,
+ }
+ 
++fn failure_hangup_unattempted(
++    stage: Stage,
++    calls: &OriginalCallTasks,
++    hangup_at: Option<Instant>,
++) -> bool {
++    stage == Stage::Captured && calls.admitted() && hangup_at.is_none()
++}
++
+ pub struct NativeTelephoneTrip<'a, 'b> {
+     session: NativeUiSession<'a, 'b>,
+     calls: OriginalCallTasks,
+@@ -937,6 +945,47 @@ impl<'a, 'b> NativeTelephoneTrip<'a, 'b> {
+         let button = unique(&body, "incall_end_call")?;
+         self.click(inspector, original, &button, Route::Hangup)
+     }
++    /// A failed case may send its first Hangup only from the retained Captured
++    /// call. This does not retry an attempted effect or produce a success token.
++    pub fn hangup_after_failure(
++        &mut self,
++        inspector: &NativeApplicationInspector,
++        original: &ActualTelephoneBefore,
++        active: &ActualTelephoneActive,
++        first_error: &str,
++    ) -> Result<bool, String> {
++        if !failure_hangup_unattempted(self.stage, &self.calls, self.hangup_at)
++            || self.connected.is_none()
++            || self.dial_at.is_none()
++            || self.returned_at.is_some()
++            || self.session.poisoned
++            || self.session.cleanup_started
++        {
++            return Ok(false);
++        }
++        self.guard(inspector, original)?;
++        active
++            .require_before(original, self.end)
++            .map_err(|e| e.to_string())?;
++        // Journal::json uses the held directory, O_EXCL and file/directory
++        // sync. Preserve the first failure before any cleanup effect; a prior
++        // intent or failed write prevents another cleanup attempt.
++        self.session.journal.json(
++            "TELEPHONE-FAILURE-CLEANUP-INTENT.json",
++            &serde_json::json!({
++                "first_error": first_error,
++                "original_captured_call": true,
++                "hangup_already_attempted": false,
++                "original_deadline_unchanged": true,
++                "automatic_retry": false,
++                "call_audio_history_accepted": false,
++            }),
++        )?;
++        // Reuse the original live guards and a fresh full InCall tree. The
++        // existing request marks HangupAttempted before dispatching the click.
++        self.hangup(inspector, original, active)?;
++        Ok(true)
++    }
+     pub fn poll_returned(
+         &mut self,
+         inspector: &NativeApplicationInspector,
+@@ -1453,6 +1502,73 @@ mod tests {
+                 "focused":true,"display_id":0,"bounds":[0,0,120,200]}},"nodes":rows})
+     }
+     #[test]
++    fn telephone_failure_hangup_keeps_original_unattempted_task_after_control_failure() {
++        // Exercise the real task parser/ledger and UI control resolver. These
++        // facts cannot construct an Active token or authorize an actual call.
++        let original = concat!(
++            "RootTask id=3 displayId=0 userId=0\n",
++            " configuration={ mWindowingMode=fullscreen }\n",
++            " taskId=3: com.android.launcher3/.Main userId=0 visible=true\n",
++            "RootTask id=7 displayId=0 userId=0\n",
++            " configuration={ mWindowingMode=freeform }\n",
++            " taskId=7: com.android.dialer/.DialtactsActivity userId=0 visible=true\n",
++        );
++        let incall = original.to_owned()
++            + concat!(
++                "RootTask id=11 displayId=0 userId=0\n",
++                " configuration={ mWindowingMode=fullscreen }\n",
++                " taskId=11: com.android.dialer/com.android.incallui.InCallActivity userId=0 visible=true\n",
++            );
++        let before = tasks::Tasks::parse(original.as_bytes()).unwrap();
++        let during = tasks::Tasks::parse(incall.as_bytes()).unwrap();
++        let button = serde_json::json!({
++            "package":PACKAGE,"visible":true,"enabled":true,"password":false,
++            "source":"native_accessibility","resource-id":"com.android.dialer:id/incall_end_call",
++            "window_id":17,"bounds_array":[0,0,20,20],"clickable":true,"editable":false,
++        });
++        let missing = navigation(false);
++        let mut fresh = missing.clone();
++        fresh["nodes"].as_array_mut().unwrap().push(button.clone());
++        fresh["window_context"]["visible_count"] =
++            serde_json::json!(fresh["nodes"].as_array().unwrap().len());
++        let mut ambiguous = fresh.clone();
++        ambiguous["nodes"].as_array_mut().unwrap().push(button);
++        ambiguous["window_context"]["visible_count"] =
++            serde_json::json!(ambiguous["nodes"].as_array().unwrap().len());
++        for failed_snapshot in [missing, ambiguous] {
++            let mut calls =
++                OriginalCallTasks::arm(tasks::Tasks::parse(original.as_bytes()).unwrap(), 7)
++                    .unwrap();
++            assert!(!failure_hangup_unattempted(Stage::Captured, &calls, None));
++            calls.mark_dial_attempted(&before).unwrap();
++            assert_eq!(calls.observe_incall(&during).unwrap(), Some(11));
++            assert!(unique(&failed_snapshot, "incall_end_call").is_err());
++            assert_eq!(calls.require_incall(&during).unwrap(), 11);
++            assert!(!failure_hangup_unattempted(Stage::Connected, &calls, None));
++            assert!(failure_hangup_unattempted(Stage::Captured, &calls, None));
++            assert!(!failure_hangup_unattempted(
++                Stage::Captured,
++                &calls,
++                Some(Instant::now())
++            ));
++            assert!(unique(&fresh, "incall_end_call").is_ok());
++            // An uncertain actual effect would leave this existing ledger
++            // marked. Neither a stale Captured enum nor a fresh UI re-arms it.
++            calls.mark_hangup_attempted(&during).unwrap();
++            assert!(!failure_hangup_unattempted(Stage::Captured, &calls, None));
++            assert!(!failure_hangup_unattempted(
++                Stage::HangupAttempted,
++                &calls,
++                None
++            ));
++            assert!(calls.mark_hangup_attempted(&during).is_err());
++            assert!(!calls.can_finish_normal());
++            assert!(!calls.observe_return(&during).unwrap());
++            assert!(calls.observe_return(&before).unwrap());
++            assert!(!failure_hangup_unattempted(Stage::Returned, &calls, None));
++        }
++    }
++    #[test]
+     fn telephone_preferences_reject_clipped_missing_and_ambiguous_navigation() {
+         for vm in [false, true] {
+             let actual = tab_preferences(&navigation(vm)).unwrap();

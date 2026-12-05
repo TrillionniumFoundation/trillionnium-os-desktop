@@ -1,0 +1,48 @@
+{
+  "schema": "p4.full-volume-two-deadline-independent-review.v1",
+  "reviewer": "app_release_audit",
+  "scope": "Read-only exact review of cleanup admission propagation and one absolute command deadline. No source writes, process tests, storage effects or remote operations in this review.",
+  "files": [
+    {
+      "path": "/tmp/cc15097a39fc-boot-audit/full-volume-candidate/storage_child_birth.py",
+      "bytes": 7014,
+      "sha256": "442c2d869848a6220e7b6c420ef5666e4939eb3fbfaf6fe920466a5ddc1d6b07"
+    },
+    {
+      "path": "/tmp/cc15097a39fc-boot-audit/full-volume-candidate/native22_mount_effect.py",
+      "bytes": 9667,
+      "sha256": "c5b57299222ee246c664ccb5b74fbe1311d8671e389a51500a00743ab300cc93"
+    },
+    {
+      "path": "/tmp/cc15097a39fc-boot-audit/full-volume-candidate/assemble_owner.py",
+      "bytes": 18431,
+      "sha256": "ff444cecbcbe75fcc90e1ca8febbd832724c7bba7714fe6b4516f299915b420a"
+    },
+    {
+      "path": "/tmp/cc15097a39fc-boot-audit/full-volume-candidate/full_normal_volume_owner.py",
+      "bytes": 137399,
+      "sha256": "ce32a2e7703b27ebaed9e0f2a3a4e44109443027c5cbd1c000d2e566fe2f9023"
+    }
+  ],
+  "findings": [
+    {
+      "prior_problem": "run(cleanup=True) did not propagate cleanup to Child; late normal STOP could retain CLEANING=False and be denied using the ordinary reserve.",
+      "status": "closed_in_reviewed_source",
+      "evidence": "Assembled run lines218-244 computes command_end before Child and passes cleanup=cleanup,command_end=command_end. Child uses the explicit cleanup argument. Child.wait and terminate_owned_group do not themselves call remain. Failed-constructor temporary CLEANING is restored in finally."
+    },
+    {
+      "prior_problem": "Child and mount effect constructed new relative deadlines after child birth or G/X release.",
+      "status": "closed_in_reviewed_source",
+      "evidence": "Child fixes an end before birth, clamps it to incoming command_end, and never replaces it after birth. It checks before Popen, after emit immediately before X, in the actual gated Python child immediately before exec, and throughout exec-handshake reads. Mount effect fixes one end before fork, checks before fork/G/X and in the child after G and immediately before actual exec, then uses that same end for preparation and output/terminal polling."
+    }
+  ],
+  "unchanged_boundaries": [
+    "Assembled remain still uses 20 seconds for cleanup admission and RETIREMENT_RESERVE=1800 for ordinary admission.",
+    "run communicate gets the remaining duration of the already-captured command_end, not a renewed relative budget.",
+    "PIDFD/birth/session/namespace ownership remains established before effects are released.",
+    "The effect object remains one-shot and requires original command/process-group retirement before mountinfo reconciliation."
+  ],
+  "remaining_issues_in_this_two_point_scope": [],
+  "runtime_validation": "No new process test was run here. Root owns the exact-source local true-process and deadline regressions. This code review does not substitute for those actual results.",
+  "full_owner_ready_claim": false
+}

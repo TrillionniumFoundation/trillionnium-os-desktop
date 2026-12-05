@@ -1,0 +1,113 @@
+{
+  "schema": "p4.r32.independent-inputs-build-test-result.v2",
+  "original_failed_build": "1a247b51288-e37d-115a6",
+  "previous_owner_retirement": {
+    "original_unit": "hepta-runtime-job-1a247b51288-e37d-115a6.service",
+    "processes": [],
+    "errors": [],
+    "unit_properties": {
+      "LoadState": "not-found",
+      "ActiveState": "inactive",
+      "SubState": "dead",
+      "MainPID": "0",
+      "ControlPID": "0",
+      "ControlGroup": ""
+    },
+    "control_group_members": []
+  },
+  "build_exit": 0,
+  "build_seconds": 96.38443801179528,
+  "build_argv": [
+    "/home/qq/.rustup/toolchains/1.93.0-x86_64-unknown-linux-gnu/bin/cargo",
+    "test",
+    "--no-run",
+    "--lib",
+    "--locked",
+    "--offline",
+    "-j1",
+    "-p",
+    "droidloom-supervisor",
+    "--target",
+    "x86_64-unknown-linux-gnu",
+    "--message-format",
+    "json"
+  ],
+  "executables": [
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/target/x86_64-unknown-linux-gnu/debug/deps/droidloom_supervisor-0598c80adb009b94"
+  ],
+  "errors": [],
+  "tests_executed": true,
+  "runtime_or_communication_operations": false,
+  "original_boot_core_before": {
+    "runtime/droidloom-supervisor/src/working_qualification_boot.rs": "fd12a3b3073266af78df2c7955949b838507047021d6c6318ed1a2b0f0235537",
+    "runtime/droidloom-supervisor/src/native_working_contract.rs": "507f2f31f2798e3ade851662735eda3236ac9d0d322c1fad8ef7d6a6181311a7",
+    "runtime/droidloom-supervisor/src/normal_boot_contract.rs": "2e7da754d3ed48f0ea399f76c2f9eeecfaecc2c85be0f1d96b818a090f982c2a",
+    "runtime/droidloom-supervisor/src/production_commit_source.rs": "6d14505e8f48c887513aeb018c3c2039db71c6831c84eba689eed4c8e5f32a42",
+    "runtime/droidloom-supervisor/src/physical_qualification_socket.rs": "a43053dbdd5a076728cef5066fc166b38d8e777bb04752d35bdd41a4fd0ba59d",
+    "runtime/droidloom-applications/src/working_dispatch.rs": "240938db82626e69e81d4d151f12619ad03a4fe9cf8638cde790cf9f311395c8"
+  },
+  "test_executable": {
+    "path": "/home/qq/work/p4-native-guardian-repair-20261205-handoff/target/x86_64-unknown-linux-gnu/debug/deps/droidloom_supervisor-0598c80adb009b94",
+    "bytes": 312607640,
+    "sha256": "738318c6c3f1123a583b06fb5455c5013d24dd2b73640b6d9f4be062e839fe65"
+  },
+  "test_exit": 0,
+  "test_seconds": 0.2656790823675692,
+  "test_argv": [
+    "/home/qq/work/p4-native-guardian-repair-20261205-handoff/target/x86_64-unknown-linux-gnu/debug/deps/droidloom_supervisor-0598c80adb009b94",
+    "independent_working_inputs",
+    "--test-threads=1",
+    "--nocapture"
+  ],
+  "test_stdout": "\nrunning 4 tests\ntest control::application_command::working_qualification::inputs::tests::independent_working_inputs_preserve_deadline_and_retire_original_fds ... ok\ntest control::application_command::working_qualification::inputs::tests::independent_working_inputs_reject_foreign_or_conflicting_binding ... ok\ntest control::application_command::working_qualification::inputs::tests::independent_working_inputs_reject_replacement_and_original_body_mutation ... ok\ntest control::application_command::working_qualification::inputs::tests::independent_working_inputs_reject_unprotected_metadata_and_schema ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 2493 filtered out; finished in 0.23s\n\n",
+  "test_stderr": "",
+  "source_after": [
+    {
+      "path": "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-application",
+      "sha256": "1c5f354df72eb5b8040c3dcc0126507de78e1b8da8af6de2c275066a4d571942",
+      "bytes": 22110
+    },
+    {
+      "path": "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-privateprep",
+      "sha256": "35e0299d72937c9b01b5c07f2cfaae88a49b6322b4889eeb4f16734b9ff21320",
+      "bytes": 33772
+    },
+    {
+      "path": "android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification",
+      "sha256": "5036f7f811be09163c7ca5cea3a09f8084fba650ea329d264e7e2f19b95279f9",
+      "bytes": 8510
+    },
+    {
+      "path": "runtime/droidloom-supervisor/src/working_qualification.rs",
+      "sha256": "2b6aeb16cbaf4e8f775af2391e4ec6c78dbddeb307810313214bcc91dc98f541",
+      "bytes": 26989
+    },
+    {
+      "path": "runtime/droidloom-supervisor/src/working_qualification_inputs.rs",
+      "sha256": "b61c6ceabaee69f081ccb0d5969ea17c36aaa54f5896ad23128e4e92349cf381",
+      "bytes": 23548
+    },
+    {
+      "path": "runtime/droidloom-supervisor/src/working_qualification_source.rs",
+      "sha256": "ea1d54e0120663665567e903ea3ee012de1088e106a2d9d7e00baebe6ac4ca11",
+      "bytes": 19489
+    },
+    {
+      "path": "runtime/droidloom-supervisor/src/working_qualification_witness.rs",
+      "sha256": "355706491104f1cdc612b7c6a689ade47d6562667cc73ef1d5b217108da2c1f6",
+      "bytes": 10828
+    }
+  ],
+  "original_boot_core_after": {
+    "runtime/droidloom-supervisor/src/working_qualification_boot.rs": "fd12a3b3073266af78df2c7955949b838507047021d6c6318ed1a2b0f0235537",
+    "runtime/droidloom-supervisor/src/native_working_contract.rs": "507f2f31f2798e3ade851662735eda3236ac9d0d322c1fad8ef7d6a6181311a7",
+    "runtime/droidloom-supervisor/src/normal_boot_contract.rs": "2e7da754d3ed48f0ea399f76c2f9eeecfaecc2c85be0f1d96b818a090f982c2a",
+    "runtime/droidloom-supervisor/src/production_commit_source.rs": "6d14505e8f48c887513aeb018c3c2039db71c6831c84eba689eed4c8e5f32a42",
+    "runtime/droidloom-supervisor/src/physical_qualification_socket.rs": "a43053dbdd5a076728cef5066fc166b38d8e777bb04752d35bdd41a4fd0ba59d",
+    "runtime/droidloom-applications/src/working_dispatch.rs": "240938db82626e69e81d4d151f12619ad03a4fe9cf8638cde790cf9f311395c8"
+  },
+  "original_boot_core_unchanged": true,
+  "source_unchanged_during_tests": true,
+  "git_head": "34f4dbe04326a196d903928c509b092adba80acd",
+  "git_status": "M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-application\n M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-privateprep\n M android/framework/droidloom-readiness/board-policy/apparmor/droidloom-working-qualification\n M runtime/droidloom-supervisor/src/working_qualification.rs\n M runtime/droidloom-supervisor/src/working_qualification_source.rs\n M runtime/droidloom-supervisor/src/working_qualification_witness.rs\n?? runtime/droidloom-supervisor/src/working_qualification_inputs.rs"
+}

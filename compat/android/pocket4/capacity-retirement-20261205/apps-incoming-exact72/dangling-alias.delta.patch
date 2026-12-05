@@ -1,0 +1,37 @@
+--- reviewed-extension.py
++++ extension.py
+@@ -229,6 +229,7 @@
+             for name in names:
+                 p = os.path.join(parent,name); first = os.lstat(p)
+                 if stat.S_ISLNK(first.st_mode):
++                    original_link = os.readlink(p)
+                     need(not mentions(os.path.realpath(p), prefixes), 'future unit aliases candidate')
+                     if os.path.realpath(p) == '/dev/null': continue
+                 resolved = os.path.realpath(p)
+@@ -240,7 +241,25 @@
+                     body = pathlib.Path(p).read_bytes()
+                     need(f9(os.stat(p)) == f9(st), 'actual unit/config changed while read')
+                 except FileNotFoundError:
+-                    need(not os.path.lexists(p), 'broken actual unit/config alias')
++                    if stat.S_ISLNK(first.st_mode):
++                        target = os.readlink(p)
++                        need(target == original_link and f9(os.lstat(p)) == f9(first) and
++                             os.path.realpath(p) == resolved,
++                             'actual dangling unit/config alias changed')
++                        need(not mentions(target, prefixes + ['apps-incoming-r1']) and
++                             not mentions(resolved, prefixes), 'dangling unit aliases incoming copy')
++                        try:
++                            os.stat(p)
++                        except FileNotFoundError:
++                            pass
++                        else:
++                            raise Refuse('actual dangling alias target became available')
++                        need(f9(os.lstat(p)) == f9(first) and os.readlink(p) == original_link and
++                             os.path.realpath(p) == resolved, 'actual dangling alias changed after absence check')
++                        rows.append({'path':p,'resolved':resolved,'kind':'dangling-symlink',
++                                     'f9':f9(first),'link_target':target,'target_absent':True})
++                    else:
++                        raise Refuse('actual unit/config disappeared during read: ' + p)
+                     continue
+                 need(not mentions(body.decode(errors='replace'), prefixes + ['apps-incoming-r1']),
+                      'actual unit/config consumes incoming copy: ' + p)

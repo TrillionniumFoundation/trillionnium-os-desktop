@@ -1,0 +1,889 @@
+
+runtime/droidloom-applications/src/family_dialer_case.rs SHA256 2ede9f3eb1f5a42fe719e1796e169b638bf033101226f0962e2d4e2f127cb6b0
+189: fn run_telephone_ui(
+190:     session: NativeUiSession<'_, '_>,
+191:     inspector: &mut NativeApplicationInspector,
+192:     data: &NativeFamilyReadOnlyDataWindow,
+193:     call: &TelephoneCallFixture,
+194:     end: Instant,
+195: ) -> Result<TelephoneUiClosed, String> {
+196:     let mut window = match session.begin_telephone_window(inspector, data, call, end) {
+197:         Ok(value) => value,
+198:         Err(error) => return Err(failed_close(session, inspector, error.to_string())),
+199:     };
+200:     let mut trip = match NativeTelephoneTrip::begin(session, inspector, window.before(), call) {
+201:         Ok(value) => value,
+202:         Err((session, error)) => {
+203:             let original = failed_close(session, inspector, error);
+204:             return Err(cancel_telephone(window, end, original));
+205:         }
+206:     };
+207:     let trip_end = window.trip_deadline();
+208:     let observed = (|| {
+209:         trip.prepare_number(inspector, window.before())?;
+210:         // This is the single Dial attempt. An uncertain result never reenters
+211:         // this call or selects a new recipient, task, Main or data window.
+212:         trip.dial(inspector, window.before())?;
+213:         poll_task_transition(trip_end, "InCall", || {
+214:             trip.poll_entered(inspector, window.before())
+215:         })?;
+216:         window.wait_active(trip_end).map_err(|e| e.to_string())
+217:     })();
+218:     let active = match observed {
+219:         Ok(value) => value,
+220:         Err(error) => {
+221:             let original = trip.fail(inspector, error);
+222:             return Err(cancel_telephone(window, end, original));
+223:         }
+224:     };
+225:     // Keep the original non-Clone Active alive across a later UI failure.
+226:     let observed = (|| {
+227:         trip.capture_connected(inspector, window.before(), &active)?;
+228:         trip.hangup(inspector, window.before(), &active)?;
+229:         let ended = window
+230:             .wait_ended(&active, trip_end)
+231:             .map_err(|e| e.to_string())?;
+232:         poll_task_transition(trip_end, "return", || {
+233:             trip.poll_returned(inspector, window.before(), &active, &ended)
+234:         })?;
+235:         Ok::<_, String>(ended)
+236:     })();
+237:     let ended = match observed {
+238:         Ok(value) => value,
+239:         Err(error) => {
+240:             let cleanup = (|| {
+241:                 if !trip.hangup_after_failure(inspector, window.before(), &active, &error)? {
+242:                     return Ok(false);
+243:                 }
+244:                 let ended = window
+245:                     .wait_ended(&active, trip_end)
+246:                     .map_err(|e| e.to_string())?;
+247:                 poll_task_transition(trip_end, "failure return", || {
+248:                     trip.poll_returned(inspector, window.before(), &active, &ended)
+249:                 })?;
+250:                 Ok::<_, String>(true)
+251:             })();
+252:             let cleanup = match cleanup {
+253:                 Ok(true) => "original Hangup, Ended and task return observed".to_owned(),
+254:                 Ok(false) => "original call is ineligible for a first failure Hangup".to_owned(),
+255:                 Err(cleanup) => format!("original call retirement remains unproved: {cleanup}"),
+256:             };
+257:             // Even a completed cleanup retains the original failure. It never
+258:             // enters finish_return or creates telephone history/accepted gates.
+259:             let original = trip.fail(inspector, format!("{error}; failure cleanup: {cleanup}"));
+260:             return Err(cancel_telephone(window, end, original));
+261:         }
+262:     };
+263:     let (session, returned) = match trip.finish_return(inspector, window.before(), &active, &ended)
+264:     {
+265:         Ok(value) => value,
+266:         Err((trip, error)) => {
+267:             let original = trip.fail(inspector, error);
+268:             return Err(cancel_telephone(window, end, original));
+269:         }
+270:     };
+271:     // Close only the read-only Main observer inside its unchanged 6780-second
+272:     // lifetime, before the separately reserved normal UI and Provider tails.
+273:     let close_end = (trip_end + Duration::from_secs(5)).min(end);
+274:     if let Err(error) = window.close_observer(&ended, &returned, close_end) {
+275:         let original = failed_close(session, inspector, error.to_string());
+276:         return Err(cancel_telephone(window, end, original));
+277:     }
+278:     let transcript = match session.finish(inspector) {
+279:         Ok(value) => value,
+280:         Err(error) => return Err(cancel_telephone(window, end, error)),
+281:     };
+282:     if let Err(error) = returned.require_transcript(&transcript) {
+283:         return Err(cancel_telephone(window, end, error));
+284:     }
+285:     Ok(TelephoneUiClosed {
+286:         transcript,
+287:         returned,
+288:         window,
+289:         active,
+290:         ended,
+291:     })
+292: }
+
+runtime/droidloom-applications/src/family_dialer_case.rs SHA256 2ede9f3eb1f5a42fe719e1796e169b638bf033101226f0962e2d4e2f127cb6b0
+293: pub(super) struct DialerCaseObservation {
+294:     history: RetainedNativeUiTranscript,
+295:     execution: dialer::DialerExecution,
+296:     permissions: NativeUiPermissionPreservation,
+297:     fixture: fixture::RetiredFixture,
+298:     lookup_interval: (Instant, Instant),
+299:     telephone: Option<TelephoneObservation>,
+300: }
+301: impl DialerCaseObservation {
+302:     pub(super) fn permissions(&self) -> &NativeUiPermissionPreservation {
+303:         &self.permissions
+304:     }
+305:     pub(super) fn completed_gates(&self) -> Vec<&'static str> {
+306:         // Only the outer complete data join may append telephone gates.
+307:         self.execution.completed_gates()
+308:     }
+309:     pub(super) fn require_subject(
+310:         &self,
+311:         main: &RuntimeMainCustody,
+312:         app: &ApplicationInspection,
+313:     ) -> Result<(), String> {
+314:         self.history.require_subject(main, app)?;
+315:         self.permissions.require_subject(main, app)?;
+316:         self.fixture.require_lookup_interval(
+317:             main,
+318:             self.lookup_interval.0,
+319:             self.lookup_interval.1,
+320:         )?;
+321:         if let Some(phone) = &self.telephone {
+322:             phone.require_subject(main, app)?;
+323:         }
+324:         self.guard_immutable()
+325:     }
+326:     fn guard_immutable(&self) -> Result<(), String> {
+327:         self.history.guard_immutable()?;
+328:         let t = self.history.transcript();
+329:         dialer::require_application(t.engine().application())?;
+330:         normal_history(
+331:             t,
+332:             self.execution.counts(),
+333:             self.telephone
+334:                 .as_ref()
+335:                 .map(|phone| phone.history.ui_counts()),
+336:         )?;
+337:         self.permissions.require_transcript(t)?;
+338:         self.execution.guard_immutable(t)?;
+339:         if let Some(phone) = &self.telephone {
+340:             phone.require_transcript(t)?;
+341:         }
+342:         let gates = self.completed_gates();
+343:         need(
+344:             gates.is_empty() || gates == vec!["dialer.ui"],
+345:             "Dialer local UI cannot substitute the outer complete telephone data join",
+346:         )
+347:     }
+348:     pub(super) fn joined_history(
+349:         &self,
+350:         ui: &NativeFamilyUiEvidence,
+351:         permissions: &NativeUiPermissionPreservation,
+352:         data: Option<&NativeFamilyReadOnlyDataPreservation>,
+353:         completed: Option<Instant>,
+354:     ) -> Result<(Vec<&'static str>, Value), String> {
+355:         self.guard_immutable()?;
+356:         let first = ui.stability().transcript();
+357:         self.require_subject(&first.engine().facts().main, first.engine().application())?;
+358:         permissions.require_enclosed_business(&self.permissions)?;
+359:         let Some(phone) = &self.telephone else {
+360:             return Ok((self.completed_gates(), self.comparison()?));
+361:         };
+362:         let completed =
+363:             completed.ok_or("telephone lacks its completed original Family interval")?;
+364:         let mut gates = self.completed_gates();
+365:         let complete_data = match data {
+366:             Some(data) => {
+367:                 data.require_existing_evidence(ui, permissions, completed)?;
+368:                 data.require_telephone_history(&phone.history)
+369:                     .map_err(|e| e.to_string())?;
+370:                 // The original dialer.call contract additionally requires
+371:                 // observed two-way audio at the authorized endpoint. Active,
+372:                 // Ended, UI pixels, CallLog and routed frame counters do not
+373:                 // provide that evidence; this join proves the history gate.
+374:                 gates.push("dialer.history");
+375:                 Some(data.comparison(ui, permissions, completed)?)
+376:             }
+377:             None => None,
+378:         };
+379:         Ok((
+380:             gates.clone(),
+381:             json!({
+382:                 "schema":"droidloom.dialer-complete-data-joined-history.v1",
+383:                 "actual_business":self.comparison()?,
+384:                 "complete_original_dialer_data":complete_data,
+385:                 "telephone_gates_pending_complete_original_data":data.is_none(),
+386:                 "dialer_call_pending":"the original separately authorized endpoint still requires actual two-way audio verification",
+387:                 "two_way_audio_inferred_from_call_or_stream_counters":false,
+388:                 "completed_gates":gates,
+389:                 "runtime_qualified":false,"production_ready":false,"comparison_only":true,
+390:             }),
+391:         ))
+392:     }
+393:     pub(super) fn comparison(&self) -> Result<Value, String> {
+394:         self.guard_immutable()?;
+395:         Ok(json!({
+396:             "schema":"droidloom.native-dialer-business-case.v1",
+397:             "history":self.history.comparison()?,"execution":self.execution.comparison()?,
+398:             "pm_permission_preservation":self.permissions.comparison()?,"local_contact_fixture":self.fixture.comparison()?,
+399:             "telephone_provisional":self.telephone.as_ref().map(|phone|phone.comparison()).transpose()?,
+400:             "source_window_seconds":window_seconds(),
+401:             "source_maximum_retained_journal_members":retained_journal_members_bound(),
+402:             "account_or_complete_data_acceptance_inferred":false,
+403:             "runtime_qualified":false,"production_ready":false,"comparison_only":true,
+404:         }))
+405:     }
+406: }
+
+runtime/droidloom-supervisor/src/native_application_ui_telephone.rs SHA256 1034937d6981d0a4daac0e4fe1d1f2263a5e9f8a0893b18e0163670920cb9076
+416: fn failure_hangup_unattempted(
+417:     stage: Stage,
+418:     calls: &OriginalCallTasks,
+419:     hangup_at: Option<Instant>,
+420: ) -> bool {
+421:     stage == Stage::Captured && calls.admitted() && hangup_at.is_none()
+422: }
+423: 
+424: pub struct NativeTelephoneTrip<'a, 'b> {
+425:     session: NativeUiSession<'a, 'b>,
+426:     calls: OriginalCallTasks,
+427:     fixture: TelephoneCallFixture,
+428:     nonce: [u8; 16],
+429:     original_tab: &'static str,
+430:     initial: Value,
+431:     started: Instant,
+432:     end: Instant,
+433:     command_start: u32,
+434:     action_start: u32,
+435:     requests: u32,
+436:     captures: u32,
+437:     extra_reads: u32,
+438:     entered_polls: u32,
+439:     returned_polls: u32,
+440:     stage: Stage,
+441:     dial_at: Option<Instant>,
+442:     hangup_at: Option<Instant>,
+443:     returned_at: Option<Instant>,
+444:     prepared: Option<RetainedScopedWindowPixels>,
+445:     connected: Option<RetainedNativeTelephonePixels>,
+446:     history: Option<RetainedScopedWindowPixels>,
+447:     restored: Option<RetainedScopedWindowPixels>,
+448:     restored_preferences: Option<RestoredPreferences>,
+449:     crops: Vec<RenderedCrop>,
+450:     history_rows: Vec<HistoryRow>,
+451: }
+452: 
+453: impl NativeUiSession<'_, '_> {
+454:     /// The only baseline access stays within its original live UI owner. The
+455:     /// temporary ticket refers to the already held outer Dialer guardian.
+456:     pub fn begin_telephone_window(
+457:         &self,
+458:         inspector: &mut NativeApplicationInspector,
+459:         data: &NativeFamilyReadOnlyDataWindow,
+460:         fixture: &TelephoneCallFixture,
+461:         end: Instant,
+462:     ) -> Result<ActualTelephoneWindow, String> {
+
+runtime/droidloom-supervisor/src/native_application_ui_telephone.rs SHA256 1034937d6981d0a4daac0e4fe1d1f2263a5e9f8a0893b18e0163670920cb9076
+871:     pub fn capture_connected(
+872:         &mut self,
+873:         inspector: &NativeApplicationInspector,
+874:         original: &ActualTelephoneBefore,
+875:         active: &ActualTelephoneActive,
+876:     ) -> Result<(), String> {
+877:         self.guard(inspector, original)?;
+878:         active
+879:             .require_before(original, self.end)
+880:             .map_err(|e| e.to_string())?;
+881:         need(
+882:             self.stage == Stage::Connected && self.connected.is_none(),
+883:             "telephone connected picture cannot be repeated",
+884:         )?;
+885:         let body = self.dump(inspector, original, Route::InCall)?;
+886:         let title = unique(&body, "contactgrid_contact_name")?;
+887:         let timer = unique(&body, "contactgrid_bottom_timer")?;
+888:         unique(&body, "incall_end_call")?;
+889:         need(
+890:             title["text"]
+891:                 .as_str()
+892:                 .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= 160)
+893:                 && timer["class"]
+894:                     .as_str()
+895:                     .is_some_and(|s| s.ends_with("Chronometer")),
+896:             "telephone selected InCall title/timer is absent",
+897:         )?;
+898:         need(
+899:             self.captures < CAPTURES,
+900:             "telephone capture bound exhausted",
+901:         )?;
+902:         self.captures += 1;
+903:         let picture: NativeTelephonePixels =
+904:             self.session
+905:                 .telephone_pixels(inspector, &self.calls, self.nonce, self.end)?;
+906:         self.crops.push(rendered(
+907:             "connected-title",
+908:             &body,
+909:             &title,
+910:             picture.telephone_window_bounds(),
+911:             picture.width(),
+912:             picture.height(),
+913:             picture.rgb(),
+914:         )?);
+915:         let after = self.dump(inspector, original, Route::InCall)?;
+916:         let title_after = unique(&after, "contactgrid_contact_name")?;
+917:         need(
+918:             ["text", "window_id", "bounds_array"]
+919:                 .iter()
+920:                 .all(|k| title[*k] == title_after[*k]),
+921:             "telephone actual InCall title changed around its retained pixels",
+922:         )?;
+923:         active
+924:             .require_before(original, self.end)
+925:             .map_err(|e| e.to_string())?;
+926:         self.connected = Some(picture.into_retained()?);
+927:         self.stage = Stage::Captured;
+928:         self.guard(inspector, original)
+929:     }
+930:     pub fn hangup(
+931:         &mut self,
+932:         inspector: &NativeApplicationInspector,
+933:         original: &ActualTelephoneBefore,
+934:         active: &ActualTelephoneActive,
+935:     ) -> Result<(), String> {
+936:         self.guard(inspector, original)?;
+937:         active
+938:             .require_before(original, self.end)
+939:             .map_err(|e| e.to_string())?;
+940:         need(
+941:             self.stage == Stage::Captured && self.connected.is_some(),
+942:             "telephone Hangup requires its actual connected observation",
+943:         )?;
+944:         let body = self.dump(inspector, original, Route::InCall)?;
+945:         let button = unique(&body, "incall_end_call")?;
+946:         self.click(inspector, original, &button, Route::Hangup)
+947:     }
+948:     /// A failed case may send its first Hangup only from the retained Captured
+949:     /// call. This does not retry an attempted effect or produce a success token.
+950:     pub fn hangup_after_failure(
+951:         &mut self,
+952:         inspector: &NativeApplicationInspector,
+953:         original: &ActualTelephoneBefore,
+954:         active: &ActualTelephoneActive,
+955:         first_error: &str,
+956:     ) -> Result<bool, String> {
+957:         if !failure_hangup_unattempted(self.stage, &self.calls, self.hangup_at)
+958:             || self.connected.is_none()
+959:             || self.dial_at.is_none()
+960:             || self.returned_at.is_some()
+961:             || self.session.poisoned
+962:             || self.session.cleanup_started
+963:         {
+964:             return Ok(false);
+965:         }
+966:         self.guard(inspector, original)?;
+967:         active
+968:             .require_before(original, self.end)
+969:             .map_err(|e| e.to_string())?;
+970:         // Journal::json uses the held directory, O_EXCL and file/directory
+971:         // sync. Preserve the first failure before any cleanup effect; a prior
+972:         // intent or failed write prevents another cleanup attempt.
+973:         self.session.journal.json(
+974:             "TELEPHONE-FAILURE-CLEANUP-INTENT.json",
+975:             &serde_json::json!({
+976:                 "first_error": first_error,
+977:                 "original_captured_call": true,
+978:                 "hangup_already_attempted": false,
+979:                 "original_deadline_unchanged": true,
+980:                 "automatic_retry": false,
+981:                 "call_audio_history_accepted": false,
+982:             }),
+983:         )?;
+984:         // Reuse the original live guards and a fresh full InCall tree. The
+985:         // existing request marks HangupAttempted before dispatching the click.
+986:         self.hangup(inspector, original, active)?;
+987:         Ok(true)
+988:     }
+989:     pub fn poll_returned(
+990:         &mut self,
+991:         inspector: &NativeApplicationInspector,
+992:         original: &ActualTelephoneBefore,
+993:         active: &ActualTelephoneActive,
+994:         ended: &ActualTelephoneEnded,
+995:     ) -> Result<bool, String> {
+996:         self.guard(inspector, original)?;
+997:         active
+998:             .require_before(original, self.end)
+999:             .map_err(|e| e.to_string())?;
+1000:         ended
+1001:             .require_active(active, self.end)
+1002:             .map_err(|e| e.to_string())?;
+1003:         need(
+
+runtime/droidloom-supervisor/src/native_phone_observation_protocol.rs SHA256 e6d3f718a74280d431c14d7f7bf62fb928ea69cb4a04c2c520677d5b3de9e776
+251: #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+252: #[serde(deny_unknown_fields)]
+253: pub(crate) struct Audio {
+254:     pub(crate) registration_nonce: [u8; 16],
+255:     pub(crate) epoch: AudioEpoch,
+256:     pub(crate) status: AudioState,
+257:     #[serde(
+258:         default,
+259:         skip_serializing_if = "Option::is_none",
+260:         deserialize_with = "some_local_pcm"
+261:     )]
+262:     pub(crate) local_pcm: Option<LocalPcm>,
+263: }
+264: /// Comparison metadata received from the original Phone host, with no raw
+265: /// samples or constructor for business/remote/two-way acceptance.
+266: #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+267: #[serde(deny_unknown_fields)]
+268: pub(crate) struct LocalPcm {
+269:     bytes: Vec<u8>,
+270: }
+271: fn some_local_pcm<'de, D>(d: D) -> Result<Option<LocalPcm>, D::Error>
+272: where
+273:     D: serde::Deserializer<'de>,
+274: {
+275:     LocalPcm::deserialize(d).map(Some)
+276: }
+277: impl LocalPcm {
+278:     pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+279:         pcm::Envelope::from_bytes(bytes).map_err(|e| e.to_string())?;
+280:         Ok(Self {
+281:             bytes: bytes.to_vec(),
+282:         })
+283:     }
+284:     pub(crate) fn comparison(&self) -> Result<pcm::Envelope, String> {
+285:         pcm::Envelope::from_bytes(&self.bytes).map_err(|e| e.to_string())
+286:     }
+287:     pub(crate) fn matches_window(&self, nonce: [u8; 16], id: u64) -> bool {
+288:         self.comparison().is_ok_and(|v| {
+289:             v.request.binding.window_nonce == nonce && v.request.binding.window_id == id
+290:         })
+291:     }
+292:     pub(crate) fn terminal(&self) -> Result<bool, String> {
+293:         Ok(!matches!(self.comparison()?.status, pcm::Status::Pending))
+294:     }
+295: }
+
+runtime/droidloom-supervisor/src/native_phone_observation_protocol.rs SHA256 e6d3f718a74280d431c14d7f7bf62fb928ea69cb4a04c2c520677d5b3de9e776
+489: }
+490: #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+491: #[serde(deny_unknown_fields)]
+492: pub(crate) struct Reply {
+493:     schema: String,
+494:     pub(crate) request: Request,
+495:     #[serde(deserialize_with = "closed")]
+496:     pub(crate) before_main: RuntimeMainCustody,
+497:     #[serde(deserialize_with = "closed")]
+498:     pub(crate) after_main: RuntimeMainCustody,
+499:     pub(crate) sample: Sample,
+500:     business_accepted: bool,
+501:     complete_audio_accepted: bool,
+502: }
+503: impl Reply {
+504:     pub(crate) fn from_observation(
+505:         request: Request,
+506:         before_main: RuntimeMainCustody,
+507:         after_main: RuntimeMainCustody,
+508:         sample: Sample,
+509:     ) -> Result<Self, String> {
+510:         let reply = Self {
+511:             schema: REPLY_SCHEMA.into(),
+512:             request,
+513:             before_main,
+514:             after_main,
+515:             sample,
+516:             business_accepted: false,
+517:             complete_audio_accepted: false,
+518:         };
+519:         reply.validate(&reply.request)?;
+520:         Ok(reply)
+521:     }
+522:     pub(crate) fn validate(&self, request: &Request) -> Result<(), String> {
+523:         request.validate()?;
+524:         need(
+525:             self.schema == REPLY_SCHEMA
+526:                 && self.request == *request
+527:                 && self.before_main == request.main
+528:                 && self.after_main == request.main
+529:                 && !self.business_accepted
+530:                 && !self.complete_audio_accepted,
+531:             "phone reply is not the original request/Main or claims business authority",
+532:         )?;
+533:         self.sample.validate(request)?;
+534:         need(
+535:             serde_json::to_vec(self).map_err(|e| e.to_string())?.len() <= MAX_RESPONSE_BYTES,
+536:             "phone complete reply bound",
+537:         )
+538:     }
+539: }
+
+runtime/droidloom-audio-output/src/call_pcm_observation.rs SHA256 f753a7e1cf668609741bdd2a0d772884aaeed1cb0dac7aa6be5f3b181660eb33
+1: //! Finite, explicitly armed content on the original four call streams.
+2: //! This is local PCM/consumption evidence, never remote or two-way acceptance.
+3: //! The original Main admits the fixture/unique Call before the host may arm.
+4: use super::{
+5:     Lane, StreamEpoch,
+6:     buffers::{self, SourceSpan, Taken},
+7: };
+8: use crate::{ensure, invalid};
+9: use sha2::{Digest, Sha256};
+10: use std::io;
+11: use std::time::{Duration, Instant};
+12: 
+13: pub(super) const LIMIT: Duration = Duration::from_secs(5);
+14: pub(super) const CURSOR_CADENCE: Duration = Duration::from_millis(20);
+15: // One second of output plus only the actual FIR context required to explain
+16: // it. Input context is observed, not zero padding. All four total 320432 B.
+17: const FRAMES: [usize; 4] = [
+18:     48_000 + buffers::DOWN_TAPS - 1,
+19:     8_000,
+20:     8_000 + buffers::UP_TAPS - 1,
+21:     48_000,
+22: ];
+23: pub(crate) const PCM_OBSERVATION_BYTES: usize = 320_432;
+24: 
+25: /// Comparison binding from the already admitted original Main command.
+26: /// Construction validates shape only; it grants neither Call nor device owner.
+27: #[derive(Clone, Debug, PartialEq, Eq)]
+28: pub(crate) struct PcmObservationBinding {
+29:     registration_nonce: [u8; 16],
+30:     window_nonce: [u8; 16],
+31:     window_id: u64,
+32:     call_id: [u8; 32],
+33:     active_sequence: u64,
+34:     gate_sequence: u64,
+35: }
+36: impl PcmObservationBinding {
+37:     pub(crate) fn new(
+38:         registration_nonce: [u8; 16],
+39:         window_nonce: [u8; 16],
+40:         window_id: u64,
+41:         call_id: [u8; 32],
+42:         active_sequence: u64,
+43:         gate_sequence: u64,
+44:     ) -> io::Result<Self> {
+45:         ensure(
+46:             registration_nonce != [0; 16]
+47:                 && window_nonce != [0; 16]
+48:                 && window_id > 0
+49:                 && call_id != [0; 32]
+50:                 && active_sequence > 0
+51:                 && gate_sequence > 0,
+52:             "PCM observation binding is incomplete",
+53:         )?;
+54:         Ok(Self {
+55:             registration_nonce,
+56:             window_nonce,
+57:             window_id,
+58:             call_id,
+59:             active_sequence,
+60:             gate_sequence,
+61:         })
+62:     }
+63:     pub(crate) fn registration_nonce(&self) -> [u8; 16] {
+64:         self.registration_nonce
+65:     }
+66:     pub(crate) fn window_nonce(&self) -> [u8; 16] {
+67:         self.window_nonce
+68:     }
+69:     pub(crate) fn window_id(&self) -> u64 {
+70:         self.window_id
+71:     }
+72:     pub(crate) fn call_id(&self) -> [u8; 32] {
+73:         self.call_id
+74:     }
+75:     pub(crate) fn active_sequence(&self) -> u64 {
+76:         self.active_sequence
+77:     }
+78:     pub(crate) fn gate_sequence(&self) -> u64 {
+79:         self.gate_sequence
+80:     }
+81: }
+82: 
+83: /// Called only after the real call owner and ACTIVE gate have been checked.
+84: /// Admission time is not an extension: an already expired original window
+85: /// consumes its one attempt and produces only a failed observation.
+86: pub(super) fn consume_arm(
+87:     slot: &mut Option<PcmObservationBinding>,
+88:     binding: PcmObservationBinding,
+89:     until: Instant,
+90:     now: Instant,
+91: ) -> io::Result<bool> {
+92:     ensure(slot.is_none(), "original PCM observation cannot rearm")?;
+93:     *slot = Some(binding);
+94:     Ok(now >= until)
+95: }
+96: 
+97: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+98: pub(crate) enum PcmObservationFailure {
+99:     Expired,
+100:     GateChanged,
+101:     InvalidContent,
+102:     InvalidCursor,
+103:     OriginalOwnerFailed,
+104:     Cancelled,
+105: }
+
+runtime/droidloom-audio-output/src/call_pcm_observation.rs SHA256 f753a7e1cf668609741bdd2a0d772884aaeed1cb0dac7aa6be5f3b181660eb33
+437: }
+438: 
+439: pub(crate) struct PcmLaneObservation {
+440:     lane: Lane,
+441:     pcm: Vec<u8>,
+442:     sha256: [u8; 32],
+443:     nonzero: [u64; 2],
+444:     energy: [u64; 2],
+445:     peak: [u32; 2],
+446:     first_frame: u64,
+447:     end_frame: u64,
+448:     source: SourceSpan,
+449:     first_clock: PcmGraphClock,
+450:     last_clock: PcmGraphClock,
+451:     callbacks: u64,
+452: }
+453: impl PcmLaneObservation {
+454:     pub(crate) fn lane_index(&self) -> usize {
+455:         self.lane.index()
+456:     }
+457:     pub(crate) fn rate(&self) -> u32 {
+458:         self.lane.rate()
+459:     }
+460:     pub(crate) fn channels(&self) -> u32 {
+461:         self.lane.channels()
+462:     }
+463:     pub(crate) fn frames(&self) -> usize {
+464:         self.pcm.len() / self.lane.width()
+465:     }
+466:     /// Internal comparison only. No Debug/Serialize or file/log export exists.
+467:     pub(crate) fn pcm(&self) -> &[u8] {
+468:         &self.pcm
+469:     }
+470:     pub(crate) fn sha256(&self) -> [u8; 32] {
+471:         self.sha256
+472:     }
+473:     pub(crate) fn nonzero_samples(&self) -> [u64; 2] {
+474:         self.nonzero
+475:     }
+476:     pub(crate) fn energy(&self) -> [u64; 2] {
+477:         self.energy
+478:     }
+479:     pub(crate) fn peaks(&self) -> [u32; 2] {
+480:         self.peak
+481:     }
+482:     pub(crate) fn frame_interval(&self) -> (u64, u64) {
+483:         (self.first_frame, self.end_frame)
+484:     }
+485:     pub(crate) fn source_interval(&self) -> (u64, u64) {
+486:         (self.source.first, self.source.end)
+487:     }
+488:     pub(crate) fn first_clock(&self) -> PcmGraphClock {
+489:         self.first_clock
+490:     }
+491:     pub(crate) fn last_clock(&self) -> PcmGraphClock {
+492:         self.last_clock
+493:     }
+494:     pub(crate) fn callbacks(&self) -> u64 {
+495:         self.callbacks
+496:     }
+497: }
+498: impl Drop for PcmLaneObservation {
+499:     fn drop(&mut self) {
+500:         std::hint::black_box(&mut self.pcm).fill(0);
+501:     }
+502: }
+503: 
+504: pub(crate) struct PcmObservation {
+505:     binding: PcmObservationBinding,
+506:     epoch: StreamEpoch,
+507:     armed_ns: u64,
+508:     sealed_ns: u64,
+509:     lanes: [PcmLaneObservation; 4],
+510:     playback_before: [PcmPlaybackCursor; 2],
+511:     playback_after: [PcmPlaybackCursor; 2],
+512:     clock_before: [PcmGraphClock; 2],
+513:     clock_after: [PcmGraphClock; 2],
+514:     presented_floor: [u64; 2],
+515:     capture_boundary: [PcmCaptureBoundary; 2],
+516:     playback_latency: [PcmLatency; 2],
+517: }
+518: impl PcmObservation {
+519:     pub(crate) fn binding(&self) -> &PcmObservationBinding {
+520:         &self.binding
+521:     }
+522:     pub(crate) fn epoch(&self) -> &StreamEpoch {
+523:         &self.epoch
+524:     }
+525:     pub(crate) fn interval_ns(&self) -> (u64, u64) {
+526:         (self.armed_ns, self.sealed_ns)
+527:     }
+528:     pub(crate) fn lanes(&self) -> &[PcmLaneObservation; 4] {
+529:         &self.lanes
+530:     }
+531:     /// Uplink and Speaker, in that order; actual hardware frame units.
+532:     pub(crate) fn playback_before(&self) -> &[PcmPlaybackCursor; 2] {
+533:         &self.playback_before
+534:     }
+535:     pub(crate) fn playback_after(&self) -> &[PcmPlaybackCursor; 2] {
+536:         &self.playback_after
+537:     }
+538:     pub(crate) fn clock_before(&self) -> &[PcmGraphClock; 2] {
+539:         &self.clock_before
+540:     }
+541:     pub(crate) fn clock_after(&self) -> &[PcmGraphClock; 2] {
+542:         &self.clock_after
+543:     }
+544:     pub(crate) fn presented_floor(&self) -> [u64; 2] {
+545:         self.presented_floor
+546:     }
+547:     pub(crate) fn capture_boundary(&self) -> &[PcmCaptureBoundary; 2] {
+548:         &self.capture_boundary
+549:     }
+550:     pub(crate) fn playback_latency(&self) -> &[PcmLatency; 2] {
+551:         &self.playback_latency
+552:     }
+553: }
+554: 
+555: pub(crate) enum PcmObservationStatus {
+
+runtime/droidloom-audio-output/src/call_pcm_observation.rs SHA256 f753a7e1cf668609741bdd2a0d772884aaeed1cb0dac7aa6be5f3b181660eb33
+1096:     pub(super) fn seal(
+1097:         self,
+1098:         after: [PcmPlaybackCursor; 2],
+1099:         clocks: [PcmGraphClock; 2],
+1100:         floors: [u64; 2],
+1101:         capture_after: [CaptureHardware; 2],
+1102:     ) -> io::Result<PcmObservation> {
+1103:         ensure(
+1104:             self.failure.is_none() && Instant::now() < self.until,
+1105:             "PCM final original window has failed",
+1106:         )?;
+1107:         let mut boundaries = Vec::new();
+1108:         for (i, lane) in [Lane::Microphone, Lane::Downlink].into_iter().enumerate() {
+1109:             self.capture_hardware[i].require_retained(
+1110:                 &capture_after[i],
+1111:                 FRAMES[lane.index()],
+1112:                 lane.rate(),
+1113:             )?;
+1114:             let trace = &self.capture[i];
+1115:             ensure(
+1116:                 trace.floor.is_some()
+1117:                     && trace.first_buffer_ns > 0
+1118:                     && trace.min_origin_lower_ns > self.armed_ns,
+1119:                 "PCM source freshness was not completed",
+1120:             )?;
+1121:             boundaries.push(PcmCaptureBoundary {
+1122:                 latency: self.latency[lane.index()],
+1123:                 before: self.capture_hardware[i],
+1124:                 after: capture_after[i],
+1125:                 first_buffer_ns: trace.first_buffer_ns,
+1126:                 last_buffer_ns: trace.last_buffer_ns,
+1127:                 first_origin_lower_ns: trace.first_origin_lower_ns,
+1128:                 last_origin_lower_ns: trace.last_origin_lower_ns,
+1129:                 min_origin_lower_ns: trace.min_origin_lower_ns,
+1130:                 discarded_frames: trace.discarded_frames,
+1131:             });
+1132:         }
+1133:         let capture_boundary = boundaries
+1134:             .try_into()
+1135:             .map_err(|_| invalid("PCM capture boundary count differs"))?;
+1136:         let lanes = self
+1137:             .lanes
+1138:             .into_iter()
+1139:             .map(Accumulator::finish)
+1140:             .collect::<io::Result<Vec<_>>>()?
+1141:             .try_into()
+1142:             .map_err(|_| invalid("PCM receipt lane count differs"))?;
+1143:         Ok(PcmObservation {
+1144:             binding: self.binding,
+1145:             epoch: self.epoch,
+1146:             armed_ns: self.armed_ns,
+1147:             sealed_ns: now_ns()?,
+1148:             lanes,
+1149:             playback_before: self.before,
+1150:             playback_after: after,
+1151:             clock_before: self.clock_before,
+1152:             clock_after: clocks,
+1153:             presented_floor: floors,
+1154:             capture_boundary,
+1155:             playback_latency: [self.latency[1], self.latency[3]],
+1156:         })
+1157:     }
+
+runtime/droidloom-supervisor/src/native_communication_contract.rs SHA256 c93063ffa20954135016055c578a5066eb6be548671cad604e78d27bc642df3b
+48: #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
+49: #[serde(deny_unknown_fields)]
+50: pub struct TelephoneCallFixture {
+51:     pub schema: String,
+52:     pub package: String,
+53:     pub recipient_e164: String,
+54: }
+55: 
+56: /// Separate optional scopes prevent permission for one transport from being
+57: /// silently applied to another. The original readonly fixture stays separate.
+58: /// Explicit null is rejected: absent legacy fields retain their original wire
+59: /// representation and cannot create an empty execution permission.
+60: #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
+61: #[serde(deny_unknown_fields)]
+62: pub struct WorkingCommunicationFixtures {
+63:     pub schema: String,
+64:     #[serde(
+65:         default,
+66:         skip_serializing_if = "Option::is_none",
+67:         deserialize_with = "some_wechat"
+68:     )]
+69:     pub wechat: Option<WechatRoundTripFixture>,
+70:     #[serde(
+71:         default,
+72:         skip_serializing_if = "Option::is_none",
+73:         deserialize_with = "some_sms"
+74:     )]
+75:     pub sms: Option<SmsRoundTripFixture>,
+76:     #[serde(
+77:         default,
+78:         skip_serializing_if = "Option::is_none",
+79:         deserialize_with = "some_call"
+80:     )]
+81:     pub call: Option<TelephoneCallFixture>,
+82: }
+
+runtime/droidloom-supervisor/src/native_communication_contract.rs SHA256 c93063ffa20954135016055c578a5066eb6be548671cad604e78d27bc642df3b
+165: impl TelephoneCallFixture {
+166:     pub fn validate(&self) -> io::Result<()> {
+167:         if self.schema != CALL_SCHEMA || self.package != CALL_PACKAGE || !e164(&self.recipient_e164)
+168:         {
+169:             return Err(invalid());
+170:         }
+171:         Ok(())
+172:     }
+173: }
+174: impl WorkingCommunicationFixtures {
+175:     pub fn validate(&self) -> io::Result<()> {
+176:         if self.schema != PLAN_SCHEMA
+177:             || self.wechat.is_none() && self.sms.is_none() && self.call.is_none()
+178:         {
+179:             return Err(invalid());
+180:         }
+181:         if let Some(v) = &self.wechat {
+182:             v.validate()?;
+183:         }
+184:         if let Some(v) = &self.sms {
+185:             v.validate()?;
+186:         }
+187:         if let Some(v) = &self.call {
+188:             v.validate()?;
+189:         }
+190:         Ok(())
+191:     }
+192:     pub fn from_json_bytes(raw: &[u8]) -> io::Result<Self> {
+193:         if raw.is_empty() || raw.len() > MAX_PLAN_BYTES {
+194:             return Err(invalid());
+195:         }
+196:         let value: Self = serde_json::from_slice(raw).map_err(|_| invalid())?;
+197:         value.validate()?;
+198:         Ok(value)
+199:     }
+200: }
+
+Actual prior current final qualification join:
+3136:     let observed_cases = histories.len()
+3137:         + family_histories.len()
+3138:         + usize::from(photo_history.is_some())
+3139:         + usize::from(settings_history.is_some())
+3140:         + usize::from(ihg_history.is_some())
+3141:         + native_stability_histories.len()
+3142:         + camera_video_histories.len()
+3143:         + usize::from(webview_history.is_some());
+3144:     let qualified = first_failure.is_none()
+3145:         && observed_cases == owned_channel::CASE_COUNT
+3146:         && final_main.is_some()
+3147:         && native_store.is_some()
+3148:         && accepted_gates == roster::GATE_COUNT
+3149:         && accepted_applications == roster::PACKAGE_COUNT;

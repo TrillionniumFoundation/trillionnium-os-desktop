@@ -1,0 +1,62 @@
+--- a/retire-pm-debug-r1.template.py
++++ b/retire-pm-debug-r3.bound.py
+@@ -418,0 +419 @@
++                    original_link = os.readlink(p)
+@@ -430 +431,19 @@
+-                    need(not os.path.lexists(p), 'broken actual unit/config alias')
++                    if stat.S_ISLNK(first.st_mode):
++                        target = os.readlink(p)
++                        need(target == original_link and f9(os.lstat(p)) == f9(first) and
++                             os.path.realpath(p) == resolved,
++                             'actual dangling unit/config alias changed')
++                        need(not mentions(target, prefixes + ['pm-target']) and
++                             not mentions(resolved, prefixes), 'dangling unit aliases pm debug cache')
++                        try:
++                            os.stat(p)
++                        except FileNotFoundError:
++                            pass
++                        else:
++                            raise Refuse('actual dangling alias target became available')
++                        need(f9(os.lstat(p)) == f9(first) and os.readlink(p) == original_link and
++                             os.path.realpath(p) == resolved, 'actual dangling alias changed after absence check')
++                        rows.append({'path':p,'resolved':resolved,'kind':'dangling-symlink',
++                                     'f9':f9(first),'link_target':target,'target_absent':True})
++                    else:
++                        raise Refuse('actual unit/config disappeared during read: ' + p)
+@@ -731 +750 @@
+-EXPECTED = None
++EXPECTED = {'reviewed_original_inventory': True, 'failed_readonly_result': {'path': '/var/lib/droidloom-qualification/p4-pm-debug-readonly-cc15097a-20261205-r1/RESULT.json', 'bytes': 6169, 'sha256': 'e832db305d582b373a61cf9941d76ced381a94a62e04bb898a203f4146964304'}, 'manifest': {'bytes': 134001, 'path': '/var/lib/droidloom-qualification/p4-pm-debug-readonly-cc15097a-20261205-r1/ORIGINAL-NODES.json.gz', 'sha256': '7abc07602ad1ae2d2024ae3ff643391f741bea63984baa8d951150722f50aa07', 'uncompressed_bytes': 1572343, 'uncompressed_sha256': '6d23d77272e647a176f2b4173e0f0db2b403b802f9b92ea87f413573d9f5542c'}, 'helper_node': [66306, 82466529, 33261, 0, 0, 1, 430757456, 1796491794693944626, 1796491795523915135], 'helper_original_reference': {'path': '/workspace/scratch/cc15097a39fc/p4-apps-incoming-retirement-r1/SPEC.json', 'bytes': 120243, 'sha256': '53af4f662bc03371c6336b132401c6415134f3d9c92c28de229f2da9ab748a5a', 'same_current_helper_proved_by_result': 'abcd95db22e74da80c3f7de4fd46ff30c15ca0faa61f0441c7f0bb399187f7fe'}, 'reviewed_report_references': [{'bytes': 678527, 'kind': 'control-content-reference', 'path': '/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/CAPACITY-SECONDARY-LAYOUTS-OFFLOAD-QUALIFICATION-cc15097a-r1.json', 'sha256': '585c6ac2bb956be27d21407f2cbbd1ecd14eb18b751f3c35afcda1ace695863e'}, {'bytes': 2002942, 'kind': 'control-content-reference', 'path': '/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/P4-OLD-OUTPUT-CAPACITY-CANDIDATES-r2.json', 'sha256': '2dda8a516c01681b778a4ba725adccab26e31f508d95e85e2c9b23ee4607a937'}, {'bytes': 97418, 'kind': 'control-content-reference', 'path': '/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/P4-OLD-OUTPUT-CAPACITY-SUMMARY-r2.json', 'sha256': '805566a6fff472156b91b8efb7be5ae63238e3f05241f1f9bf258d541b4c0125'}, {'bytes': 616602, 'kind': 'control-content-reference', 'path': '/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/CAPACITY-REMAINING-CROSS-HARDLINK-AND-TOPROOTS-cc15097a-r1.json', 'sha256': 'c2db6d8970f12230f6fa6e3bfa8844c9f9bf4a5239fd4812b0aa3433f2486d45'}, {'bytes': 262304, 'kind': 'control-content-reference', 'path': '/home/qq/work/p4-native-guardian-repair-20261205-handoff/normal-release-cc15097a-r1/P4-OLD-OUTPUT-CAPACITY-REVIEW-r2.json', 'sha256': '14996e50dc880600b7a3d120408ddea1d6f78ec5be9fce71d1f319f8a378beb0'}], 'reviewed_report_sha256': ['585c6ac2bb956be27d21407f2cbbd1ecd14eb18b751f3c35afcda1ace695863e', '2dda8a516c01681b778a4ba725adccab26e31f508d95e85e2c9b23ee4607a937', '805566a6fff472156b91b8efb7be5ae63238e3f05241f1f9bf258d541b4c0125', 'c2db6d8970f12230f6fa6e3bfa8844c9f9bf4a5239fd4812b0aa3433f2486d45', '14996e50dc880600b7a3d120408ddea1d6f78ec5be9fce71d1f319f8a378beb0']}
+@@ -733,0 +753,18 @@
++
++
++def verify_failed_readonly():
++    pin = EXPECTED['failed_readonly_result']
++    required = '/var/lib/droidloom-qualification/p4-pm-debug-readonly-cc15097a-20261205-r1/RESULT.json'
++    need(pin['path'] == required, 'only the original failed read-only receipt is bound')
++    observed = fixed_small(required, 32768)
++    need(observed['bytes'] == pin['bytes'] and observed['sha256'] == pin['sha256'] and
++         observed['node'][3:6] == [0, 0, 1] and not observed['node'][2] & 0o077,
++         'original failed read-only receipt custody or bytes changed')
++    result = json.loads(observed['text'])
++    need(result['candidate'] == SPEC['candidate'] and result['manifest'] == EXPECTED['manifest'] and
++         result['read_only_for_candidate'] is True and result['deletion_admission'] is False and
++         result['eligible_for_separate_review'] is False and result['error_type'] == 'Refuse' and
++         result['error'] == 'broken actual unit/config alias',
++         'original read-only failure must remain explicit; no successful admission is inferred')
++    return {'path': required, 'node': observed['node'], 'bytes': observed['bytes'],
++            'sha256': observed['sha256'], 'original_failed_readonly_preserved': True}
+@@ -836 +873,2 @@
+-    need(observed['references'] == expected, 'current control reference set changed')
++    need(sorted(observed['references'], key=lambda row: row['path']) ==
++         sorted(expected, key=lambda row: row['path']), 'current control reference set changed')
+@@ -844,2 +882,2 @@
+-    need(EXPECTED is not None and EXPECTED['eligible_readonly'] is True,
+-         'actual read-only manifest and review must be bound before any effect')
++    need(EXPECTED is not None and EXPECTED['reviewed_original_inventory'] is True,
++         'reviewed original inventory must be bound; current admission is still required below')
+@@ -847,0 +886 @@
++    failed_readonly = verify_failed_readonly()
+@@ -866 +905,2 @@
+-              'no_source_or_marker_removed': True, 'no_process_stop_or_signal': True}
++              'no_source_or_marker_removed': True, 'no_process_stop_or_signal': True,
++              'original_failed_readonly': failed_readonly}
