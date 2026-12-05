@@ -8,9 +8,9 @@
     "release": 26
   },
   "selected": {
-    "commit": "77531b44142df76494edeb34f0f0f8190e40b224",
-    "tree": "e87023f17c58b80c384ba72b277ee6a0c0400860",
-    "release": 28
+    "commit": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
+    "tree": "2c97819a9d27b49bedf9d950baef3650a7eaf9c8",
+    "release": 29
   },
   "successors": [
     {
@@ -126,6 +126,86 @@
           "protected_helper_updated_utc": "2026-12-05T14:19:38Z"
         }
       }
+    },
+    {
+      "from": {
+        "commit": "77531b44142df76494edeb34f0f0f8190e40b224",
+        "tree": "e87023f17c58b80c384ba72b277ee6a0c0400860",
+        "release": 28
+      },
+      "to": {
+        "commit": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
+        "tree": "2c97819a9d27b49bedf9d950baef3650a7eaf9c8",
+        "release": 29
+      },
+      "patch": {
+        "path": "NATIVE22-SINGLE-HELPER.patch",
+        "bytes": 1655,
+        "sha256": "47d55f15b301ea6f38c50fc9bec2ed2fcd8e82378399398f33d444752253e739"
+      },
+      "changes": [
+        {
+          "path": "packaging/arch/version.json",
+          "before_sha256": "2d9ad2a626238e9ebebf01c07d82c999c1df40e3f441848fa199b1de5aecd04f",
+          "after_sha256": "7884ba9a733c240e0a26c4d58310ef9d6628bff6e0ed3c45525c8774feb7a22a"
+        },
+        {
+          "path": "tools/droidloom-update/src/native_application_inputs.rs",
+          "before_sha256": "d10a0dc0730fde1c26366c42d95b26d1d1a1ff8aceaa0e901f82448a55501734",
+          "after_sha256": "fdb93fc0e0bc48c6f1e4fc606f675fc48de21ba202a54de24cc9bf1e209ea8aa"
+        },
+        {
+          "path": "tools/droidloom-update/src/normal_native22_helper.rs",
+          "before_sha256": "9472eb4f29171da09d61e243c59b5b19441f34c0224b12db7969bc3335ded54a",
+          "after_sha256": "bae3736f79143b085338c21cd9bfe03d05ce37827d13234be38a8653dec50e70"
+        }
+      ],
+      "validation": {
+        "actual_temporary_index_replay": true,
+        "replayed_tree": "2c97819a9d27b49bedf9d950baef3650a7eaf9c8",
+        "source_clean_after": true,
+        "authentication_unchanged": true,
+        "free_space_floor_unchanged": true,
+        "shared_helper_constant_parent": "crate::coherent_images::full_release::native_profile::application_inputs",
+        "producer": {
+          "artifact": "droidloom-update",
+          "package_release": 29,
+          "source_commit": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
+          "rust_profile": {
+            "opt_level": "0",
+            "debuginfo": 2,
+            "debug_assertions": true,
+            "overflow_checks": true,
+            "test": false
+          },
+          "profile_directory": "debug",
+          "bytes": 430905008,
+          "sha256": "7b2f6471aec2d139a96f8924e78c9122ae324bb4d4e335c83398540c195f77a5",
+          "build_exit_code": 0,
+          "compiler_artifact_count": 91,
+          "help": {
+            "complete-android17-r2-build": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native-application-input-helper": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native22-build-helper": {
+              "exit": 0,
+              "required_flags": true
+            }
+          },
+          "finished_utc": "2026-12-05T15:25:35Z",
+          "protected_helper_matches": true,
+          "protected_helper_updated_utc": "2026-12-05T15:34:43Z",
+          "protected_helper_path": "/usr/libexec/droidloom-build-inputs/apps41/64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42/droidloom-update",
+          "all_72_protected_nodes_unchanged": true,
+          "original_owner_count_at_update": 0,
+          "legacy97f6_path_created": false
+        }
+      }
     }
   ],
   "app_input_verification": {
@@ -146,9 +226,10 @@
     "application_business_accepted": 0,
     "production_ready": false,
     "remaining": [
-      "Actual WebView native build and original private signing, complete input recipe",
-      "AI395 system-library closure alignment",
-      "Real readonly-account and authorized communication inputs, actual duplex-audio implementation",
+      "Actual WebView native completion, original private signing and complete input recipe",
+      "AI395 full-build space including the late native22 continuous 128 GiB free-space floor",
+      "Real readonly-account and Feishu inputs, authorized communication endpoints and actual duplex-audio implementation",
+      "Missing original Sunplus USB camera and current host audio calibration readiness",
       "Complete bound Android build and same-owner Pocket4 publication",
       "Shared-kernel qualification and ordinary boots, enabled services and all application runtime/business gates"
     ]

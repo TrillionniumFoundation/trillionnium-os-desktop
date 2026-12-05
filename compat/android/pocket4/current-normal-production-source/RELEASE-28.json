@@ -1,0 +1,156 @@
+{
+  "schema": "pocket4-normal-source-successors-v2",
+  "checkpoint": {
+    "manifest": "MANIFEST.json",
+    "files_sha256": "523f35f1d826ac7349a6e5a9cff40fcf34f38a7a5ea5993174b32c7ef8172540",
+    "commit": "f36c131c3de258c78fd38bb5356d7df5fbfd5529",
+    "tree": "373fea1dc459f003d2d6c808a44079a5efba86dd",
+    "release": 26
+  },
+  "selected": {
+    "commit": "77531b44142df76494edeb34f0f0f8190e40b224",
+    "tree": "e87023f17c58b80c384ba72b277ee6a0c0400860",
+    "release": 28
+  },
+  "successors": [
+    {
+      "from": {
+        "commit": "f36c131c3de258c78fd38bb5356d7df5fbfd5529",
+        "tree": "373fea1dc459f003d2d6c808a44079a5efba86dd",
+        "release": 26
+      },
+      "to": {
+        "commit": "99d84c03b5ca26315f6673eb2ececb797ca402fb",
+        "tree": "c27d01319e6e481737da72b3324a3404086e7f73",
+        "release": 27
+      },
+      "patch": {
+        "path": "SDK37-PARSER-FIX.patch",
+        "bytes": 3548,
+        "sha256": "f78c260828042000605caa99e8c62bee971b549b1c27a529536baf133fffabab"
+      },
+      "details": "RELEASE-27.json"
+    },
+    {
+      "from": {
+        "commit": "99d84c03b5ca26315f6673eb2ececb797ca402fb",
+        "tree": "c27d01319e6e481737da72b3324a3404086e7f73",
+        "release": 27
+      },
+      "to": {
+        "commit": "77531b44142df76494edeb34f0f0f8190e40b224",
+        "tree": "e87023f17c58b80c384ba72b277ee6a0c0400860",
+        "release": 28
+      },
+      "patch": {
+        "path": "NORMAL-HOST-UNITS.patch",
+        "bytes": 11870,
+        "sha256": "9bdb19f9d2aa5b24b33fd7abd278a095d9f105e815777c58eb14acdec0df29c9"
+      },
+      "changes": [
+        {
+          "path": "packaging/arch/version.json",
+          "before_sha256": "6954e1402061ad9bcd798cddd3718bd837782de57363b5c2dcc3f9ed52d2d2a9",
+          "after_sha256": "2d9ad2a626238e9ebebf01c07d82c999c1df40e3f441848fa199b1de5aecd04f"
+        },
+        {
+          "path": "tools/droidloom-update/src/normal_physical_receiver.rs",
+          "before_sha256": "3594f21a42a41d7500b4ecf05c113a83ce584182458cc5cf7188c3fb2681f2ba",
+          "after_sha256": "ac8c04f32cc37401b7ffaf17553769ceb471648aa067156b349fb8643e439c94"
+        },
+        {
+          "path": "tools/droidloom-update/src/normal_physical_service_quiescence.rs",
+          "before_sha256": "6460726a9ec52adff130d0cb2820a6f5e9e441aa6ca2f7cc96d579e8a46d2489",
+          "after_sha256": "296a91aeecb4dd037be298dd31566c9819c7b869bb72af713798ff987bab60f4"
+        },
+        {
+          "path": "tools/droidloom-update/src/normal_physical_unit_bindings.rs",
+          "before_sha256": "0368a77fdea48e39b4454dcd16733bbc4f3699a8f95fd8b5afbc1b08a1cdd237",
+          "after_sha256": "d95d38815b17eba7ef214f045d1cfa8c2eccffe845ea287b25c258660262be0d"
+        },
+        {
+          "path": "tools/droidloom-update/src/package.rs",
+          "before_sha256": "55d9eefba27b700deab99f089fb9f2dc03ad42229cf08b86a0854a7c63fa64b9",
+          "after_sha256": "dbfd163aac3562fec91ac786cf65b96c245dd360d40f6fa97222cf799574aa4b"
+        }
+      ],
+      "validation": {
+        "actual_temporary_index_replay": true,
+        "replayed_tree": "e87023f17c58b80c384ba72b277ee6a0c0400860",
+        "source_clean_after": true,
+        "regressions": [
+          {
+            "name": "package::tests::normal_host_stage_supplies_target_units_and_original_factory_dependencies",
+            "passed": 1,
+            "failed": 0,
+            "filtered_out": 1093,
+            "exit_code": 0
+          },
+          {
+            "name": "normal_physical_service_quiescence::tests::normal_service_quiescence_return_cannot_hide_behind_missing_unit_files",
+            "passed": 1,
+            "failed": 0,
+            "filtered_out": 1093,
+            "exit_code": 0
+          }
+        ],
+        "test_finished_utc": "2026-12-05T14:16:25Z",
+        "producer": {
+          "artifact": "droidloom-update",
+          "package_release": 28,
+          "source_commit": "77531b44142df76494edeb34f0f0f8190e40b224",
+          "rust_profile": {
+            "opt_level": "0",
+            "debuginfo": 2,
+            "debug_assertions": true,
+            "overflow_checks": true,
+            "test": false
+          },
+          "profile_directory": "debug",
+          "bytes": 430905136,
+          "sha256": "1965d808f9ee32b490de25e9497569b683eb8d6a3f95fc4581a3d7fdcb9cdf65",
+          "build_exit_code": 0,
+          "compiler_artifact_count": 91,
+          "help": {
+            "complete-android17-r2-build": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native-application-input-helper": {
+              "exit": 0,
+              "required_flags": true
+            }
+          },
+          "finished_utc": "2026-12-05T14:17:03Z",
+          "protected_helper_matches": true,
+          "protected_helper_updated_utc": "2026-12-05T14:19:38Z"
+        }
+      }
+    }
+  ],
+  "app_input_verification": {
+    "packages": 41,
+    "apks": 67,
+    "apk_bytes": 5281371635,
+    "sha256_verified": 67,
+    "sdk37_signature_verifier_successes": 67,
+    "publisher_mismatches": 0,
+    "selected_41_sha256": "64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42"
+  },
+  "scope": {
+    "source_and_producer_checkpoint_only": true,
+    "normal_input_qualified": false,
+    "full_producer_completed": false,
+    "normal_boot_accepted": false,
+    "application_runtime_accepted": 0,
+    "application_business_accepted": 0,
+    "production_ready": false,
+    "remaining": [
+      "Actual WebView native build and original private signing, complete input recipe",
+      "AI395 system-library closure alignment",
+      "Real readonly-account and authorized communication inputs, actual duplex-audio implementation",
+      "Complete bound Android build and same-owner Pocket4 publication",
+      "Shared-kernel qualification and ordinary boots, enabled services and all application runtime/business gates"
+    ]
+  }
+}
