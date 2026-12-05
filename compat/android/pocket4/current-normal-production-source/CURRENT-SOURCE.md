@@ -1,12 +1,13 @@
-# Current normal source: package release 30
+# Current normal source: package release 31
 
 The selected source is commit
-984c31bee28894c990e65cb9485a0c6fc711b661, tree
-5bfa31a4e71842a1538060ba3dc88f57be10e8d0.
+34f4dbe04326a196d903928c509b092adba80acd, tree
+ec46e7ce11d55437d3775f7435e6cfca18ec1b4b.
 Reconstruct the immutable release 26 checkpoint using README.md, then apply
 SDK37-PARSER-FIX.patch, NORMAL-HOST-UNITS.patch,
-NATIVE22-SINGLE-HELPER.patch and PINDUODUO-SAVED-PRODUCTS.patch in that order. CURRENT-SOURCE.json records this
-chain. RELEASE-27.json, RELEASE-28.json and RELEASE-29.json preserve the preceding metadata.
+NATIVE22-SINGLE-HELPER.patch, PINDUODUO-SAVED-PRODUCTS.patch and
+DIALER-FAILURE-CLEANUP.patch in that order. CURRENT-SOURCE.json records this
+chain. RELEASE-27.json through RELEASE-30.json preserve the preceding metadata.
 
 ## SDK 37 signer reports
 
@@ -73,6 +74,29 @@ The two focused tests passed once each in the real supervisor and applications
 crates. Existing runtime acceptance still requires the real account fixtures
 and the actual same-owner UI/data execution.
 
+## Original-call cleanup after a failed UI operation
+
+Release 31 retains the original non-Clone Active token across failures after
+the real Active observation. A Captured call with its original InCall ledger,
+retained connected pixels and no previous Hangup effect can attempt its first
+Hangup through the existing guarded fresh-UI path. The original failure and
+unique cleanup intent are saved with the existing held-directory, create-only,
+fsynced journal before any effect.
+
+The existing request marks HangupAttempted before dispatch. An attempted or
+uncertain Hangup cannot be retried; a Connected state is not promoted to
+Captured. A poisoned, closing, expired or otherwise ineligible original call
+remains a recorded failure. Cleanup uses the original Active, owner, task,
+nonce, counters and trip deadline, then observes actual Ended and task return
+inside that same interval. It never enters finish_return or adds a success,
+call-history or duplex-audio gate. The original error survives even successful
+cleanup.
+
+Four exact regressions passed once each: the new actual task-ledger/control
+failure case, the existing uncertain-action retirement case, and both original
+application count/budget checks. Both real Rust crates compiled. No telephone
+call or other communication was performed by these source tests.
+
 ## Exact ordered replay
 
 Verify each patch's bytes and SHA-256 against CURRENT-SOURCE.json first.
@@ -89,22 +113,24 @@ After reconstructing the checkpoint into a new directory:
     test "$(git -C reconstructed-source write-tree)" = 2c97819a9d27b49bedf9d950baef3650a7eaf9c8
     git -C reconstructed-source apply --index /absolute/path/to/PINDUODUO-SAVED-PRODUCTS.patch
     test "$(git -C reconstructed-source write-tree)" = 5bfa31a4e71842a1538060ba3dc88f57be10e8d0
+    git -C reconstructed-source apply --index /absolute/path/to/DIALER-FAILURE-CLEANUP.patch
+    test "$(git -C reconstructed-source write-tree)" = ec46e7ce11d55437d3775f7435e6cfca18ec1b4b
 
-All four successors were actually replayed with temporary Git indexes on their
+All five successors were actually replayed with temporary Git indexes on their
 original parent trees; each resulting tree matched its clean source commit.
 
 ## Validation scope
 
-The package release 30 updater was rebuilt and its protected fixed helper
+The package release 31 updater was rebuilt and its protected fixed helper
 atomically updated to identical bytes. All three producer CLI help checks and
 both root-helper CLI help checks passed. The 72 protected APK/document nodes
 were unchanged across the update, and the obsolete helper path was not created.
 The build record reports the updater's actual Cargo development profile
-(opt-level 0, debug information and assertions enabled). “Package release 30”
+(opt-level 0, debug information and assertions enabled). “Package release 31”
 is a package revision, not a claim that this updater used Cargo --release.
 The final Android/native runtime is a separate full-producer output.
 
-The original root helper update completed and recorded both successful help
+The prior release 30 root helper update completed and recorded both successful help
 checks. Its outer remote job lost its terminal control-plane receipt. The
 original job therefore remains recorded as unknown; it was not replayed.
 Independent readonly reconciliation matched the actual canonical helper's
@@ -112,6 +138,16 @@ full SHA-256 and exact original inode, all 72 protected inputs and the clean
 R30 source. Complete original receipts and reconciliation are preserved in
 `release-30-verification/`; earlier pending flags in the source/build receipts
 record those earlier stages and are not rewritten after completion.
+
+The release 31 build job and protected-helper update both have authoritative
+succeeded/exit-0 terminal receipts with complete durable output. The updater
+and current helper have identical SHA-256
+`9ef63d28e5da91158d14b6952ba7c265a53088d93195c8105813dd723bb625bd`
+and size 430,757,456 bytes. The helper is root-owned, mode 0755 and single-link;
+both root help checks passed and all 72 protected input identities remained
+unchanged. Exact original records are under `release-31-verification/`.
+Their earlier producer/helper-pending flags describe those earlier stages and
+remain unmodified; the later original build and helper receipts close them.
 
 All 67 selected APKs for 41 packages passed full SHA-256 and actual SDK 37
 signature verification, with no publisher mismatches. These are source-input

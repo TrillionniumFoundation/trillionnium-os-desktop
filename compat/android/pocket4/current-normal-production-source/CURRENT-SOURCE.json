@@ -8,9 +8,9 @@
     "release": 26
   },
   "selected": {
-    "commit": "984c31bee28894c990e65cb9485a0c6fc711b661",
-    "tree": "5bfa31a4e71842a1538060ba3dc88f57be10e8d0",
-    "release": 30
+    "commit": "34f4dbe04326a196d903928c509b092adba80acd",
+    "tree": "ec46e7ce11d55437d3775f7435e6cfca18ec1b4b",
+    "release": 31
   },
   "successors": [
     {
@@ -323,6 +323,136 @@
         },
         "records": "release-30-verification/MANIFEST.json"
       }
+    },
+    {
+      "from": {
+        "commit": "984c31bee28894c990e65cb9485a0c6fc711b661",
+        "tree": "5bfa31a4e71842a1538060ba3dc88f57be10e8d0",
+        "release": 30
+      },
+      "to": {
+        "commit": "34f4dbe04326a196d903928c509b092adba80acd",
+        "tree": "ec46e7ce11d55437d3775f7435e6cfca18ec1b4b",
+        "release": 31
+      },
+      "patch": {
+        "path": "DIALER-FAILURE-CLEANUP.patch",
+        "bytes": 10010,
+        "sha256": "dcd517c3c80ab3627df220f248a6d1a8603ea208dc6df731ed3374e17c47179b"
+      },
+      "changes": [
+        {
+          "path": "packaging/arch/version.json",
+          "before_sha256": "befc76f90f551a2494c0c885a0297de6caaf775453992c983c1e330ed5578ccc",
+          "after_sha256": "c515261dfe19a1d9c00517f8f05db7219c8afacc7a12153b43ab419361dd7f7f"
+        },
+        {
+          "path": "runtime/droidloom-applications/src/family_dialer_case.rs",
+          "before_sha256": "40cf4b20af87f0fa3bed16d9fffa2c263c5b10edcacabbdb1bf364df6cae9d17",
+          "after_sha256": "2ede9f3eb1f5a42fe719e1796e169b638bf033101226f0962e2d4e2f127cb6b0"
+        },
+        {
+          "path": "runtime/droidloom-supervisor/src/native_application_ui_telephone.rs",
+          "before_sha256": "de21e27f66ec910509b26a0ac1357a38b45531a5e2e93d7ad683ee27f784301c",
+          "after_sha256": "1034937d6981d0a4daac0e4fe1d1f2263a5e9f8a0893b18e0163670920cb9076"
+        }
+      ],
+      "validation": {
+        "actual_temporary_index_replay": true,
+        "replayed_tree": "ec46e7ce11d55437d3775f7435e6cfca18ec1b4b",
+        "source_clean_after": true,
+        "original_active_token_retained": true,
+        "connected_not_promoted_to_captured": true,
+        "original_trip_deadline_and_counters_unchanged": true,
+        "already_attempted_effect_retry": false,
+        "failure_always_retained": true,
+        "communication_actions_executed": false,
+        "runtime_call_or_audio_accepted": false,
+        "regressions": [
+          {
+            "name": "telephone_failure_hangup_keeps_original_unattempted_task_after_control_failure",
+            "package": "droidloom-supervisor",
+            "passed": 1,
+            "failed": 0,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T17:24:45Z"
+          },
+          {
+            "name": "call_task_unknown_actions_and_empty_root_never_become_completed_retirement",
+            "package": "droidloom-supervisor",
+            "passed": 1,
+            "failed": 0,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T17:24:46Z"
+          },
+          {
+            "name": "telephone_count_allowance_cannot_replace_the_original_local_dialer_bounds",
+            "package": "droidloom-applications",
+            "passed": 1,
+            "failed": 0,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T17:26:46Z"
+          },
+          {
+            "name": "complete_dialer_session_bounds_match_normal_commands_and_all_retained_members",
+            "package": "droidloom-applications",
+            "passed": 1,
+            "failed": 0,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T17:26:46Z"
+          }
+        ],
+        "producer": {
+          "artifact": "droidloom-update",
+          "package_release": 31,
+          "source_commit": "34f4dbe04326a196d903928c509b092adba80acd",
+          "rust_profile": {
+            "opt_level": "0",
+            "debuginfo": 2,
+            "debug_assertions": true,
+            "overflow_checks": true,
+            "test": false
+          },
+          "profile_directory": "debug",
+          "bytes": 430757456,
+          "sha256": "9ef63d28e5da91158d14b6952ba7c265a53088d93195c8105813dd723bb625bd",
+          "build_exit_code": 0,
+          "compiler_artifact_count": 91,
+          "help": {
+            "complete-android17-r2-build": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native-application-input-helper": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native22-build-helper": {
+              "exit": 0,
+              "required_flags": true
+            }
+          },
+          "finished_utc": "2026-12-05T17:27:32Z",
+          "protected_helper_matches": true,
+          "protected_helper_path": "/usr/libexec/droidloom-build-inputs/apps41/64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42/droidloom-update",
+          "protected_helper_updated_utc": "2026-12-05T17:29:56Z",
+          "all_72_protected_nodes_unchanged": true,
+          "original_owner_count_at_update": 0,
+          "legacy97f6_path_created": false,
+          "protected_helper_execution": {
+            "root_effect_completed": true,
+            "actual_root_help_successes": 2,
+            "original_job_id": "1a247414444-e37d-10dd9",
+            "original_control_plane_outcome": "succeeded",
+            "original_wrapper_terminal_confirmed": true,
+            "exit_code": 0,
+            "output_complete": true,
+            "output_durable": true,
+            "mutation_replayed": false
+          }
+        },
+        "records": "release-31-verification/MANIFEST.json"
+      }
     }
   ],
   "app_input_verification": {
@@ -356,5 +486,11 @@
     "actual_recovery_boot_calibration_verified": true,
     "normal_boot_verified": false,
     "duplex_accepted": false
+  },
+  "host_maintenance": {
+    "path": "../host-maintenance-20261205/MANIFEST.json",
+    "daily_logrotate_repaired": true,
+    "old_failed_transient_units_retired": 13,
+    "historical_failures_reclassified": false
   }
 }
