@@ -1,0 +1,177 @@
+{
+  "at_utc": "2026-12-05T16:11:34.364273+00:00",
+  "canonical_unchanged": true,
+  "checks": [
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/boot-hda-calibrate.py",
+        "--check"
+      ],
+      "elapsed_seconds": 0.13042042404413223,
+      "exit_code": 0,
+      "name": "boot-hda-calibrate.py",
+      "stderr": "",
+      "stdout": "CALIBRATION_PREFLIGHT_PASS\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"speaker\": [39, 513516, 58, 513509], \"mic\": [42, 513517, 58, 513509]}, \"mixer_raw_limits\": {\"Master\": [0, 87], \"Capture\": [0, 63], \"Internal Mic Boost\": [0, 3], \"Speaker\": [0, 87], \"PCM\": [0, 255]}}\n",
+      "timed_out": false
+    },
+    {
+      "argv": [
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "alex",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C",
+        "LC_ALL=C",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+        "PIPEWIRE_REMOTE=pipewire-0",
+        "/usr/bin/python3",
+        "-I",
+        "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source/usb-uplink-volume-boot.py",
+        "--check"
+      ],
+      "elapsed_seconds": 0.10801144188735634,
+      "exit_code": 0,
+      "name": "usb-uplink-volume-boot.py",
+      "stderr": "",
+      "stdout": "UPLINK_USB_IDENTITY_VERIFIED\n{\"modem_guard\": {\"unique_owner\": \":1.18\", \"pid\": 2597, \"birth_ticks\": 635, \"modem_path\": \"/org/freedesktop/ModemManager1/Modem/2\", \"usb_device_inode\": [25, 208791], \"original_pidfd_held\": true, \"original_usb_fd_held\": true}, \"nodes\": {\"usb\": [51, 513518, 35, 513510]}}\n",
+      "timed_out": false
+    }
+  ],
+  "checks_passed": true,
+  "device_mutations": false,
+  "files": [
+    {
+      "bytes": 10576,
+      "f9": {
+        "st_ctime_ns": 1796487094123831489,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520606,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094123831489,
+        "st_nlink": 1,
+        "st_size": 10576,
+        "st_uid": 0
+      },
+      "name": "boot-hda-calibrate.py",
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6"
+    },
+    {
+      "bytes": 7033,
+      "f9": {
+        "st_ctime_ns": 1796487094124480024,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520607,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094124480024,
+        "st_nlink": 1,
+        "st_size": 7033,
+        "st_uid": 0
+      },
+      "name": "usb-uplink-volume-boot.py",
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79"
+    },
+    {
+      "bytes": 10504,
+      "f9": {
+        "st_ctime_ns": 1796487094124996487,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520608,
+        "st_mode": 33060,
+        "st_mtime_ns": 1796487094124996487,
+        "st_nlink": 1,
+        "st_size": 10504,
+        "st_uid": 0
+      },
+      "name": "modem_idle_guard.py",
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b"
+    }
+  ],
+  "originals_after": {
+    "boot-hda-calibrate.py": {
+      "bytes": 5798,
+      "f9": {
+        "st_ctime_ns": 1792910634603000782,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520620,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792910634603000782,
+        "st_nlink": 1,
+        "st_size": 5798,
+        "st_uid": 0
+      },
+      "sha256": "7c0e2b4cc3adeea6b97c4ea9ef836e5da9cf4fdbefc411bc3693534650cdcf38"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 3386,
+      "f9": {
+        "st_ctime_ns": 1792857446377136017,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520693,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792857446376756100,
+        "st_nlink": 1,
+        "st_size": 3386,
+        "st_uid": 0
+      },
+      "sha256": "ed2f5ae770f6dc3d5d421efcd02d9b1ff75883e539e6ac8df513d131e3583938"
+    }
+  },
+  "originals_before": {
+    "boot-hda-calibrate.py": {
+      "bytes": 5798,
+      "f9": {
+        "st_ctime_ns": 1792910634603000782,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520620,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792910634603000782,
+        "st_nlink": 1,
+        "st_size": 5798,
+        "st_uid": 0
+      },
+      "sha256": "7c0e2b4cc3adeea6b97c4ea9ef836e5da9cf4fdbefc411bc3693534650cdcf38"
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 3386,
+      "f9": {
+        "st_ctime_ns": 1792857446377136017,
+        "st_dev": 66306,
+        "st_gid": 0,
+        "st_ino": 35520693,
+        "st_mode": 33261,
+        "st_mtime_ns": 1792857446376756100,
+        "st_nlink": 1,
+        "st_size": 3386,
+        "st_uid": 0
+      },
+      "sha256": "ed2f5ae770f6dc3d5d421efcd02d9b1ff75883e539e6ac8df513d131e3583938"
+    }
+  },
+  "schema": "p4.calibration-protected-stage-check.v1",
+  "source": "/opt/pocket4-telephony/calibration-stage-cc15097a-r1/source",
+  "units_started": false
+}
