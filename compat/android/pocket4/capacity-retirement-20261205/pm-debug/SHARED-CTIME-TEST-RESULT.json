@@ -1,0 +1,33 @@
+{
+  "schema": "p4.pm-debug-shared-ctime-local-check.v1",
+  "original_source_sha256": "d76f1b22891bd1c0f1be9070f71ab7cee0cc06ee65fc1b3d66052cfcb88b64d6",
+  "new_function_bytes": 3010,
+  "new_function_sha256": "a7d8c7e82834cc46b8db384b9307c6b1c2eed595459bb93999ab7bafa3e8d0b7",
+  "cases": [
+    {
+      "name": "two_internal_links_use_observed_owned_ctime",
+      "passed": true,
+      "original_inode": 9678,
+      "original_nlink": 2,
+      "removed_links": 2,
+      "remaining_names": []
+    },
+    {
+      "name": "outside_ctime_change_before_second_link_is_refused",
+      "passed": true,
+      "original_inode": 9678,
+      "error": "member ctime differs from owned unlink ledger: a",
+      "first_link_removed": true,
+      "second_link_preserved": true,
+      "actual_intervention": {
+        "before_ctime_ns": 1796507199666623814,
+        "after_ctime_ns": 1796507199668759019
+      }
+    }
+  ],
+  "passed": true,
+  "fd_leaks": false,
+  "remote_effects": 0,
+  "production_admission_or_qualification_claimed": false,
+  "completed_wall_ns": 1796507199669009231
+}
