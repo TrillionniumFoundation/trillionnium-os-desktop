@@ -8,9 +8,9 @@
     "release": 26
   },
   "selected": {
-    "commit": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
-    "tree": "2c97819a9d27b49bedf9d950baef3650a7eaf9c8",
-    "release": 29
+    "commit": "984c31bee28894c990e65cb9485a0c6fc711b661",
+    "tree": "5bfa31a4e71842a1538060ba3dc88f57be10e8d0",
+    "release": 30
   },
   "successors": [
     {
@@ -206,6 +206,123 @@
           "legacy97f6_path_created": false
         }
       }
+    },
+    {
+      "from": {
+        "commit": "58b6e329180f67b8a52f31bcc772fbb4b41a8a34",
+        "tree": "2c97819a9d27b49bedf9d950baef3650a7eaf9c8",
+        "release": 29
+      },
+      "to": {
+        "commit": "984c31bee28894c990e65cb9485a0c6fc711b661",
+        "tree": "5bfa31a4e71842a1538060ba3dc88f57be10e8d0",
+        "release": 30
+      },
+      "patch": {
+        "path": "PINDUODUO-SAVED-PRODUCTS.patch",
+        "bytes": 10631,
+        "sha256": "a9daa9887725e2b0c0a02395d55dd24bef21d09faf679855388cdc067f6507ad"
+      },
+      "changes": [
+        {
+          "path": "packaging/arch/version.json",
+          "before_sha256": "7884ba9a733c240e0a26c4d58310ef9d6628bff6e0ed3c45525c8774feb7a22a",
+          "after_sha256": "befc76f90f551a2494c0c885a0297de6caaf775453992c983c1e330ed5578ccc"
+        },
+        {
+          "path": "runtime/droidloom-applications/src/family_readonly_account.rs",
+          "before_sha256": "3cec48aaf721671ce995ceaf9a34a7e87a6a97669251d6125b300d8603e67817",
+          "after_sha256": "1695457e63a0d46183ba204d7b1db045dd40a08334aa2f225a2c834cc1537649"
+        },
+        {
+          "path": "runtime/droidloom-applications/src/family_readonly_account_routes.rs",
+          "before_sha256": "cbb07ce7891d23a6c2c206597f8d74117b04714f9384fdbec58ff6ed0cb871f0",
+          "after_sha256": "27f483de4706268e42290cef23e9f43e912e8d625367aff1b8b43454fff6f058"
+        },
+        {
+          "path": "runtime/droidloom-supervisor/src/native_account_readonly_contract.rs",
+          "before_sha256": "38179da53f43bd22d07f9ef930673ebdcfd024e355b76489d61390456afb43e8",
+          "after_sha256": "3cc007f00bbafead5d808e38f2dbdb11126fe8277f560e49091ebee56c8906ce"
+        }
+      ],
+      "validation": {
+        "actual_temporary_index_replay": true,
+        "replayed_tree": "5bfa31a4e71842a1538060ba3dc88f57be10e8d0",
+        "source_clean_after": true,
+        "retail_account_gate_unchanged": true,
+        "task_data_joins_unchanged": true,
+        "readonly_surface_count": 2,
+        "regressions": [
+          {
+            "name": "pinduoduo_saved_products_cannot_alias_cart_or_another_account_contract",
+            "package": "droidloom-supervisor",
+            "passed": 1,
+            "failed": 0,
+            "filtered_out": 2491,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T16:30:03Z"
+          },
+          {
+            "name": "pinduoduo_saved_products_requires_its_actual_surface_and_never_selects_a_write",
+            "package": "droidloom-applications",
+            "passed": 1,
+            "failed": 0,
+            "filtered_out": 524,
+            "exit_code": 0,
+            "finished_utc": "2026-12-05T16:31:51Z"
+          }
+        ],
+        "runtime_ui_observed": false,
+        "producer": {
+          "artifact": "droidloom-update",
+          "package_release": 30,
+          "source_commit": "984c31bee28894c990e65cb9485a0c6fc711b661",
+          "rust_profile": {
+            "opt_level": "0",
+            "debuginfo": 2,
+            "debug_assertions": true,
+            "overflow_checks": true,
+            "test": false
+          },
+          "profile_directory": "debug",
+          "bytes": 430896760,
+          "sha256": "4db950e00b18cea23f01e6b57949cdd52f65edb470291f1de9b0f8d2a34e4db1",
+          "build_exit_code": 0,
+          "compiler_artifact_count": 91,
+          "help": {
+            "complete-android17-r2-build": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native-application-input-helper": {
+              "exit": 0,
+              "required_flags": true
+            },
+            "native22-build-helper": {
+              "exit": 0,
+              "required_flags": true
+            }
+          },
+          "finished_utc": "2026-12-05T16:32:43Z",
+          "protected_helper_matches": true,
+          "protected_helper_path": "/usr/libexec/droidloom-build-inputs/apps41/64186adabe82af35ea05fd0aaa652673a6174545aa14ca3fbb6206b93abd2e42/droidloom-update",
+          "protected_helper_updated_utc": "2026-12-05T16:35:57Z",
+          "all_72_protected_nodes_unchanged": true,
+          "original_owner_count_at_update": 0,
+          "legacy97f6_path_created": false,
+          "protected_helper_execution": {
+            "root_effect_completed": true,
+            "actual_root_help_successes": 2,
+            "original_job_id": "1a2470f6567-e37d-10a50",
+            "original_control_plane_outcome": "unknown_missing_terminal_receipt",
+            "original_wrapper_terminal_confirmed": false,
+            "fresh_canonical_and_input_reconciliation": true,
+            "reconciliation_completed_utc": "2026-12-05T16:39:46Z",
+            "mutation_replayed": false
+          }
+        },
+        "records": "release-30-verification/MANIFEST.json"
+      }
     }
   ],
   "app_input_verification": {
@@ -229,9 +346,15 @@
       "Actual WebView native completion, original private signing and complete input recipe",
       "AI395 full-build space including the late native22 continuous 128 GiB free-space floor",
       "Real readonly-account and Feishu inputs, authorized communication endpoints and actual duplex-audio implementation",
-      "Missing original Sunplus USB camera and current host audio calibration readiness",
+      "Missing original Sunplus USB camera; new normal boot/session validation of the repaired host audio calibration",
       "Complete bound Android build and same-owner Pocket4 publication",
       "Shared-kernel qualification and ordinary boots, enabled services and all application runtime/business gates"
     ]
+  },
+  "host_audio_support": {
+    "path": "../host-audio-calibration/MANIFEST.json",
+    "actual_recovery_boot_calibration_verified": true,
+    "normal_boot_verified": false,
+    "duplex_accepted": false
   }
 }
