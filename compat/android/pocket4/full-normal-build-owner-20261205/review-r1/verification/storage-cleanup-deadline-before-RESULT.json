@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "cleanup_argument": false,
+      "events": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "kind": "STORAGE_CHILD_EXEC_INTENT",
+          "pid": 5,
+          "start_ticks": 4154248
+        }
+      ],
+      "expected_success": true,
+      "failure": null,
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "ordinary_before_reserve",
+      "original_children": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "ended": 41542.503990604,
+          "exit_code": 0,
+          "original_exec_report_closed": true,
+          "pid": 5,
+          "pidfd_retired": true,
+          "process_group_retired": true,
+          "start_ticks": 4154248,
+          "started": 41542.483738979,
+          "stderr": "",
+          "stderr_bytes": 0,
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "",
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "storage_exec_gate_released": true
+        }
+      ],
+      "original_remaining_seconds": 2000,
+      "passed": true
+    },
+    {
+      "cleanup_argument": false,
+      "events": [],
+      "expected_success": false,
+      "failure": {
+        "message": "original owner deadline exhausted",
+        "type": "RuntimeError"
+      },
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "ordinary_refused_in_cleanup_tail",
+      "original_children": [],
+      "original_remaining_seconds": 100,
+      "passed": true
+    },
+    {
+      "cleanup_argument": true,
+      "events": [],
+      "expected_success": false,
+      "failure": {
+        "message": "original owner deadline exhausted",
+        "type": "RuntimeError"
+      },
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "cleanup_allowed_in_original_tail",
+      "original_children": [],
+      "original_remaining_seconds": 100,
+      "passed": true
+    }
+  ],
+  "comparison": "before_fix",
+  "network_actions": 0,
+  "owner_sha256": "be5d203149e48af8c823305ff27380a0951378cb545f35b87f3a4879e774632b",
+  "passed": 3,
+  "production_or_full_wrapper_acceptance": false,
+  "remote_actions": 0,
+  "schema": "p4.storage-cleanup-tail-real-process-regression.v1",
+  "storage_actions": 0,
+  "storage_child_sha256": "c5090d7b6f41779aa2cff137f572186b33e63a6bb46414fe359187e621d7d147"
+}

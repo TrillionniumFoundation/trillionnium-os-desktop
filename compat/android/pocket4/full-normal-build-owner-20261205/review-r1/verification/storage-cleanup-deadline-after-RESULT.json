@@ -1,0 +1,119 @@
+{
+  "cases": [
+    {
+      "cleanup_argument": false,
+      "events": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "kind": "STORAGE_CHILD_EXEC_INTENT",
+          "pid": 5,
+          "start_ticks": 4184893
+        }
+      ],
+      "expected_success": true,
+      "failure": null,
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "ordinary_before_reserve",
+      "original_children": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "cleanup_admission": false,
+          "ended": 41848.95585809,
+          "exec_deadline": 41851.935292052,
+          "exit_code": 0,
+          "original_exec_report_closed": true,
+          "pid": 5,
+          "pidfd_retired": true,
+          "process_group_retired": true,
+          "start_ticks": 4184893,
+          "started": 41848.936171047,
+          "stderr": "",
+          "stderr_bytes": 0,
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "",
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "storage_exec_gate_released": true
+        }
+      ],
+      "original_remaining_seconds": 2000,
+      "passed": true
+    },
+    {
+      "cleanup_argument": false,
+      "events": [],
+      "expected_success": false,
+      "failure": {
+        "message": "original owner deadline exhausted",
+        "type": "RuntimeError"
+      },
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "ordinary_refused_in_cleanup_tail",
+      "original_children": [],
+      "original_remaining_seconds": 100,
+      "passed": true
+    },
+    {
+      "cleanup_argument": true,
+      "events": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "kind": "STORAGE_CHILD_EXEC_INTENT",
+          "pid": 6,
+          "start_ticks": 4184895
+        }
+      ],
+      "expected_success": true,
+      "failure": null,
+      "fd_count_after": 6,
+      "fd_count_before": 6,
+      "global_cleaning_restored": true,
+      "name": "cleanup_allowed_in_original_tail",
+      "original_children": [
+        {
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "cleanup_admission": true,
+          "ended": 41848.975871798,
+          "exec_deadline": 41851.955964554,
+          "exit_code": 0,
+          "original_exec_report_closed": true,
+          "pid": 6,
+          "pidfd_retired": true,
+          "process_group_retired": true,
+          "start_ticks": 4184895,
+          "started": 41848.95663577,
+          "stderr": "",
+          "stderr_bytes": 0,
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout": "",
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "storage_exec_gate_released": true
+        }
+      ],
+      "original_remaining_seconds": 100,
+      "passed": true
+    }
+  ],
+  "comparison": "after_fix",
+  "network_actions": 0,
+  "owner_sha256": "ce32a2e7703b27ebaed9e0f2a3a4e44109443027c5cbd1c000d2e566fe2f9023",
+  "passed": 3,
+  "production_or_full_wrapper_acceptance": false,
+  "remote_actions": 0,
+  "schema": "p4.storage-cleanup-tail-real-process-regression.v1",
+  "storage_actions": 0,
+  "storage_child_sha256": "442c2d869848a6220e7b6c420ef5666e4939eb3fbfaf6fe920466a5ddc1d6b07"
+}

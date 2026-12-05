@@ -1,0 +1,241 @@
+{
+  "actual_test_commands": [
+    "/usr/bin/true",
+    "/usr/bin/mount --version"
+  ],
+  "cases": [
+    {
+      "actual_exec_released": true,
+      "actual_real_time_pauses": [],
+      "effect": {
+        "argv": [
+          "/usr/bin/mount",
+          "--version"
+        ],
+        "attempted": true,
+        "command_deadline": 41909.457187313,
+        "exec_released": true,
+        "label": "ordinary_effect_version_positive",
+        "original_child": {
+          "argv": [
+            "/usr/bin/mount",
+            "--version"
+          ],
+          "ended": 41879.462342639,
+          "exit_code": 0,
+          "native22_effect": "ordinary_effect_version_positive",
+          "pid": 5,
+          "pidfd_retired": true,
+          "process_group_retired": true,
+          "start_ticks": 4187945,
+          "started": 41879.458186025,
+          "stderr_bytes": 0,
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_bytes": 150,
+          "stdout_sha256": "e90a466faf3a84f55271a4fbbada21832c03ecca6a3e7fdec0cb24f2037bd473"
+        },
+        "original_command_retired": true
+      },
+      "events": [
+        {
+          "actual_monotonic": 41879.458836757,
+          "argv": [
+            "/usr/bin/mount",
+            "--version"
+          ],
+          "kind": "NATIVE22_EFFECT_EXEC_INTENT",
+          "label": "ordinary_effect_version_positive",
+          "pid": 5,
+          "start_ticks": 4187945
+        }
+      ],
+      "expected_expiry": false,
+      "failure": null,
+      "fd_count_after": 7,
+      "fd_count_before": 7,
+      "global_cleaning_restored": true,
+      "name": "ordinary_effect_version_positive",
+      "original_child": {
+        "argv": [
+          "/usr/bin/mount",
+          "--version"
+        ],
+        "ended": 41879.462342639,
+        "exit_code": 0,
+        "native22_effect": "ordinary_effect_version_positive",
+        "pid": 5,
+        "pidfd_retired": true,
+        "process_group_retired": true,
+        "start_ticks": 4187945,
+        "started": 41879.458186025,
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_bytes": 150,
+        "stdout_sha256": "e90a466faf3a84f55271a4fbbada21832c03ecca6a3e7fdec0cb24f2037bd473"
+      },
+      "passed": true,
+      "role": "effect"
+    },
+    {
+      "actual_exec_released": false,
+      "actual_real_time_pauses": [
+        {
+          "actual_seconds": 0.2990550020040246,
+          "after": 41879.762596863,
+          "before": 41879.463541861,
+          "deadline": 41879.712458104
+        }
+      ],
+      "effect": null,
+      "events": [
+        {
+          "actual_monotonic": 41879.463539151,
+          "argv": [
+            "/usr/bin/true"
+          ],
+          "kind": "STORAGE_CHILD_EXEC_INTENT",
+          "pid": 6,
+          "start_ticks": 4187946
+        }
+      ],
+      "expected_expiry": true,
+      "failure": {
+        "message": "storage child original deadline before exec release",
+        "type": "RuntimeError"
+      },
+      "fd_count_after": 7,
+      "fd_count_before": 7,
+      "global_cleaning_restored": true,
+      "name": "storage_absolute_command_end_before_x",
+      "original_child": {
+        "argv": [
+          "/usr/bin/true"
+        ],
+        "cleanup_admission": false,
+        "ended": 41879.813347138,
+        "exec_deadline": 41879.712458104,
+        "exit_code": -15,
+        "pid": 6,
+        "pidfd_retired": true,
+        "process_group_retired": true,
+        "start_ticks": 4187946,
+        "started": 41879.463492601,
+        "storage_exec_gate_released": false,
+        "timeout_original_session_members": [
+          {
+            "pid": 6,
+            "start_ticks": 4187946
+          }
+        ]
+      },
+      "passed": true,
+      "role": "storage"
+    },
+    {
+      "actual_exec_released": false,
+      "actual_real_time_pauses": [
+        {
+          "actual_seconds": 3.0479380450051394,
+          "after": 41882.863589945,
+          "before": 41879.8156519,
+          "deadline": 41882.8134568
+        }
+      ],
+      "effect": {
+        "argv": [
+          "/usr/bin/mount",
+          "--version"
+        ],
+        "attempted": true,
+        "command_deadline": 41882.8134568,
+        "command_error": "Traceback (most recent call last):\n  File \"/tmp/cc15097a39fc-boot-audit/full-volume-candidate/native22_mount_effect.py\", line 126, in run\n    need(time.monotonic() < deadline, \"native22 original effect deadline before exec release\")\n  File \"/tmp/cc15097a39fc-boot-audit/full-volume-candidate/full_normal_volume_owner.py\", line 735, in need\n    raise RuntimeError(message)\nRuntimeError: native22 original effect deadline before exec release\n",
+        "exec_released": false,
+        "label": "native_effect_original_end_before_x",
+        "original_child": {
+          "argv": [
+            "/usr/bin/mount",
+            "--version"
+          ],
+          "ended": 41882.91637746,
+          "exit_code": 126,
+          "native22_effect": "native_effect_original_end_before_x",
+          "pid": 7,
+          "pidfd_retired": true,
+          "process_group_retired": true,
+          "start_ticks": 4187981,
+          "started": 41879.814954702,
+          "stderr_bytes": 0,
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stdout_bytes": 0,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "timeout_original_session_members": [
+            {
+              "pid": 7,
+              "start_ticks": 4187981
+            }
+          ]
+        },
+        "original_command_retired": true
+      },
+      "events": [
+        {
+          "actual_monotonic": 41879.815631814,
+          "argv": [
+            "/usr/bin/mount",
+            "--version"
+          ],
+          "kind": "NATIVE22_EFFECT_EXEC_INTENT",
+          "label": "native_effect_original_end_before_x",
+          "pid": 7,
+          "start_ticks": 4187981
+        }
+      ],
+      "expected_expiry": true,
+      "failure": {
+        "message": "native22 original effect deadline before exec release",
+        "type": "RuntimeError"
+      },
+      "fd_count_after": 7,
+      "fd_count_before": 7,
+      "global_cleaning_restored": true,
+      "name": "native_effect_original_end_before_x",
+      "original_child": {
+        "argv": [
+          "/usr/bin/mount",
+          "--version"
+        ],
+        "ended": 41882.91637746,
+        "exit_code": 126,
+        "native22_effect": "native_effect_original_end_before_x",
+        "pid": 7,
+        "pidfd_retired": true,
+        "process_group_retired": true,
+        "start_ticks": 4187981,
+        "started": 41879.814954702,
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "timeout_original_session_members": [
+          {
+            "pid": 7,
+            "start_ticks": 4187981
+          }
+        ]
+      },
+      "passed": true,
+      "role": "effect"
+    }
+  ],
+  "network_actions": 0,
+  "passed": 3,
+  "production_or_full_wrapper_acceptance": false,
+  "remote_actions": 0,
+  "schema": "p4.original-before-exec-real-deadline-regression.v1",
+  "sources": {
+    "full_normal_volume_owner.py": "ce32a2e7703b27ebaed9e0f2a3a4e44109443027c5cbd1c000d2e566fe2f9023",
+    "native22_mount_effect.py": "c5b57299222ee246c664ccb5b74fbe1311d8671e389a51500a00743ab300cc93",
+    "storage_child_birth.py": "442c2d869848a6220e7b6c420ef5666e4939eb3fbfaf6fe920466a5ddc1d6b07"
+  },
+  "storage_actions": 0
+}
