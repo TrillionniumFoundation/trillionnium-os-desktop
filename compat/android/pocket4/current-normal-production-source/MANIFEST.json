@@ -1,0 +1,102 @@
+{
+  "capsule": {
+    "archive_arguments": [
+      "-c",
+      "tar.umask=0022",
+      "archive",
+      "--format=tar",
+      "f36c131c3de258c78fd38bb5356d7df5fbfd5529"
+    ],
+    "bytes": 14092064,
+    "commit_timestamp": 1796472672,
+    "compression": "xz",
+    "compression_arguments": [
+      "--threads=1",
+      "--check=crc64",
+      "-6",
+      "-c"
+    ],
+    "git_blob": "2e0b6dbcf95ff5db6556e5867847ff9bfe1ba20b",
+    "parts": [
+      {
+        "bytes": 7340032,
+        "git_blob": "f9146d035823e24f0148ca3582960d0e0fae1ee7",
+        "index": 0,
+        "path": "SOURCE-CAPSULE.tar.xz.part-000",
+        "sha256": "703901bc7add89673447f13968451f3ac85943ac69bc4fe125092d3f4edc2bce"
+      },
+      {
+        "bytes": 6752032,
+        "git_blob": "503f833cb9db7b9df3ca29336a110431656ac4cd",
+        "index": 1,
+        "path": "SOURCE-CAPSULE.tar.xz.part-001",
+        "sha256": "4ebf241f41abd6d59daf2a325050b175b8331d65dd360c80796bc47e86428959"
+      }
+    ],
+    "reconstructed_path": "SOURCE-CAPSULE.tar.xz",
+    "sha256": "19b20fcf022443ea75b58a9377bdd32a6b105aa987924216dbfd24ef88919588",
+    "stored_as": "ordered_part_files",
+    "uncompressed_tar_bytes": 97710080,
+    "uncompressed_tar_sha256": "bfe521aa5e4cfd5dfb8876b38a8fdd5ece7a41f1bb34479dc7fbacc9c7c9d827"
+  },
+  "schema": "pocket4-normal-source-checkpoint-split-capsule-v1",
+  "scope": {
+    "android_boot_accepted": false,
+    "applications_accepted": false,
+    "production_ready": false,
+    "runtime_qualified": false,
+    "source_checkpoint_only": true,
+    "webview_recipe_has_actual_artifact": false,
+    "webview_status": "Original WebView recipe and actual producer artifact remain pending; this source archive does not satisfy that gate."
+  },
+  "source": {
+    "all_committed_source_members_preserved": true,
+    "bytes": 93196148,
+    "clean_after": true,
+    "clean_before": true,
+    "commit": "f36c131c3de258c78fd38bb5356d7df5fbfd5529",
+    "excluded_tracked_paths": [],
+    "files": 4444,
+    "git_tree": "373fea1dc459f003d2d6c808a44079a5efba86dd",
+    "package_release": 26,
+    "parent_commit": "95b676dd79a0344c551e469ed6742151739519f4",
+    "untracked_build_apk_cache_journal_inputs_included": false
+  },
+  "source_rows": {
+    "bytes": 1278360,
+    "git_blob": "6b9c0051c254dc00d94d60833f1301c8466aa7b5",
+    "path": "SOURCE-ROWS.json",
+    "sha256": "64b260b40640bdee37e1e0d2315b0c387312915d011447d0a036f04c38b9bb03"
+  },
+  "tools": {
+    "git": "git version 2.53.0",
+    "xz": "xz (XZ Utils) 5.8.3"
+  },
+  "transport": {
+    "boundary_bytes": 7340032,
+    "format": "fixed-order-byte-split",
+    "original_compressed_bytes_unchanged": true,
+    "original_tar_payload_unchanged": true,
+    "part_order": [
+      "SOURCE-CAPSULE.tar.xz.part-000",
+      "SOURCE-CAPSULE.tar.xz.part-001"
+    ],
+    "reason": "The GitHub connector limits a request body to 16 MiB; base64 transport of the original complete archive exceeds that limit."
+  },
+  "verification": {
+    "all_member_bytes_modes_and_git_blobs_equal": true,
+    "extracted_bytes": 93196148,
+    "extracted_files": 4444,
+    "fresh_git_archive_payload_equal": true,
+    "isolated_extraction": true,
+    "ordered_parts_reassembled_bytes": 14092064,
+    "ordered_parts_reassembled_git_blob": "2e0b6dbcf95ff5db6556e5867847ff9bfe1ba20b",
+    "ordered_parts_reassembled_sha256": "19b20fcf022443ea75b58a9377bdd32a6b105aa987924216dbfd24ef88919588",
+    "ordered_parts_reproduce_original_capsule": true,
+    "original_source_checks_scope": "Performed when the f36c131c / release 26 checkpoint archive was created; later source commits are outside this packet.",
+    "parts_sha256_and_git_blob_computed": true,
+    "reconstructed_git_tree_equal": true,
+    "source_unchanged": true,
+    "temporary_extraction_removed": true
+  }
+}

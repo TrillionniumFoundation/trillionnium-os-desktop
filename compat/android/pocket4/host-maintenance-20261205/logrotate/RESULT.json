@@ -1,0 +1,218 @@
+{
+  "schema": "pocket4-obsolete-logrotate-conffile-retirement-v1",
+  "started_utc": "2026-12-05T16:47:45.003669+00:00",
+  "success": true,
+  "actions": [
+    {
+      "effect": "rename_obsolete_conffile_noreplace",
+      "source": "/etc/logrotate.d/cloud-init",
+      "destination": "/var/lib/p4-logrotate-repair-cc15097a-20261205-r1/cloud-init.obsolete",
+      "attempted": true,
+      "completed": true,
+      "retired_f9": {
+        "st_dev": 66306,
+        "st_ino": 76548429,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 144,
+        "st_mtime_ns": 1755033572000000000,
+        "st_ctime_ns": 1796489265043054402
+      },
+      "original_inode_preserved": true,
+      "rename_may_change_ctime": true
+    },
+    {
+      "effect": "start_existing_logrotate_service_once",
+      "attempted": true,
+      "completed": true,
+      "start_monotonic_us": 710625820609
+    }
+  ],
+  "boot": "35b00187-d384-4dc5-adbf-e74fa843b88c",
+  "inputs": {
+    "/etc/logrotate.d/cloud-init": {
+      "path": "/etc/logrotate.d/cloud-init",
+      "f9": {
+        "st_dev": 66306,
+        "st_ino": 76548429,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 144,
+        "st_mtime_ns": 1755033572000000000,
+        "st_ctime_ns": 1785773332723921062
+      },
+      "sha256": "3c7a69b73e00ac06bba19a793ddc4de167df1efe4f621171642a49932ac795c7",
+      "content": "/var/log/cloud-init*.log\n{\n    su root root\n    missingok\n    nocreate\n    notifempty\n    rotate 6\n    compress\n    delaycompress\n    size 1M\n}\n"
+    },
+    "/etc/logrotate.d/cloud-init-base": {
+      "path": "/etc/logrotate.d/cloud-init-base",
+      "f9": {
+        "st_dev": 66306,
+        "st_ino": 76549342,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 144,
+        "st_mtime_ns": 1784824470000000000,
+        "st_ctime_ns": 1795461276545411758
+      },
+      "sha256": "3c7a69b73e00ac06bba19a793ddc4de167df1efe4f621171642a49932ac795c7",
+      "content": "/var/log/cloud-init*.log\n{\n    su root root\n    missingok\n    nocreate\n    notifempty\n    rotate 6\n    compress\n    delaycompress\n    size 1M\n}\n"
+    },
+    "/etc/logrotate.conf": {
+      "path": "/etc/logrotate.conf",
+      "f9": {
+        "st_dev": 66306,
+        "st_ino": 76546457,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 586,
+        "st_mtime_ns": 1712592690000000000,
+        "st_ctime_ns": 1785773332647960967
+      },
+      "sha256": "fc0877189d2feacbfca441dfa4ddeffaebbd074635c48fbf1c70672e62954fe9",
+      "content": "# see \"man logrotate\" for details\n\n# global options do not affect preceding include directives\n\n# rotate log files weekly\nweekly\n\n# use the adm group by default, since this is the owning group\n# of /var/log/.\nsu root adm\n\n# keep 4 weeks worth of backlogs\nrotate 4\n\n# create new (empty) log files after rotating old ones\ncreate\n\n# use date as a suffix of the rotated file\n#dateext\n\n# uncomment this if you want your log files compressed\n#compress\n\n# packages drop log rotation information into this directory\ninclude /etc/logrotate.d\n\n# system-specific logs may also be configured here.\n"
+    },
+    "/usr/lib/systemd/system/logrotate.service": {
+      "path": "/usr/lib/systemd/system/logrotate.service",
+      "f9": {
+        "st_dev": 66306,
+        "st_ino": 108006656,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 870,
+        "st_mtime_ns": 1604333783000000000,
+        "st_ctime_ns": 1791083771519149613
+      },
+      "sha256": "cc5c35e740bce405c1177903f675e8beb471c2fba394732eaf8100e4e9a5e0fb",
+      "content": "[Unit]\nDescription=Rotate log files\nDocumentation=man:logrotate(8) man:logrotate.conf(5)\nRequiresMountsFor=/var/log\nConditionACPower=true\n\n[Service]\nType=oneshot\nExecStart=/usr/sbin/logrotate /etc/logrotate.conf\n\n# performance options\nNice=19\nIOSchedulingClass=best-effort\nIOSchedulingPriority=7\n\n# hardening options\n#  details: https://www.freedesktop.org/software/systemd/man/systemd.exec.html\n#  no ProtectHome for userdir logs\n#  no PrivateNetwork for mail deliviery\n#  no NoNewPrivileges for third party rotate scripts\n#  no RestrictSUIDSGID for creating setgid directories\nLockPersonality=true\nMemoryDenyWriteExecute=true\nPrivateDevices=true\nPrivateTmp=true\nProtectClock=true\nProtectControlGroups=true\nProtectHostname=true\nProtectKernelLogs=true\nProtectKernelModules=true\nProtectKernelTunables=true\nProtectSystem=full\nRestrictNamespaces=true\nRestrictRealtime=true\n"
+    },
+    "/usr/lib/systemd/system/logrotate.timer": {
+      "path": "/usr/lib/systemd/system/logrotate.timer",
+      "f9": {
+        "st_dev": 66306,
+        "st_ino": 108006657,
+        "st_mode": 33188,
+        "st_uid": 0,
+        "st_gid": 0,
+        "st_nlink": 1,
+        "st_size": 198,
+        "st_mtime_ns": 1716576455000000000,
+        "st_ctime_ns": 1791083771519149613
+      },
+      "sha256": "ba28702033efe64e93052900d3e0f4a30650395050224a6496e65511ce8d5b7b",
+      "content": "[Unit]\nDescription=Daily rotation of log files\nDocumentation=man:logrotate(8) man:logrotate.conf(5)\n\n[Timer]\nOnCalendar=daily\nRandomizedDelaySec=1h\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
+    }
+  },
+  "package_evidence": {
+    "obsolete": {
+      "argv": [
+        "/usr/bin/dpkg-query",
+        "-W",
+        "-f=${db:Status-Abbrev}\n${Version}\n${Conffiles}\n",
+        "cloud-init"
+      ],
+      "exit_code": 0,
+      "stdout": "ii \n26.2-0ubuntu1~26.04.2\n /etc/logrotate.d/cloud-init 1136c49642289d614837572cac18d9f6 obsolete\n /etc/cloud/templates/systemd.resolved.conf.tmpl a454bfaea86f3758d0078819985d711c obsolete\n /etc/cloud/templates/sources.list.ubuntu.tmpl d6b118c48d33b72eb035f8c673292923 obsolete\n /etc/cloud/templates/sources.list.debian.tmpl a7e69f77a32f15648cee0423fd1ed2bd obsolete\n /etc/cloud/templates/sources.list.debian.deb822.tmpl 1179d72e4e1ea981968beaaf3740c09e obsolete\n /etc/cloud/templates/resolv.conf.tmpl a32413c9f622d5dfa784ef43e3e9e2be obsolete\n /etc/cloud/templates/ntpd.conf.openbsd.tmpl 71f53f45ca254d2abd3b48a17879b1d5 obsolete\n /etc/cloud/templates/ntp.conf.sles.tmpl c0e6d499119291d838478c1fcf69b7d8 obsolete\n /etc/cloud/templates/ntp.conf.rocky.tmpl ede6809854d8767251e947d425f47eb3 obsolete\n /etc/cloud/templates/ntp.conf.rhel.tmpl 768aa847ff2bf1ae6972718da754a3f2 obsolete\n /etc/cloud/templates/ntp.conf.photon.tmpl ede6809854d8767251e947d425f47eb3 obsolete\n /etc/cloud/templates/ntp.conf.opensuse.tmpl c0e6d499119291d838478c1fcf69b7d8 obsolete\n /etc/cloud/templates/ntp.conf.freebsd.tmpl 890f9f7536d187ed40a009f9ccd7011d obsolete\n /etc/cloud/templates/ntp.conf.fedora.tmpl 0af38f6ab6df1b9cb007fc4a3bda7d76 obsolete\n /etc/cloud/templates/ntp.conf.debian.tmpl ffffa430eb391dc04f3b732b31c830dc obsolete\n /etc/cloud/templates/ntp.conf.cloudlinux.tmpl ede6809854d8767251e947d425f47eb3 obsolete\n /etc/cloud/templates/ntp.conf.alpine.tmpl 72ab2dadd37b2afb1bfd7a002c30bdae obsolete\n /etc/cloud/templates/ntp.conf.almalinux.tmpl ede6809854d8767251e947d425f47eb3 obsolete\n /etc/cloud/templates/hosts.suse.tmpl 7a535f28d538e6bccaaa4dd7b9dd13c8 obsolete\n /etc/cloud/templates/hosts.redhat.tmpl bd5a1edd50c1d8b27c5f51ed44040c19 obsolete\n /etc/cloud/templates/hosts.photon.tmpl 236edf211d757237c91834a5316dd083 obsolete\n /etc/cloud/templates/hosts.openeuler.tmpl b0e961c827cf7dda461a7d76363cf1b7 obsolete\n /etc/cloud/templates/hosts.mariner.tmpl efe7d77432bb8a0726cd67c248c5d824 obsolete\n /etc/cloud/templates/hosts.gentoo.tmpl de3df962ed420b5fa8ad0b338b8f262b obsolete\n /etc/cloud/templates/hosts.freebsd.tmpl b93d8b13209900227fd7e1731ae23b0c obsolete\n /etc/cloud/templates/hosts.azurelinux.tmpl 8b32f0f7bec51a9b38038afc3cb30174 obsolete\n /etc/cloud/templates/hosts.arch.tmpl 8721e41953e3d91348b3bb9a17208c1a obsolete\n /etc/cloud/templates/hosts.aosc.tmpl 52a0f0b61020f43501fb2df8e4d43d78 obsolete\n /etc/cloud/templates/hosts.alpine.tmpl ebd6639b19c7cad09a9d26cc3f0e87fb obsolete\n /etc/cloud/templates/chrony.conf.sles.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.sle_hpc.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.sle-micro.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.rocky.tmpl 2b0c99a31899253b34b47bd268f71fb4 obsolete\n /etc/cloud/templates/chrony.conf.rhel.tmpl 2b0c99a31899253b34b47bd268f71fb4 obsolete\n /etc/cloud/templates/chrony.conf.photon.tmpl dc525caa704a06d4ba2bcd5cdb7b62b4 obsolete\n /etc/cloud/templates/chrony.conf.opensuse.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.opensuse-tumbleweed.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.opensuse-microos.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.opensuse-leap.tmpl 6528e9df5f2d117578155200e5a95372 obsolete\n /etc/cloud/templates/chrony.conf.freebsd.tmpl c5d7aa60fcac5cfce94803c5b9368f52 obsolete\n /etc/cloud/templates/chrony.conf.fedora.tmpl dc525caa704a06d4ba2bcd5cdb7b62b4 obsolete\n /etc/cloud/templates/chrony.conf.debian.tmpl 4c8532b3e1eebdb394c3ba55023ad823 obsolete\n /etc/cloud/templates/chrony.conf.cos.tmpl 2e9b606515d8ff657da32ae0f4ccdac1 obsolete\n /etc/cloud/templates/chrony.conf.cloudlinux.tmpl 2b0c99a31899253b34b47bd268f71fb4 obsolete\n /etc/cloud/templates/chrony.conf.centos.tmpl 2b0c99a31899253b34b47bd268f71fb4 obsolete\n /etc/cloud/templates/chrony.conf.alpine.tmpl 21bb9d935203b2c6b6e48e9bc1f19edf obsolete\n /etc/cloud/templates/chrony.conf.almalinux.tmpl 2b0c99a31899253b34b47bd268f71fb4 obsolete\n",
+      "stderr": ""
+    },
+    "current": {
+      "argv": [
+        "/usr/bin/dpkg-query",
+        "-W",
+        "-f=${db:Status-Abbrev}\n${Version}\n${Conffiles}\n",
+        "cloud-init-base"
+      ],
+      "exit_code": 0,
+      "stdout": "ii \n26.2-0ubuntu1~26.04.2\n /etc/cloud/cloud.cfg eeaeae68aa0cf2a59134fe341491e769\n /etc/cloud/cloud.cfg.d/05_logging.cfg a7649f3a7332b9e9e0511dfa195d0212\n /etc/cloud/cloud.cfg.d/README f5175bd4df5c37ce781f93d20f59561a\n /etc/cloud/templates/chef_client.rb.tmpl a0844ddc9a42776d41a03d62d10ea139\n /etc/cloud/templates/chrony.conf.ubuntu.tmpl 981b6e81533cbfe2011a72cf83f0f858\n /etc/cloud/templates/hosts.debian.tmpl 941773df489d046d87ae491c3c95d8ec\n /etc/cloud/templates/ntp.conf.ubuntu.tmpl c4917fcac8096871f30136d046d2dade\n /etc/cloud/templates/sources.list.ubuntu.deb822.tmpl 4531340ef6e63ffeda6c35e8cf219bfd\n /etc/cloud/templates/timesyncd.conf.tmpl 9c6b3af8058efc219987863f45bb9198\n /etc/logrotate.d/cloud-init-base 1136c49642289d614837572cac18d9f6\n /etc/profile.d/Z99-cloud-locale-test.sh 2a8d91f29f0510d142fd03ede447d6b7\n /etc/profile.d/Z99-cloudinit-warnings.sh f45ec83cecfebd00c6071e56895c20bc\n /etc/rsyslog.d/21-cloudinit.conf d4cf2e5d3cb9914cf7e6cdc08d298339\n",
+      "stderr": ""
+    }
+  },
+  "service_before": {
+    "Id": "logrotate.service",
+    "LoadState": "loaded",
+    "ActiveState": "failed",
+    "SubState": "failed",
+    "FragmentPath": "/usr/lib/systemd/system/logrotate.service",
+    "DropInPaths": "",
+    "Job": "",
+    "ConditionResult": "yes",
+    "InvocationID": "9d2df8ac2ccc40ff9bdf4b5904233503",
+    "MainPID": "0",
+    "ControlPID": "0",
+    "Result": "exit-code",
+    "ExecMainStartTimestampMonotonic": "680877438291",
+    "ExecMainExitTimestampMonotonic": "680877617457",
+    "ExecMainPID": "1113185",
+    "ExecMainCode": "1",
+    "ExecMainStatus": "1",
+    "ControlGroup": ""
+  },
+  "debug_after": {
+    "argv": [
+      "/usr/sbin/logrotate",
+      "--debug",
+      "/etc/logrotate.conf"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "warning: logrotate in debug mode does nothing except printing debug messages!  Consider using verbose mode (-v) instead if this is not what you want.\n\nreading config file /etc/logrotate.conf\nincluding /etc/logrotate.d\nreading config file alternatives\nreading config file apport\nreading config file apt\nreading config file bootlog\nreading config file btmp\nreading config file cloud-init-base\nreading config file cups-daemon\nreading config file dpkg\nreading config file ppp\nreading config file rsyslog\nreading config file sane-utils\nreading config file speech-dispatcher\nreading config file sssd-common\nreading config file ubuntu-pro-client\nreading config file ufw\nreading config file unattended-upgrades\nreading config file wtmp\nReading state from file: /var/lib/logrotate/status\nAllocating hash table for state file, size 64 entries\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\nCreating new state\n\nHandling 19 logs\n\nrotating pattern: /var/log/alternatives.log monthly empty log files are not rotated, (12 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/alternatives.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/apport.log after 1 days empty log files are not rotated, (7 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/apport.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-28 00:02\n  log does not need rotating (log is empty)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/apt/term.log monthly empty log files are not rotated, (12 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/apt/term.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/apt/history.log monthly empty log files are not rotated, (12 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/apt/history.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/boot.log after 1 days empty log files are not rotated, (7 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/boot.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-28 00:02\n  log does not need rotating (log is empty)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/btmp monthly empty log files are rotated, (1 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/btmp\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/cloud-init*.log 1048576 bytes empty log files are not rotated, (6 rotations), old logs are removed\nconsidering log /var/log/cloud-init-output.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-08-05 00:00\n  log does not need rotating (log size is below the 'size' threshold)\nconsidering log /var/log/cloud-init.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-08-05 00:00\n  log does not need rotating (log size is below the 'size' threshold)\n\nrotating pattern: /var/log/cups/*log after 1 days empty log files are not rotated, (7 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/cups/access_log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-05 00:31\n  log does not need rotating (log has been rotated at 2026-12-05 00:31, which is less than a day ago)\nnot running postrotate script, since no logs were rotated\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/dpkg.log monthly empty log files are not rotated, (12 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/dpkg.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/ppp-connect-errors weekly empty log files are not rotated, (4 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/ppp-connect-errors\n  log /var/log/ppp-connect-errors does not exist -- skipping\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/syslog\n/var/log/mail.log\n/var/log/kern.log\n/var/log/auth.log\n/var/log/user.log\n/var/log/cron.log weekly empty log files are not rotated, log files >= 268435456 are rotated earlier, (4 rotations), old logs are removed\nswitching euid from 0 to 102 and egid from 0 to 102 (pid 1737905)\nconsidering log /var/log/syslog\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-03 00:06\n  log does not need rotating (log has been rotated at 2026-12-03 00:06, which is less than a week ago)\nconsidering log /var/log/mail.log\n  log /var/log/mail.log does not exist -- skipping\nconsidering log /var/log/kern.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-29 00:57\n  log does not need rotating (log has been rotated at 2026-11-29 00:57, which is less than a week ago)\nconsidering log /var/log/auth.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-29 00:57\n  log does not need rotating (log has been rotated at 2026-11-29 00:57, which is less than a week ago)\nconsidering log /var/log/user.log\n  log /var/log/user.log does not exist -- skipping\nconsidering log /var/log/cron.log\n  log /var/log/cron.log does not exist -- skipping\nnot running postrotate script, since no logs were rotated\nswitching euid from 102 to 0 and egid from 102 to 0 (pid 1737905)\n\nrotating pattern: /var/log/saned.log after 1 days empty log files are not rotated, (7 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/saned.log\n  log /var/log/saned.log does not exist -- skipping\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/speech-dispatcher/speech-dispatcher.log /var/log/speech-dispatcher/speech-dispatcher-protocol.log after 1 days empty log files are rotated, (7 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/speech-dispatcher/speech-dispatcher.log\n  log /var/log/speech-dispatcher/speech-dispatcher.log does not exist -- skipping\nconsidering log /var/log/speech-dispatcher/speech-dispatcher-protocol.log\n  log /var/log/speech-dispatcher/speech-dispatcher-protocol.log does not exist -- skipping\nnot running postrotate script, since no logs were rotated\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/speech-dispatcher/debug-epos-generic /var/log/speech-dispatcher/debug-festival /var/log/speech-dispatcher/debug-flite after 1 days empty log files are rotated, (2 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/speech-dispatcher/debug-epos-generic\n  log /var/log/speech-dispatcher/debug-epos-generic does not exist -- skipping\nconsidering log /var/log/speech-dispatcher/debug-festival\n  log /var/log/speech-dispatcher/debug-festival does not exist -- skipping\nconsidering log /var/log/speech-dispatcher/debug-flite\n  log /var/log/speech-dispatcher/debug-flite does not exist -- skipping\nnot running postrotate script, since no logs were rotated\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/sssd/*.log weekly empty log files are not rotated, (4 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/sssd/*.log\n  log /var/log/sssd/*.log does not exist -- skipping\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/ubuntu-advantage*.log monthly empty log files are not rotated, (6 rotations), old logs are removed\nconsidering log /var/log/ubuntu-advantage.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-01 00:29\n  log does not need rotating (log is empty)\n\nrotating pattern: /var/log/ufw.log weekly empty log files are not rotated, (4 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/ufw.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-11-29 00:57\n  log does not need rotating (log has been rotated at 2026-11-29 00:57, which is less than a week ago)\nnot running postrotate script, since no logs were rotated\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/unattended-upgrades/unattended-upgrades.log \n/var/log/unattended-upgrades/unattended-upgrades-dpkg.log\n/var/log/unattended-upgrades/unattended-upgrades-shutdown.log monthly empty log files are not rotated, (6 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/unattended-upgrades/unattended-upgrades.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nconsidering log /var/log/unattended-upgrades/unattended-upgrades-dpkg.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-12-01 00:03\n  log does not need rotating (log has been rotated at 2026-12-01 00:03, which is less than a month ago)\nconsidering log /var/log/unattended-upgrades/unattended-upgrades-shutdown.log\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-08-05 00:00\n  log does not need rotating (log is empty)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n\nrotating pattern: /var/log/wtmp monthly empty log files are rotated, only log files >= 1048576 bytes are rotated, (1 rotations), old logs are removed\nswitching euid from 0 to 0 and egid from 0 to 4 (pid 1737905)\nconsidering log /var/log/wtmp\n  Now: 2026-12-05 08:47\n  Last rotated at 2026-08-05 00:00\n  log does not need rotating ('minsize' directive is used and the log size is smaller than the minsize value)\nswitching euid from 0 to 0 and egid from 4 to 0 (pid 1737905)\n"
+  },
+  "start_command": {
+    "argv": [
+      "/usr/bin/systemctl",
+      "start",
+      "--no-block",
+      "logrotate.service"
+    ],
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "service_after": {
+    "Id": "logrotate.service",
+    "LoadState": "loaded",
+    "ActiveState": "inactive",
+    "SubState": "dead",
+    "FragmentPath": "/usr/lib/systemd/system/logrotate.service",
+    "DropInPaths": "",
+    "Job": "",
+    "ConditionResult": "yes",
+    "InvocationID": "80dd91b201da4cf5a77b941cdada5541",
+    "MainPID": "0",
+    "ControlPID": "0",
+    "Result": "success",
+    "ExecMainStartTimestampMonotonic": "710625833794",
+    "ExecMainExitTimestampMonotonic": "710625877716",
+    "ExecMainPID": "1737908",
+    "ExecMainCode": "1",
+    "ExecMainStatus": "0",
+    "ControlGroup": ""
+  },
+  "timer_after": {
+    "argv": [
+      "/usr/bin/systemctl",
+      "show",
+      "--no-pager",
+      "--property=Id,ActiveState,SubState,UnitFileState",
+      "logrotate.timer"
+    ],
+    "exit_code": 0,
+    "stdout": "Id=logrotate.timer\nActiveState=active\nSubState=waiting\nUnitFileState=enabled\n",
+    "stderr": ""
+  },
+  "current_config_and_units_unchanged": true,
+  "force_rotation": false,
+  "timer_enablement_changed": false,
+  "obsolete_original_retained_in_private_audit": true,
+  "finished_utc": "2026-12-05T16:47:45.289193+00:00"
+}

@@ -1,0 +1,156 @@
+{
+  "schema": "pocket4-host-calibration-publication-v1",
+  "recorded_execution_utc": {
+    "started": "2026-12-05T16:18:14.159187+00:00",
+    "completed": "2026-12-05T16:18:16.907930+00:00"
+  },
+  "installed_root": "/opt/pocket4-telephony",
+  "installed_sources": {
+    "boot-hda-calibrate.py": {
+      "bytes": 10576,
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6",
+      "owner": "root:root",
+      "mode": "0444",
+      "hardlink_count": 1
+    },
+    "modem_idle_guard.py": {
+      "bytes": 10504,
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b",
+      "owner": "root:root",
+      "mode": "0444",
+      "hardlink_count": 1
+    },
+    "usb-uplink-volume-boot.py": {
+      "bytes": 7033,
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79",
+      "owner": "root:root",
+      "mode": "0444",
+      "hardlink_count": 1
+    }
+  },
+  "unchanged_existing_units": {
+    "pocket4-usb-uplink-volume.service": {
+      "bytes": 467,
+      "sha256": "5dc4f7e7ddf7102f27b9adb7dfee0c56350be6744365a9b9a4e04edfe1ef0606"
+    },
+    "pocket4-voice-boot-calibration.service": {
+      "bytes": 482,
+      "sha256": "6e6740efbb55cd180db21d2ccb08ded2702afea9941e25a29f098fdf12e7a7db"
+    }
+  },
+  "actual_unit_results": [
+    {
+      "unit": "pocket4-voice-boot-calibration.service",
+      "invocation_id": "2e79a8a7e21440fd915bcd721ec56801",
+      "result": "success",
+      "exec_main_code": "1",
+      "exec_main_status": "0",
+      "unit_file_state": "enabled",
+      "active_state": "inactive",
+      "sub_state": "dead"
+    },
+    {
+      "unit": "pocket4-usb-uplink-volume.service",
+      "invocation_id": "54a64645247e47038ef2bb04d64b2b65",
+      "result": "success",
+      "exec_main_code": "1",
+      "exec_main_status": "0",
+      "unit_file_state": "enabled",
+      "active_state": "inactive",
+      "sub_state": "dead"
+    }
+  ],
+  "actual_host_calibration_verified": true,
+  "new_normal_boot_verified": false,
+  "formal_duplex_acceptance": false,
+  "android_production_ready": false,
+  "communication_actions_performed": false,
+  "oneshot_state_note": "Both existing enabled units are oneshot without RemainAfterExit. Successful execution ends inactive/dead.",
+  "publication_note": "The raw records below retain their exact original bytes; the manifest excludes its own hash. This is host support independent of the normal Android source capsule.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 6517,
+      "sha256": "b0c6f54a217c23a4fcba84b75758bdab272584891fbd13c369d0be26ce0ed911",
+      "git_blob_sha1": "06a4867b45890644216b69679aa613ceebd2d1df"
+    },
+    {
+      "path": "source/boot-hda-calibrate.py",
+      "bytes": 10576,
+      "sha256": "6f8ba1cb569f088b48c1067bbe6f2c67417b9370c9ab2564eeb59976caa1e5d6",
+      "git_blob_sha1": "542ed63343daf04c4f9d15e91166c72989069b67"
+    },
+    {
+      "path": "source/modem_idle_guard.py",
+      "bytes": 10504,
+      "sha256": "7dfc3648ef6f389f2251cdd6835e8da571fa61076cdc1666457c9d8029e1664b",
+      "git_blob_sha1": "2e50c501c4dcd415292e8ae0fa4047b34e1473a7"
+    },
+    {
+      "path": "source/usb-uplink-volume-boot.py",
+      "bytes": 7033,
+      "sha256": "b8ce98fb33fe164786f1e41ecf42467c5a4e4a97f64a285b4bd970378e2a2a79",
+      "git_blob_sha1": "60f187243c43bb5ff76c71c76088a1bfddae5c66"
+    },
+    {
+      "path": "tests/observed-amixer.json",
+      "bytes": 1246,
+      "sha256": "2f54e90fb15562464ad5318d6de9a37b5118939a25058b55ea940b5d411cc66d",
+      "git_blob_sha1": "a213c49c3fdf1ddce4ce0ba5c806b3d48020fb75"
+    },
+    {
+      "path": "tests/test_guard.py",
+      "bytes": 10139,
+      "sha256": "369e86ae68411fb1de6e420a1ed54f680f3609a2651c88fe1ebd7b2a02ebd72c",
+      "git_blob_sha1": "e8f79ef0af99f16b3a977e1d8ff8747f819a6f41"
+    },
+    {
+      "path": "verification/PACKAGED-TEST-OUTPUT.txt",
+      "bytes": 2092,
+      "sha256": "be666c4f6c42387fe204a7d17e876c9749feabcee93ef4d71df62e81f6e34736",
+      "git_blob_sha1": "ea340d24437a093e5f1a2800c9d456b54caeb824"
+    },
+    {
+      "path": "verification/PACKAGED-TEST-RESULT.json",
+      "bytes": 304,
+      "sha256": "1b2f99e602f100f39349dbfc42ab9cab456a0a2188dce7c3a202bd28084386bb",
+      "git_blob_sha1": "68310d648258403e0f990e0aa1fe417607fd4cc0"
+    },
+    {
+      "path": "verification/REAL-FIRST-STAGE-FAILURE.json",
+      "bytes": 5114,
+      "sha256": "fc30fb0f6fbbb3db34851c95fba11f90234d2a1e858ca265d5c9becd0dd4597c",
+      "git_blob_sha1": "3fe01723fe3bac7cba812926f5526c7bf24b9d45"
+    },
+    {
+      "path": "verification/REAL-INSTALL-APPLY-RESULT.json",
+      "bytes": 34795,
+      "sha256": "f78d91b05e23bd0c4817f0617d9b6d9097edf32984a144ede6c82ca64c46f032",
+      "git_blob_sha1": "2dd717717beb9e8e6ea5f1dbaf70a076be4e25b2"
+    },
+    {
+      "path": "verification/REAL-INSTALL-JOB-STATUS.json",
+      "bytes": 732,
+      "sha256": "56c01454c55250971d83eb8bfe49e229749faf7fa14d83bc78178e9c6cb9efe5",
+      "git_blob_sha1": "304e61fbb2467e852fdd34a0dee146e3844bcfa8"
+    },
+    {
+      "path": "verification/REAL-STAGE-CHECK-RESULT.json",
+      "bytes": 5482,
+      "sha256": "89e6d810d5181713bebbf6a1707d33a76fcb1c30dfac86ab0a18cafed553af69",
+      "git_blob_sha1": "c2fab44f9c447346379bec3e203c6f0c10424723"
+    },
+    {
+      "path": "verification/REAL-TRANSIENT-STAGE-CLEANUP-RESULT.json",
+      "bytes": 8174,
+      "sha256": "bc91a03ab8b8661880038c3af0e037fcb4004af1121c8ce52f8491bd60e7462e",
+      "git_blob_sha1": "cc5ae1f1c39a7b9198e0c007c6d54b61340e49e8"
+    },
+    {
+      "path": "verification/TEST-RESULT.json",
+      "bytes": 304,
+      "sha256": "75b9074907ff0d330126f54c7dca30c9e1e155af9b2f6bbb3f07b91f5ab6f687",
+      "git_blob_sha1": "a88219daf2142bfd691ffe5d5a1388ad6120c4a0"
+    }
+  ]
+}

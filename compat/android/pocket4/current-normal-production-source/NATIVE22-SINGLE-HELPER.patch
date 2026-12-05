@@ -1,0 +1,38 @@
+diff --git a/packaging/arch/version.json b/packaging/arch/version.json
+index ad1dd4b..495c962 100644
+--- a/packaging/arch/version.json
++++ b/packaging/arch/version.json
+@@ -1,5 +1,5 @@
+ {
+   "version": "0.1.0",
+-  "release": 28,
++  "release": 29,
+   "architecture": "x86_64"
+ }
+diff --git a/tools/droidloom-update/src/native_application_inputs.rs b/tools/droidloom-update/src/native_application_inputs.rs
+index f8fd5eb..1eb5ebe 100644
+--- a/tools/droidloom-update/src/native_application_inputs.rs
++++ b/tools/droidloom-update/src/native_application_inputs.rs
+@@ -15,7 +15,7 @@ mod custody;
+ mod peer;
+ #[path = "native_application_input_stream.rs"]
+ pub(super) mod stream;
+-pub(crate) use custody::serve_helper;
++pub(crate) use custody::{BUILD_APPLICATION_HELPER, serve_helper};
+ 
+ #[derive(Serialize)]
+ struct PublishedDexEvidence {
+diff --git a/tools/droidloom-update/src/normal_native22_helper.rs b/tools/droidloom-update/src/normal_native22_helper.rs
+index e4dbe36..3a97fb1 100644
+--- a/tools/droidloom-update/src/normal_native22_helper.rs
++++ b/tools/droidloom-update/src/normal_native22_helper.rs
+@@ -31,7 +31,8 @@ use std::{
+     time::{Duration, Instant},
+ };
+ 
+-pub(super) const FIXED_HELPER: &str = "/usr/libexec/droidloom-build-inputs/apps41/97f6eb22f176209a9f8a97ee77bc7970309bbd1d262816ac82bfa3f4a97db5a6/droidloom-update";
++pub(super) const FIXED_HELPER: &str =
++    crate::coherent_images::full_release::native_profile::application_inputs::BUILD_APPLICATION_HELPER;
+ const WORK_BASE: &str = "/var/lib/droidloom-qualification/p4-normal-native22-builds";
+ pub(super) const EXE_ORDINAL: u32 = u32::MAX;
+ const MAX_SECONDS: u64 = 24 * 60 * 60;
