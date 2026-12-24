@@ -29,11 +29,11 @@ INFO: pci: initializing the PCI bus with bus numbers `0..=255`
 WARN: framebuffer: Framebuffer not found
 INFO: uart: Registered NS16550A as a console
 [32m[     0.061][0m [34mINFO  [0m: [39m[0m[39mComponent initialize complete[0m
-[32m[     0.062][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-device", path: "/home/qian-qi/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/comps/device", priority: 1 }[0m
+[32m[     0.062][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-device", path: "/home/[REDACTED_LOCAL_ACCOUNT]/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/comps/device", priority: 1 }[0m
 [32m[     0.066][0m [34mINFO  [0m: [39m[0m[39mComponent initialize complete[0m
-[32m[     0.066][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-virtio", path: "/home/qian-qi/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/comps/virtio", priority: 2 }[0m
+[32m[     0.066][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-virtio", path: "/home/[REDACTED_LOCAL_ACCOUNT]/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/comps/virtio", priority: 2 }[0m
 [32m[     0.076][0m [34mINFO  [0m: [39m[0m[39mComponent initialize complete[0m
-[32m[     0.076][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-i8042", path: "/home/qian-qi/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/comps/i8042", priority: 4 }[0m
+[32m[     0.076][0m [34mINFO  [0m: [39m[0m[39mComponent initializing: ComponentInfo { name: "aster-i8042", path: "/home/[REDACTED_LOCAL_ACCOUNT]/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/comps/i8042", priority: 4 }[0m
 [32m[     0.077][0m [34mINFO  [0m: [39mi8042: [0m[39mACPI says i8042 controller is present[0m
 [32m[     0.079][0m [34mINFO  [0m: [39mi8042: [0m[39mPS/2 keyboard device ID: 0xAB[0m
 [32m[     0.080][0m [34mINFO  [0m: [39minput: [0m[39mregistered device i8042_keyboard[0m
@@ -88,7 +88,7 @@ Spawn the first kernel thread
 [hepta-g1d] rejected initial image: truncated-snapshot
 [32m[     0.378][0m [31mERROR [0m: [39m[0m[39mUncaught panic:
 	failed to run the init process: Error { errno: ENOEXEC, msg: Some("trusted initial image snapshot is truncated") }
-	at /home/qian-qi/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/src/init.rs:159
+	at /home/[REDACTED_LOCAL_ACCOUNT]/work/trillionnium-os-20261021-b2da20752f15/os-pids-closure-20261023/kernel/asterinas/kernel/core/src/init.rs:159
 	on CPU 0 by thread Some(Thread { task: (Weak), data: Any { .. }, is_exited: false, cpu_affinity: AtomicIdSet { bits: [1], phantom: PhantomData<ostd::cpu::id::CpuId> }, sched_attr: SchedAttr { policy: SchedPolicyState { kind: AtomicSchedPolicyKind(2), policy: UnsafeCell { .. } }, last_cpu: AtomicCpuId(0), real_time: RealTimeAttr { prio: 99, time_slice: 35801680 }, fair: FairAttr { weight: 1024, pending_weight: UnsafeCell { .. }, vruntime: 652253715 } } })[0m
 Printing stack trace:
    1: fn 0xffffffff880d13b0 - pc 0xffffffff880d1669 / registers:
