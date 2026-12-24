@@ -1,3 +1,9 @@
+# PUBLIC REDACTED REVIEW COPY: device-bound inputs are retained only in the private original.
+# This public copy may be inspected or compiled, but must never execute device actions.
+raise SystemExit('Public device-operation source redacted; use the verified private original for authorized replay.')
+def _private_value(name):
+    raise RuntimeError('Private device configuration is not available in the public review copy')
+
 import sys
 sys.dont_write_bytecode=True
 import base64,hashlib,json,os,stat,types,zlib
@@ -29,17 +35,17 @@ def write_new(directory,name,data):
   os.fchmod(fd,0o400);os.fsync(fd)
  finally:os.close(fd)
  os.fsync(directory)
-GP='/home/alex/work/pocket4-main-current-baseline-01/current_baseline_guard.py'
+GP=_private_value('GP')
 gr=read_pinned(GP,65536,'0ee54ef97c073857609aedb4670395db084ceacc7d28558315647ab2ffbef679')
 g=types.ModuleType('wechat_deployment_guard');g.__file__=GP;exec(compile(gr,GP,'exec'),g.__dict__)
 before=g.current_guard()
-prior_path=Path('/home/alex/work/pocket4-launcher-official-candidates-20261106-r2/com.rytong.airchina-bound-install-r1/result.json')
-prior_sha='0b1dbfa327d23753c5a028ef593d736f4b26cdafb08e7cfd84d2aaa20a98c1d8'
+prior_path=Path(_private_value('private_path_line_36_16'))
+prior_sha=_private_value('prior_sha')
 prior=json.loads(read_pinned(prior_path,262144,prior_sha))
 assert prior['install_verified'] is True and prior['outcome_unknown'] is False and prior['errors']==[]
 assert prior['action_lock_released'] is True and prior['after']['target']['version_code']==75300
 assert prior['after']['base_apk']['sha256']=='5c15462878b578d774f3a1e66c93329158791280c2a94237ac59224c019384e3'
-parent=Path('/home/alex/work/pocket4-launcher-upgrade-20261106-r1')
+parent=Path(_private_value('private_path_line_42_12'))
 previous_source=parent/'source-beike-bound-install-r3'
 read_pinned(previous_source/'install_beike_bound_r3.py',65536,'166a732bcd8af19277f3b51f6611581a16c98527e6ba9b7a927f23f2d6bf2837')
 reader=read_pinned(previous_source/'collect_readonly.py',65536,'04dcc9337aa61ed663e3ce3dea8ab13a963c4826588fcd1c25554466ed30acd1')

@@ -26,6 +26,12 @@ the existing current-baseline guard contains no such CLI ownership rule.
 The measured CLI is UID/GID 1000:1000, mode 0755. The daemon remains
 UID/GID 0:0 and matches the running daemon's executable and pinned baseline.
 """
+# PUBLIC REDACTED REVIEW COPY: device-bound inputs are retained only in the private original.
+# This public copy may be inspected or compiled, but must never execute device actions.
+raise SystemExit('Public device-operation source redacted; use the verified private original for authorized replay.')
+def _private_value(name):
+    raise RuntimeError('Private device configuration is not available in the public review copy')
+
 import sys
 sys.dont_write_bytecode = True
 
@@ -43,24 +49,24 @@ import time
 import types
 
 
-BASE_SHA = "04dcc9337aa61ed663e3ce3dea8ab13a963c4826588fcd1c25554466ed30acd1"
-BASE_BYTES = 48526
+BASE_SHA = _private_value('BASE_SHA')
+BASE_BYTES = _private_value('BASE_BYTES')
 PACKAGE = "com.tencent.mm"
-UID = 10114
-USER = 0
-OLD_VERSION = 3200
-OLD_BYTES = 285283432
-OLD_SHA = "5feb100337981467fd257c3ad66bb171f54a69d2579b2ecc70d5a628db8e7282"
-OLD_CODE_PATH = "/data/app/~~AppGWO0g6hOMmv6VEEQwZA==/com.tencent.mm-7bThwSg8z4H1bxQZAdrJYA=="
-NEW_VERSION = 3220
-NEW_NAME = "8.0.80"
-NEW_BYTES = 286319384
-NEW_SHA = "9d9b6c516e8e07e437c81485fde21fe13ce4f61b37d19e793fff40c71be39c0e"
-SIGNER = "0fe4ff85c215918396dadc7cd8ce6963339af33d37751a56e54c7206b63a3c7c"
-STAGING = "/home/alex/work/pocket4-launcher-official-candidates-20261106-r2"
-CANDIDATE_PATH = "/home/alex/work/pocket4-launcher-official-candidates-20261106-r2/com.tencent.mm.apk"
-VERIFIER_DIR = "/home/alex/work/pocket4-launcher-official-candidates-20261106-r2/com.tencent.mm-signature-verify-r1"
-VERIFIER_CANONICAL_SHA = "fcd355fdcb19f8276c304e050d350473e99298080f8a310762e935ff9793b5b9"
+UID = _private_value('UID')
+USER = _private_value('USER')
+OLD_VERSION = _private_value('OLD_VERSION')
+OLD_BYTES = _private_value('OLD_BYTES')
+OLD_SHA = _private_value('OLD_SHA')
+OLD_CODE_PATH = _private_value('OLD_CODE_PATH')
+NEW_VERSION = _private_value('NEW_VERSION')
+NEW_NAME = _private_value('NEW_NAME')
+NEW_BYTES = _private_value('NEW_BYTES')
+NEW_SHA = _private_value('NEW_SHA')
+SIGNER = _private_value('SIGNER')
+STAGING = _private_value('STAGING')
+CANDIDATE_PATH = _private_value('CANDIDATE_PATH')
+VERIFIER_DIR = _private_value('VERIFIER_DIR')
+VERIFIER_CANONICAL_SHA = _private_value('VERIFIER_CANONICAL_SHA')
 FLOW_NAME = "com.tencent.mm-bound-install-r1"
 FLOW_PATH = STAGING + "/" + FLOW_NAME
 LOCK_PATH = "/run/lock/android-digitalis-actions.lock"
@@ -72,60 +78,16 @@ DAEMON_SHA = "4c57f3e9e92a39f2aef700d77b56c108a88d9ba3ba3cfe82b2613b363514ef30"
 DAEMON_BYTES = 1920440
 
 # Exact Python integers from the original diagnostic stdout, without a JS-number roundtrip.
-NATIVE_METADATA_EVIDENCE_SHA = "b5d5de222759b562b21c1f1739bc008e782589dab0af99a44778040bf62fb410"
-NATIVE_FILE_METADATA = {
-    "/usr/bin/droidloomctl": {
-        "st_ctime_ns": 1793735282143426356,
-        "st_dev": 66306,
-        "st_gid": 1000,
-        "st_ino": 108004277,
-        "st_mode": 33261,
-        "st_mtime_ns": 1789132464000000000,
-        "st_nlink": 1,
-        "st_size": 1705648,
-        "st_uid": 1000
-    },
-    "/usr/bin/droidloomd": {
-        "st_ctime_ns": 1793546009221331408,
-        "st_dev": 66306,
-        "st_gid": 0,
-        "st_ino": 108005832,
-        "st_mode": 33261,
-        "st_mtime_ns": 1793546009220184891,
-        "st_nlink": 1,
-        "st_size": 1920440,
-        "st_uid": 0
-    }
-}
-NATIVE_PARENT_IDENTITIES = {
-    "/usr": {
-        "st_dev": 66306,
-        "st_gid": 0,
-        "st_ino": 108003329,
-        "st_mode": 16877,
-        "st_uid": 0
-    },
-    "/usr/bin": {
-        "st_dev": 66306,
-        "st_gid": 0,
-        "st_ino": 108003330,
-        "st_mode": 16877,
-        "st_uid": 0
-    }
-}
+NATIVE_METADATA_EVIDENCE_SHA = _private_value('NATIVE_METADATA_EVIDENCE_SHA')
+NATIVE_FILE_METADATA = _private_value('NATIVE_FILE_METADATA')
+NATIVE_PARENT_IDENTITIES = _private_value('NATIVE_PARENT_IDENTITIES')
 SOCKET_PATH = "/run/droidloom/control.sock"
-MAIN_HOST_PID = 3588089
-MEITUAN = "com.sankuai.meituan.takeoutnew"
-ORIGINAL_EIGHT = ("com.Hyatt.hyt", "com.enflick.android.TextNow", "com.lianjia.beike",
-    "com.rytong.airchina", "com.rytong.ceair", "com.sankuai.meituan.takeoutnew", "com.szzc", "tv.danmaku.bili")
+MAIN_HOST_PID = _private_value('MAIN_HOST_PID')
+MEITUAN = _private_value('MEITUAN')
+ORIGINAL_EIGHT = _private_value('ORIGINAL_EIGHT')
 READ_PACKAGES = ORIGINAL_EIGHT + (PACKAGE,)
-PRIOR_BILI_FLOW = "/home/alex/work/pocket4-bilibili-owned-qa-r9-flow-474d7477074ea01fbc986e0d867924c1"
-PRIOR_PINS = {
-    "scope.json": (1006, "ac6dea24873125a8ac322306786f9f5760fd20b0f1c8d06bc80a498e33eddc50"),
-    "steps/launch-01/result.json": (5202, "037076b15c27611f83815ad243280a1ec8eae82416616c928c9106e17f7a12ca"),
-    "steps/launch-01/command-004.stdout": (495, "2957db51935e4687990181acd1e9a395fb24326c4289725b67d2d48724024fc8"),
-    "steps/launch-01/prelaunch-stacks.txt": (665, "4828128d5f155cfcbdd15b713ae6430eef36735163ca5ed53dd59a7409670e76"),
-}
+PRIOR_BILI_FLOW = _private_value('PRIOR_BILI_FLOW')
+PRIOR_PINS = _private_value('PRIOR_PINS')
 ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 MAX_OUTPUT = 1024 * 1024
 MAX_RESULT = 256 * 1024
@@ -735,7 +697,7 @@ def main():
             "UI_admitted": False, "permission_grants_admitted": False,
             "lifecycle_actions_admitted": False, "other_packages_admitted": False,
             "Bili_scope_borrowed": False, "prior_Bili_unknown_retained": True,
-            "user_authorization": "existing_explicit_all_App_upgrade_and_new_process_binding_instruction"}
+            "user_authorization": _private_value('user_authorization_line_738')}
         result["scope"] = store.json("scope.json", scope)
         argv = (CLI_PATH, "--socket", SOCKET_PATH, "--json", "install",
                 "/proc/self/fd/" + str(staged_fd), "--user", "0")

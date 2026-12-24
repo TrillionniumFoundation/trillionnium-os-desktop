@@ -6,6 +6,12 @@ install exists. The pinned original Reader/HISTORY are imported unchanged.
 This observer adds one explicit metadata subject, hashes only WeChat's full
 APK set, and holds its CE/DE directory identities without reading user content.
 """
+# PUBLIC REDACTED REVIEW COPY: device-bound inputs are retained only in the private original.
+# This public copy may be inspected or compiled, but must never execute device actions.
+raise SystemExit('Public device-operation source redacted; use the verified private original for authorized replay.')
+def _private_value(name):
+    raise RuntimeError('Private device configuration is not available in the public review copy')
+
 import sys
 sys.dont_write_bytecode = True
 import datetime
@@ -18,17 +24,16 @@ import stat
 import time
 import types
 
-BASE_PATH = "/home/alex/work/pocket4-launcher-upgrade-20261106-r1/source-airchina-bound-install-r1/collect_readonly.py"
-BASE_SHA = "04dcc9337aa61ed663e3ce3dea8ab13a963c4826588fcd1c25554466ed30acd1"
-BASE_BYTES = 48526
+BASE_PATH = _private_value('BASE_PATH')
+BASE_SHA = _private_value('BASE_SHA')
+BASE_BYTES = _private_value('BASE_BYTES')
 PACKAGE = "com.tencent.mm"
-UID = 10114
-VERSION = 3200
-SIGNER = "0fe4ff85c215918396dadc7cd8ce6963339af33d37751a56e54c7206b63a3c7c"
-ORIGINAL_EIGHT = ("com.Hyatt.hyt", "com.enflick.android.TextNow", "com.lianjia.beike",
-    "com.rytong.airchina", "com.rytong.ceair", "com.sankuai.meituan.takeoutnew", "com.szzc", "tv.danmaku.bili")
+UID = _private_value('UID')
+VERSION = _private_value('VERSION')
+SIGNER = _private_value('SIGNER')
+ORIGINAL_EIGHT = _private_value('ORIGINAL_EIGHT')
 READ_PACKAGES = ORIGINAL_EIGHT + (PACKAGE,)
-MEITUAN = "com.sankuai.meituan.takeoutnew"
+MEITUAN = _private_value('MEITUAN')
 LOCK_PATH = "/run/lock/android-digitalis-actions.lock"
 MAX_STDOUT = 128 * 1024
 
